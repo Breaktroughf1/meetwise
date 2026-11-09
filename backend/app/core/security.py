@@ -59,6 +59,6 @@ async def get_current_user(
         user_id = UUID(str(claims["sub"]))
     except (jwt.PyJWTError, ValueError, KeyError) as exc:
         raise AppError("E-AUTH-04", 401) from exc
-    if claims.get("role") != "authenticated":
-        raise AppError("E-AUTH-04", 401)
+    if claims.get("role") != "authenticated" or claims.get("is_anonymous") is True:
+        raise AppError("E-AUTH-04", 401)  # anonymous Supabase sessions have no 18+ profile
     return CurrentUser(id=user_id, claims=claims)

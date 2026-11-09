@@ -35,3 +35,12 @@ def auth_header():
         return {"Authorization": f"Bearer {make_token(user_id, **kw)}"}
 
     return _make
+
+
+@pytest.fixture(autouse=True)
+def _reset_rate_limits():
+    from app.core.limits import limiter
+
+    limiter.reset()
+    yield
+    limiter.reset()

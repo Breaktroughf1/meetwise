@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings, get_settings
 from app.core.db import get_user_session, service_session
 from app.core.errors import AppError, message_for, not_found
+from app.core.limits import rate_limit
 from app.core.security import CurrentUser, get_current_user
 from app.models import ActionItem, Analysis, Decision, DeletionLog, Meeting, TranscriptSegment
 from app.schemas.meetings import (
@@ -35,8 +36,8 @@ from app.services.file_validation import (
     validate_text,
     validate_transcript_file,
 )
-from app.services.processing import process_meeting
-from app.services.storage import Storage, StorageError, get_storage
+from app.services.processing import RUNNING, fail_stale_meetings, process_meeting
+from app.services.storage import Storage, StorageError, get_storage, owned_path
 from app.services.transcript_text import parse_transcript_text
 
 router = APIRouter(prefix="/meetings", tags=["meetings"])
@@ -62,7 +63,12 @@ async def _read_limited(upload: UploadFile, limit_bytes: int) -> bytes:
     return data
 
 
-@router.post("", status_code=201, response_model=MeetingCreated)
+@router.post(
+    "",
+    status_code=201,
+    response_model=MeetingCreated,
+    dependencies=[Depends(rate_limit("create_meeting", 20, 3600))],  # provider cost (SA-03)
+)
 async def create_meeting(
     background: BackgroundTasks,
     title: Annotated[str, Form(min_length=1, max_length=120)],
@@ -334,7 +340,9 @@ async def get_status(
     settings: Settings = Depends(get_settings),
 ) -> MeetingStatus:
     m = await get_owned_meeting(session, user, meeting_id)
-    running = m.status in ("uploaded", "transcribing", "analyzing")
+    if m.status in RUNNING and await fail_stale_meetings(meeting_id=m.id):
+        await session.refresh(m)
+    running = m.status in RUNNING
     return MeetingStatus(
         status=m.status,
         stage=m.error_stage if m.status == "failed" else (m.status if running else None),
@@ -369,7 +377,12 @@ async def get_transcript(
     )
 
 
-@router.post("/{meeting_id}/retry", status_code=202, response_model=MeetingStatus)
+@router.post(
+    "/{meeting_id}/retry",
+    status_code=202,
+    response_model=MeetingStatus,
+    dependencies=[Depends(rate_limit("retry", 10, 3600))],
+)
 async def retry_meeting(
     meeting_id: uuid.UUID,
     background: BackgroundTasks,
@@ -410,7 +423,7 @@ async def delete_meeting(
     m = await get_owned_meeting(session, user, meeting_id)
     if m.file_path:
         try:
-            await storage.delete([m.file_path])
+            await storage.delete([owned_path(user.id, m.id, m.file_path)])  # type: ignore[list-item]
         except StorageError as exc:
             log.error("storage delete failed", extra={"meeting_id": str(m.id)})
             raise AppError("E-GEN-01", 500) from exc

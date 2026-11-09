@@ -38,6 +38,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
+        with: { package_json_file: frontend/package.json }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm, cache-dependency-path: frontend/pnpm-lock.yaml }
       - run: pnpm install --frozen-lockfile
@@ -59,3 +60,19 @@ jobs:
         working-directory: backend
       - run: uv run pytest -q tests/integration
         working-directory: backend
+
+  dependency-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: pip-audit (backend runtime dependencies)
+        working-directory: backend
+        run: |
+          uv export --frozen --no-hashes --no-dev > /tmp/requirements.txt
+          uvx pip-audit -r /tmp/requirements.txt --disable-pip --no-deps
+      - uses: pnpm/action-setup@v4
+        with: { package_json_file: frontend/package.json }
+      - name: pnpm audit (fail on high or critical)
+        working-directory: frontend
+        run: pnpm audit --audit-level high

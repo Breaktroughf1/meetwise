@@ -172,6 +172,7 @@ stateDiagram-v2
 | E-GEN-02 | Unknown resource, or one the user does not own (API 404) | "We couldn't find that." | Back to dashboard |
 | E-GEN-03 | Request fails validation (API 422; field names only, no values) | "Some details are missing or invalid. Check them and try again." | Fix the fields |
 | E-GEN-04 | Action not allowed in the current state (e.g. Retry when not failed, retry limit reached) | "This can't be done right now." | — |
+| E-GEN-05 | Rate limit on cost-bearing actions (API 429; uploads 20/h, retries 10/h per user) | "Too many requests. Try again in a few minutes." | Wait (Retry-After) |
 
 ## 6. Export format (PDF and Markdown)
 

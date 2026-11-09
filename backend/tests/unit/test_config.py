@@ -20,10 +20,18 @@ def test_production_refuses_fake_providers() -> None:
         Settings(app_env="production", stt_provider="fake", llm_provider="gemini", _env_file=None)
 
 
+PROD = dict(
+    app_env="production",
+    stt_provider="assemblyai",
+    llm_provider="gemini",
+    frontend_origin="https://meetwise.example",
+    supabase_url="https://ref.supabase.co",
+    _env_file=None,
+)
+
+
 def test_production_with_paid_real_providers_is_ok() -> None:
-    s = Settings(
-        app_env="production", stt_provider="assemblyai", llm_provider="gemini", _env_file=None
-    )
+    s = Settings(**PROD)
     assert s.gemini_tier == "paid"
 
 
@@ -52,3 +60,17 @@ def test_startup_error_never_includes_secret_values(monkeypatch) -> None:  # CLA
         assert exc.value.__cause__ is None and exc.value.__suppress_context__
     finally:
         get_settings.cache_clear()
+
+
+@pytest.mark.parametrize(
+    "override",
+    [
+        {"frontend_origin": "*"},
+        {"frontend_origin": "http://meetwise.example"},
+        {"frontend_origin": ""},
+        {"supabase_url": "http://ref.supabase.co"},
+    ],
+)
+def test_production_requires_https_origins(override) -> None:  # audit SA-05
+    with pytest.raises(ValidationError):
+        Settings(**(PROD | override))
