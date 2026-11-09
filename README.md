@@ -62,6 +62,10 @@ Checks: `cd backend && uv run ruff check . && uv run ruff format --check . && uv
 
 If any step fails inside the timebox, demo on localhost (demo plan §3, D-14).
 
+**Backup meeting (D-15):** sign up in the app, then
+`cd backend && uv run python -m scripts.seed_demo --email <your-email> --date 2026-11-14`
+pre-processes the demo transcript into that account with the providers in `backend/.env`.
+
 ## Developing with Claude Code
 
 1. Open the repo in Claude Code. It reads `CLAUDE.md` automatically.
