@@ -11,7 +11,7 @@ Format: `YYYY-MM-DD · ID · Decision · Why · Who`. Architecture decisions als
 | ID | Shortcut | Proper solution | Pay down by |
 | --- | --- | --- | --- |
 | DD-01 | FastAPI BackgroundTasks for processing | Durable `jobs` table + worker loop (ADR-006) | Sprint 1 |
-| DD-02 | Audio uploaded through the API (≤ 25 MB) | Signed direct-to-storage upload (ADR-003) | Sprint 1 |
+| DD-02 | Audio uploaded through the API (≤ 25 MB); the worker downloads it from storage and uploads it to AssemblyAI's upload endpoint (works with local storage) | Signed direct-to-storage upload (ADR-003) | Sprint 1 |
 | DD-03 | Single LLM call, no chunking (≤ 30 min) | Chunk + merge pipeline (docs/08 §5.2), 60-min cap | Sprint 2 |
 | DD-04 | TXT/paste only | DOCX/VTT/SRT parsers (ING-03) | Sprint 1 |
 | DD-05 | No ffprobe duration check (client-side + provider duration) | Server ffprobe check (ING-05) | Sprint 1 |
