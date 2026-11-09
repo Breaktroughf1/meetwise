@@ -254,10 +254,8 @@ async def process_meeting(
             ).scalar_one_or_none()
             if meeting is None:
                 return
-            needs_stt = meeting.source_type == "audio" and (
-                meeting.status == "uploaded"
-                or (meeting.status == "failed" and meeting.error_stage == "transcribing")
-            )
+            # Retry sets status back to "uploaded" (redo transcription) or "analyzing".
+            needs_stt = meeting.source_type == "audio" and meeting.status == "uploaded"
         log.info("processing started", extra=extra)
         if needs_stt:
             await transcribe(meeting_id, stt=stt, storage=storage)
