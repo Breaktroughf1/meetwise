@@ -45,3 +45,12 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test -- --run
       - run: pnpm build
+
+  database:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 docker/gen_env.py
+      - run: docker compose -f docker/docker-compose.yml up -d --wait db auth storage gateway
+      - run: docker compose -f docker/docker-compose.yml up migrate --exit-code-from migrate
+      - run: docker/scripts/verify.sh
