@@ -3,6 +3,7 @@ import { AppShell } from './components/AppShell'
 import { LoginPage } from './features/auth/LoginPage'
 import { ProtectedRoute, PublicOnlyRoute } from './features/auth/ProtectedRoute'
 import { RegisterPage } from './features/auth/RegisterPage'
+import { NewMeetingPage } from './features/meetings/NewMeetingPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { PrivacyPage } from './pages/PrivacyPage'
@@ -19,6 +20,7 @@ export default function App() {
         <Route element={<AppShell />}>
           <Route index element={<DashboardPage />} />
           <Route path="/meetings" element={<Navigate to="/" replace />} />
+          <Route path="/meetings/new" element={<NewMeetingPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Route>

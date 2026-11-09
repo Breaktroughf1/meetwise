@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import type { MeetingCreated } from './types'
 
 const BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000').replace(/\/$/, '')
 
@@ -63,4 +64,65 @@ export type Health = { status: string; version: string }
 
 export function getHealth(): Promise<Health> {
   return apiFetch<Health>('/api/health')
+}
+
+// ---------- meetings ----------
+
+export type NewMeetingInput = {
+  title: string
+  meetingDate: string
+  participants: string[]
+  sourceType: 'audio' | 'transcript_file' | 'pasted_text'
+  consent: boolean
+  file?: File | null
+  text?: string
+}
+
+/** Multipart upload with progress (fetch has no upload progress events, so XHR is used). */
+export async function createMeeting(
+  input: NewMeetingInput,
+  onProgress?: (percent: number) => void,
+): Promise<MeetingCreated> {
+  const form = new FormData()
+  form.set('title', input.title)
+  form.set('meeting_date', input.meetingDate)
+  form.set('source_type', input.sourceType)
+  form.set('consent', String(input.consent))
+  for (const p of input.participants) form.append('participants', p)
+  if (input.sourceType === 'pasted_text') form.set('text', input.text ?? '')
+  else if (input.file) form.set('file', input.file)
+
+  const headers = await authHeader()
+  return new Promise<MeetingCreated>((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', `${BASE_URL}/api/meetings`)
+    for (const [k, v] of Object.entries(headers)) xhr.setRequestHeader(k, v)
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable && onProgress) onProgress(Math.round((e.loaded / e.total) * 100))
+    }
+    xhr.onerror = () => reject(new ApiError(0, 'E-GEN-01', 'Something went wrong. Reference: -.'))
+    xhr.onload = () => {
+      let body: unknown = null
+      try {
+        body = JSON.parse(xhr.responseText)
+      } catch {
+        /* non-JSON */
+      }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(body as MeetingCreated)
+        return
+      }
+      const e = (body as ErrorBody | null)?.error ?? {}
+      reject(
+        new ApiError(
+          xhr.status,
+          e.code ?? 'E-GEN-01',
+          e.message ?? 'Something went wrong. Reference: -.',
+          e.request_id,
+          e.fields,
+        ),
+      )
+    }
+    xhr.send(form)
+  })
 }
