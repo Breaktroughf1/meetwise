@@ -1,5 +1,11 @@
 import { supabase } from './supabase'
-import type { MeetingCreated } from './types'
+import type {
+  MeetingCreated,
+  MeetingDetail,
+  MeetingStatus,
+  MeetingSummary,
+  Segment,
+} from './types'
 
 const BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000').replace(/\/$/, '')
 
@@ -126,3 +132,13 @@ export async function createMeeting(
     xhr.send(form)
   })
 }
+
+
+export const getMeeting = (id: string) => apiFetch<MeetingDetail>(`/api/meetings/${id}`)
+export const getMeetingStatus = (id: string) =>
+  apiFetch<MeetingStatus>(`/api/meetings/${id}/status`)
+export const getTranscript = (id: string) =>
+  apiFetch<{ segments: Segment[] }>(`/api/meetings/${id}/transcript`)
+export const retryMeeting = (id: string) =>
+  apiFetch<MeetingStatus>(`/api/meetings/${id}/retry`, { method: 'POST' })
+export const listMeetings = () => apiFetch<{ items: MeetingSummary[] }>('/api/meetings')
