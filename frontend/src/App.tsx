@@ -1,18 +1,27 @@
-import { Route, Routes } from 'react-router'
-
-function Home() {
-  return (
-    <main className="mx-auto max-w-3xl p-6">
-      <h1 className="text-2xl font-semibold">MeetWise</h1>
-      <p className="mt-2 text-slate-600">Evidence-backed meeting notes.</p>
-    </main>
-  )
-}
+import { Navigate, Route, Routes } from 'react-router'
+import { AppShell } from './components/AppShell'
+import { LoginPage } from './features/auth/LoginPage'
+import { ProtectedRoute, PublicOnlyRoute } from './features/auth/ProtectedRoute'
+import { RegisterPage } from './features/auth/RegisterPage'
+import { DashboardPage } from './pages/DashboardPage'
+import { NotFoundPage } from './pages/NotFoundPage'
+import { PrivacyPage } from './pages/PrivacyPage'
 
 export default function App() {
   return (
     <Routes>
-      <Route path="/" element={<Home />} />
+      <Route element={<PublicOnlyRoute />}>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+      </Route>
+      <Route path="/privacy" element={<PrivacyPage />} />
+      <Route element={<ProtectedRoute />}>
+        <Route element={<AppShell />}>
+          <Route index element={<DashboardPage />} />
+          <Route path="/meetings" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+      </Route>
     </Routes>
   )
 }
