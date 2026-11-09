@@ -10,7 +10,9 @@ import { duration, formatDate } from '../../lib/dates'
 import type { MeetingDetail } from '../../lib/types'
 import { NotFoundPage } from '../../pages/NotFoundPage'
 import { ActionItemsSection, DecisionConfirm } from './ActionItemsSection'
+import { MeetingActions } from './MeetingActions'
 import { NotesTab } from './NotesTab'
+import { PrintableNotes } from './PrintableNotes'
 import { ProcessingView } from './ProcessingView'
 import { TranscriptTab, type TranscriptFocus } from './TranscriptTab'
 
@@ -101,7 +103,7 @@ export function MeetingPage({ slots = {} }: { slots?: MeetingPageSlots }) {
             <StatusBadge status={completed ? 'completed' : current.status} />
           </p>
         </div>
-        {slots.headerActions?.(m)}
+        {slots.headerActions ? slots.headerActions(m) : <MeetingActions meeting={m} />}
       </header>
 
       {!completed && (
@@ -141,6 +143,7 @@ export function MeetingPage({ slots = {} }: { slots?: MeetingPageSlots }) {
               <TranscriptTab meetingId={m.id} focus={focus} />
             )}
           </Tabs>
+          <PrintableNotes meeting={m} />
         </>
       )}
     </article>
