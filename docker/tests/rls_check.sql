@@ -71,6 +71,20 @@ do $$ begin
   exception when insufficient_privilege then null;
   end;
   update public.action_items set task_text = 'hacked';
+end $$;
+-- SA-01: B cannot point one of their own meetings at someone else's storage object.
+do $$ begin
+  insert into public.meetings (id, user_id, title, meeting_date, source_type, consent_confirmed_at)
+  values ('10000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-00000000000b', 'B',
+          current_date, 'audio', now());
+  begin
+    update public.meetings set file_path =
+      '00000000-0000-0000-0000-00000000000a/10000000-0000-0000-0000-00000000000a/x.mp3'
+    where id = '10000000-0000-0000-0000-00000000000b';
+    raise exception 'FAIL: B pointed file_path at A''s object';
+  exception when check_violation then null;
+  end;
+  delete from public.meetings where id = '10000000-0000-0000-0000-00000000000b';
   if exists (select 1 from public.action_items) then raise exception 'FAIL: B update touched rows'; end if;
 end $$;
 

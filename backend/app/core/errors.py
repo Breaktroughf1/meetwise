@@ -32,6 +32,7 @@ MESSAGES: dict[str, str] = {
     "E-GEN-02": "We couldn't find that.",
     "E-GEN-03": "Some details are missing or invalid. Check them and try again.",
     "E-GEN-04": "This can't be done right now.",
+    "E-GEN-05": "Too many requests. Try again in a few minutes.",
 }
 
 
@@ -52,12 +53,14 @@ class AppError(Exception):
         status_code: int = 400,
         *,
         fields: list[str] | None = None,
+        headers: dict[str, str] | None = None,
         **params: object,
     ) -> None:
         super().__init__(code)
         self.code = code
         self.status_code = status_code
         self.fields = fields
+        self.headers = headers
         self.params = params
 
 
@@ -86,7 +89,9 @@ def install_error_handlers(app: FastAPI) -> None:
     async def _app_error(request: Request, exc: AppError) -> JSONResponse:
         rid = _request_id(request)
         return JSONResponse(
-            error_body(exc.code, rid, exc.fields, **exc.params), status_code=exc.status_code
+            error_body(exc.code, rid, exc.fields, **exc.params),
+            status_code=exc.status_code,
+            headers=exc.headers,
         )
 
     @app.exception_handler(RequestValidationError)
@@ -97,7 +102,7 @@ def install_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(StarletteHTTPException)
     async def _http(request: Request, exc: StarletteHTTPException) -> JSONResponse:
-        code = {401: "E-AUTH-04", 404: "E-GEN-02"}.get(exc.status_code, "E-GEN-01")
+        code = {401: "E-AUTH-04", 404: "E-GEN-02", 405: "E-GEN-04"}.get(exc.status_code, "E-GEN-01")
         return JSONResponse(error_body(code, _request_id(request)), status_code=exc.status_code)
 
     @app.exception_handler(Exception)

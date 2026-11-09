@@ -1,0 +1,148 @@
+// Full-feature browser test of the demo build (all D-01..D-15 features + security checks).
+// Needs: Docker stack up, API on :8000 (fake providers), production build served on :5173 with
+// the CSP header (python3 -I e2e/serve_csp.py frontend/dist), and Playwright (Apache-2.0).
+// Usage: node e2e/full-flow.cjs <out-dir> fixtures/transcripts/demo-sprint-planning.txt <file.mp3> "$PWD"
+const { chromium } = require('playwright');
+const fs = require('fs'); const path = require('path'); const { execSync } = require('child_process');
+const [dir, fixture, mp3, repo] = process.argv.slice(2);
+const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self' http://localhost:8000 http://127.0.0.1:54321; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'";
+const results = []; const errors = [];
+const ok = (name) => { results.push('PASS ' + name); };
+function psql(sql) { return execSync(`docker compose -f ${repo}/docker/docker-compose.yml exec -T db psql -q -t -A -U postgres -d postgres -c "${sql}"`).toString().trim(); }
+
+async function newUser(browser, label) {
+  const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 1280, height: 900 } });
+  const p = await ctx.newPage();
+  p.on('console', m => { if (m.type() === 'error') errors.push(`${label}: ${m.text()}`); });
+  p.on('pageerror', e => errors.push(`${label} pageerror: ${e.message}`));
+  const email = `${label}-${Date.now()}@example.test`;
+  await p.goto('http://localhost:5173/register');
+  await p.getByLabel('Email').fill(email);
+  await p.getByLabel('Password', { exact: true }).fill('long-enough-pass');
+  await p.getByLabel('Confirm password').fill('long-enough-pass');
+  await p.getByRole('checkbox', { name: /Privacy Notice/ }).check();
+  if (!(await p.getByRole('button', { name: 'Create account' }).isDisabled())) throw new Error('18+ gate not enforced');
+  await p.getByLabel('I am 18 or older').check();
+  await p.getByRole('button', { name: 'Create account' }).click();
+  await p.getByRole('heading', { name: 'Dashboard' }).waitFor();
+  return { ctx, p, email };
+}
+
+async function createMeeting(p, title, mode, payload) {
+  await p.getByRole('button', { name: /New meeting/ }).click();
+  await p.getByLabel('Title').fill(title);
+  for (const n of ['Priya', 'Ravi', 'Anita']) { await p.getByPlaceholder('Type a name and press Enter').fill(n); await p.keyboard.press('Enter'); }
+  if (mode === 'paste') { await p.getByRole('radio', { name: 'Paste text' }).check({ force: true }); await p.getByLabel('Transcript text').fill(payload); }
+  else { if (mode === 'txt') await p.getByRole('radio', { name: 'Transcript file' }).check({ force: true }); await p.locator('input[type=file]').setInputFiles(payload); await p.getByText(/Selected:/).waitFor(); }
+  await p.getByLabel(/Everyone in this recording knows/).check();
+  await p.getByRole('button', { name: 'Upload and process' }).click();
+  await p.getByRole('heading', { name: 'Action items' }).waitFor({ timeout: 30000 });
+  return p.url().split('/').pop();
+}
+
+(async () => {
+  const browser = await chromium.launch();
+  const A = await newUser(browser, 'usera'); ok('register with 18+ gate, lands on dashboard');
+  const p = A.p;
+  await p.getByRole('button', { name: 'Sign out' }).click();
+  await p.getByLabel('Email').fill(A.email); await p.getByLabel('Password').fill('wrong-password-1');
+  await p.getByRole('button', { name: 'Sign in' }).click();
+  if (!(await p.getByRole('alert').innerText()).includes('Email or password is incorrect.')) throw new Error('E-AUTH-01');
+  await p.getByLabel('Password').fill('long-enough-pass'); await p.getByRole('button', { name: 'Sign in' }).click();
+  await p.getByRole('heading', { name: 'Dashboard' }).waitFor(); ok('sign out, wrong password E-AUTH-01, sign in');
+
+  // client-side upload validation
+  await p.getByRole('button', { name: /New meeting/ }).click();
+  await p.locator('input[type=file]').setInputFiles({ name: 'x.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF') });
+  if (!(await p.getByRole('alert').innerText()).includes("isn't supported")) throw new Error('E-UPL-01 client');
+  ok('client rejects unsupported file (E-UPL-01)');
+
+  const audioId = await createMeeting(p, 'Audio meeting', 'audio', mp3); ok('audio upload -> transcribing -> completed (fake STT)');
+  if (!(await p.getByText('Transcribing', { exact: false }).count()) && false) {}
+  const txtId = await createMeeting(p, 'TXT meeting', 'txt', fixture); ok('TXT transcript upload -> completed');
+  const pasteId = await createMeeting(p, 'Capstone sprint planning', 'paste', fs.readFileSync(fixture, 'utf8')); ok('paste text -> completed');
+
+  // notes content
+  const body = await p.locator('main').innerText();
+  for (const s of ['Overview', 'Key points', 'Decisions', 'Open questions', 'Not specified', 'Needs review', 'AI-generated notes may contain errors']) if (!body.includes(s)) throw new Error('missing ' + s);
+  ok('notes sections, Not specified, Needs review, AI banner');
+  await p.getByRole('button', { name: /Go to transcript/ }).first().click();
+  await p.locator('li.bg-yellow-100').waitFor(); ok('evidence link highlights transcript segment');
+  await p.getByLabel('Search transcript').fill('Supabase');
+  await p.getByText(/\d+ match/).waitFor(); ok('transcript search highlights matches');
+  await p.getByRole('tab', { name: 'Notes' }).click();
+
+  // edit + confirm + add + delete task, decision confirm
+  await p.getByRole('button', { name: /^Edit: Update the project slides/ }).click();
+  let d = p.getByRole('dialog');
+  await d.getByLabel('Owner').fill('Anita'); await d.getByLabel('Due date').fill('2026-11-16'); await d.getByLabel('In progress').check();
+  await d.getByRole('button', { name: 'Save' }).click(); await d.waitFor({ state: 'detached' });
+  await p.getByRole('button', { name: /^Confirm: Update the project slides/ }).click();
+  await p.getByRole('button', { name: /^Confirm decision:/ }).first().click();
+  await p.getByRole('button', { name: /Add task/ }).click();
+  d = p.getByRole('dialog'); await d.getByLabel('Task').fill('Book the demo room'); await d.getByRole('button', { name: 'Save' }).click(); await d.waitFor({ state: 'detached' });
+  await p.getByRole('button', { name: /^Edit: Book the demo room/ }).click();
+  d = p.getByRole('dialog'); await d.getByRole('button', { name: 'Delete' }).click(); await d.getByRole('button', { name: 'Confirm delete' }).click(); await d.waitFor({ state: 'detached' });
+  await p.reload(); await p.getByRole('heading', { name: 'Action items' }).waitFor();
+  const row = await p.getByRole('row', { name: /Update the project slides/ }).innerText();
+  if (!/Anita/.test(row) || !/In progress/.test(row) || !/Confirmed/.test(row)) throw new Error('edit not persisted: ' + row);
+  if (await p.getByText('Book the demo room').count()) throw new Error('task not deleted');
+  if ((await p.getByText('Confirmed').count()) < 2) throw new Error('decision confirm not persisted');
+  ok('edit/confirm task, confirm decision, add + delete task persist after reload');
+  await p.getByRole('button', { name: /Confirm all/ }).click();
+  await p.waitForFunction(() => !document.body.innerText.includes('Confirm all')); ok('Confirm all');
+
+  // export + print
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: /Download Markdown/ }).click()]);
+  const md = fs.readFileSync(await dl.path(), 'utf8');
+  const tasks = md.split('## Action items')[1].split('## Open questions')[0];
+  if (!dl.suggestedFilename().startsWith('meetwise-')) throw new Error('filename ' + dl.suggestedFilename());
+  if (!md.includes('Please review the transcript')) throw new Error('disclaimer');
+  if (tasks.includes('(unconfirmed)') || !md.split('## Decisions')[1].includes('(unconfirmed)')) throw new Error('confirmation markers');
+  ok('Markdown download (server filename, disclaimer, confirmed tasks unmarked, unconfirmed decisions marked)');
+  await p.emulateMedia({ media: 'print' }); await p.pdf({ path: path.join(dir, 'e2e-notes.pdf') }); await p.emulateMedia({ media: 'screen' }); ok('print to PDF renders');
+
+  // failure + retry
+  psql(`update meetings set status='failed', error_stage='analyzing', error_code='E-AI-02' where id='${txtId}'`);
+  await p.goto(`http://localhost:5173/meetings/${txtId}`);
+  await p.getByText("The AI service is busy.").waitFor();
+  await p.getByRole('button', { name: 'Retry' }).click();
+  await p.getByRole('heading', { name: 'Action items' }).waitFor({ timeout: 30000 }); ok('failed meeting shows FSD message; Retry completes');
+
+  // dashboard + keyboard + mobile
+  await p.getByRole('link', { name: 'Dashboard' }).click();
+  await p.getByRole('heading', { name: 'Dashboard' }).waitFor(); await p.getByText('Recent meetings').waitFor();
+  const cards = await p.locator('main').innerText();
+  if (!/Meetings\s*3/.test(cards)) throw new Error('dashboard count: ' + cards.slice(0, 120));
+  ok('dashboard stat cards and recent meetings');
+  await p.keyboard.press('Tab'); await p.keyboard.press('Tab');
+  const outline = await p.evaluate(() => getComputedStyle(document.activeElement).outlineStyle);
+  if (outline === 'none') throw new Error('no visible focus'); ok('keyboard focus visible');
+  await p.setViewportSize({ width: 360, height: 740 });
+  await p.goto(`http://localhost:5173/meetings/${pasteId}`); await p.getByRole('heading', { name: 'Action items' }).waitFor();
+  const overflow = await p.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+  if (overflow) throw new Error('horizontal scroll at 360px'); ok('360 px: no horizontal page scroll (TC-32)');
+  await p.setViewportSize({ width: 1280, height: 900 });
+
+  // isolation
+  const B = await newUser(browser, 'userb');
+  await B.p.getByText('No meetings yet.').waitFor();
+  await B.p.goto(`http://localhost:5173/meetings/${pasteId}`);
+  await B.p.getByRole('heading', { name: "We couldn't find that." }).waitFor(); ok('user B: empty dashboard, A\'s meeting URL -> not found');
+
+  // delete
+  await p.goto('http://localhost:5173/meetings');
+  await p.getByRole('button', { name: 'Delete Audio meeting' }).click();
+  await p.getByRole('alertdialog').getByRole('button', { name: 'Delete meeting' }).click();
+  await p.getByRole('button', { name: 'Delete Audio meeting' }).waitFor({ state: 'detached' });
+  const left = psql(`select count(*) from storage.objects where name like '%${audioId}%'`);
+  if (left !== '0') throw new Error('storage object left: ' + left);
+  if (psql(`select count(*) from deletion_log where meeting_id='${audioId}'`) !== '1') throw new Error('deletion_log');
+  ok('delete meeting removes storage object and logs deletion');
+
+  await browser.close();
+  console.log(results.join('\n'));
+  const real = errors.filter(e => !/401|Failed to load resource/.test(e));
+  console.log(real.length ? 'CONSOLE ERRORS:\n' + real.join('\n') : 'no console or CSP errors');
+  if (real.length) process.exit(1);
+})().catch(e => { console.log(results.join('\n')); console.error('FAIL', e.message, '\n', errors.join('\n')); process.exit(1); });

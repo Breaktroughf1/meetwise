@@ -52,6 +52,11 @@ class Settings(BaseSettings):
                 raise ValueError("APP_ENV=production requires GEMINI_TIER=paid (PRV-05)")
             if self.stt_provider == "fake" or self.llm_provider == "fake":
                 raise ValueError("APP_ENV=production cannot use the fake providers (PRV-05)")
+            bad = [o for o in self.cors_origins if o == "*" or not o.startswith("https://")]
+            if bad or not self.cors_origins:
+                raise ValueError("APP_ENV=production needs FRONTEND_ORIGIN as https:// origins")
+            if not self.supabase_url.startswith("https://"):
+                raise ValueError("APP_ENV=production needs an https:// SUPABASE_URL")
         return self
 
 

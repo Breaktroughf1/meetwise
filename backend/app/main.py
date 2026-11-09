@@ -1,5 +1,9 @@
 """MeetWise API entry point: `uvicorn app.main:app`."""
 
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -7,15 +11,40 @@ from app import __version__
 from app.api import action_items, dashboard, health, meetings
 from app.core.config import Settings, get_settings
 from app.core.errors import install_error_handlers
+from app.core.limits import BodySizeLimitMiddleware
 from app.core.logging import configure_logging, install_request_middleware
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    """On start-up, fail meetings whose background task died with a previous process (DD-01),
+    so the user sees an error and can Retry instead of waiting forever (audit SA-07)."""
+    from app.services.processing import fail_stale_meetings
+
+    try:
+        await fail_stale_meetings()
+    except Exception as exc:  # the API must still start if the DB is briefly unavailable
+        logging.getLogger("meetwise").warning(
+            "stale sweep skipped", extra={"error_type": type(exc).__name__}
+        )
+    yield
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()  # fails fast on invalid production config (TC-30)
     configure_logging()
-    app = FastAPI(title="MeetWise API", version=__version__)
+    production = settings.app_env == "production"
+    app = FastAPI(
+        title="MeetWise API",
+        version=__version__,
+        lifespan=lifespan,
+        # No public API explorer in production (audit SA-04).
+        docs_url=None if production else "/docs",
+        redoc_url=None if production else "/redoc",
+        openapi_url=None if production else "/openapi.json",
+    )
     install_error_handlers(app)
-    install_request_middleware(app)
+    install_request_middleware(app, production=production)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -24,6 +53,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_headers=["Authorization", "Content-Type"],
         expose_headers=["X-Request-ID", "Content-Disposition"],
     )
+    # Outermost: reject oversized bodies before anything parses them (audit SA-02).
+    app.add_middleware(BodySizeLimitMiddleware, upload_mb=settings.max_upload_mb)
     app.include_router(health.router, prefix="/api")
     app.include_router(meetings.router, prefix="/api")
     app.include_router(action_items.router, prefix="/api")

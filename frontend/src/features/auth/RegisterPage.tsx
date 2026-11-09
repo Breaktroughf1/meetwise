@@ -91,7 +91,7 @@ export function RegisterPage() {
           label={
             <>
               I have read the{' '}
-              <Link to="/privacy" target="_blank" className="text-indigo-700 underline">
+              <Link to="/privacy" target="_blank" rel="noopener noreferrer" className="text-indigo-700 underline">
                 Privacy Notice
               </Link>
             </>

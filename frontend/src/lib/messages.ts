@@ -13,6 +13,7 @@ export const MESSAGES = {
   'E-GEN-02': "We couldn't find that.",
   'E-GEN-03': 'Some details are missing or invalid. Check them and try again.',
   'E-GEN-04': "This can't be done right now.",
+  'E-GEN-05': 'Too many requests. Try again in a few minutes.',
 } as const
 
 export type MessageCode = keyof typeof MESSAGES
