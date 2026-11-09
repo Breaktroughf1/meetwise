@@ -6,9 +6,11 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
     "asyncpg>=0.32.0",
     "fastapi>=0.162.2",
+    "google-genai>=3.0.0",
     "pydantic-settings>=2.16.2",
     "pyjwt[crypto]>=2.15.1",
     "python-multipart>=0.0.33",
+    "rapidfuzz>=3.14.6",
     "sqlalchemy[asyncio]>=2.1.8",
     "uvicorn[standard]>=0.54.0",
 ]
