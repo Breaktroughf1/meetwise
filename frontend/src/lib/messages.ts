@@ -4,6 +4,11 @@ export const MESSAGES = {
   'E-AUTH-02': 'Please verify your email first.',
   'E-AUTH-03': 'Too many attempts. Try again in a few minutes.',
   'E-AUTH-04': 'Your session has expired. Please sign in again.',
+  'E-UPL-01':
+    "This file type isn't supported. Use MP3, WAV or M4A audio, or a TXT, DOCX, VTT or SRT transcript.",
+  'E-UPL-02': 'This file is larger than {limit} MB.',
+  'E-UPL-03': 'Recordings can be up to {limit} minutes.',
+  'E-UPL-04': "We couldn't read this file. It may be damaged.",
   'E-GEN-01': 'Something went wrong. Reference: {request_id}.',
   'E-GEN-02': "We couldn't find that.",
   'E-GEN-03': 'Some details are missing or invalid. Check them and try again.',
@@ -18,3 +23,12 @@ export function message(code: MessageCode, params: Record<string, string> = {}):
 
 export const SIGNUP_SUCCESS = 'Check your inbox to verify your email.'
 export const PRIVACY_NOTICE_VERSION = 'v0.1'
+
+// Demo limits (docs/demo/00-mvp-demo-plan.md §2); the server re-checks everything (BR-01..04).
+export const LIMITS = { audioMb: 25, audioMin: 30, transcriptMb: 2, transcriptChars: 120_000 }
+
+export const PROVIDER_NOTICE =
+  'Audio is transcribed by AssemblyAI and analysed by Google Gemini (paid API; your content is not used to train their models).'
+
+export const CONSENT_LABEL =
+  'Everyone in this recording knows it is being processed by MeetWise and its AI providers'
