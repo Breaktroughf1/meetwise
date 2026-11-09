@@ -248,14 +248,16 @@ async def get_meeting(
     )
     decisions = (
         await session.execute(
-            select(Decision).where(Decision.meeting_id == m.id).order_by(Decision.created_at)
+            select(Decision)
+            .where(Decision.meeting_id == m.id)
+            .order_by(Decision.segment_idx.asc().nulls_last(), Decision.created_at)
         )
     ).scalars()
     items = (
         await session.execute(
             select(ActionItem)
             .where(ActionItem.meeting_id == m.id)
-            .order_by(ActionItem.created_at, ActionItem.id)
+            .order_by(ActionItem.segment_idx.asc().nulls_last(), ActionItem.created_at)
         )
     ).scalars()
     return MeetingDetail(
