@@ -1,0 +1,83 @@
+"""Private object storage (Supabase Storage REST, service role).
+
+Paths always start with {user_id}/{meeting_id}/ (BR-03).
+"""
+
+from typing import Protocol
+
+import httpx
+
+from app.core.config import Settings, get_settings
+
+
+class StorageError(Exception):
+    pass
+
+
+class Storage(Protocol):
+    async def upload(self, path: str, data: bytes, content_type: str) -> None: ...
+    async def download(self, path: str) -> bytes: ...
+    async def delete(self, paths: list[str]) -> None: ...
+
+
+class SupabaseStorage:
+    def __init__(self, settings: Settings) -> None:
+        self._base = settings.supabase_url.rstrip("/") + "/storage/v1"
+        self._bucket = settings.storage_bucket
+        key = settings.supabase_service_role_key
+        self._headers = {"Authorization": f"Bearer {key}", "apikey": key}
+
+    def _client(self) -> httpx.AsyncClient:
+        return httpx.AsyncClient(headers=self._headers, timeout=httpx.Timeout(60, connect=10))
+
+    async def upload(self, path: str, data: bytes, content_type: str) -> None:
+        async with self._client() as client:
+            res = await client.post(
+                f"{self._base}/object/{self._bucket}/{path}",
+                content=data,
+                headers={"Content-Type": content_type, "x-upsert": "false"},
+            )
+        if res.status_code >= 300:
+            raise StorageError(f"upload failed: HTTP {res.status_code}")
+
+    async def download(self, path: str) -> bytes:
+        async with self._client() as client:
+            res = await client.get(f"{self._base}/object/{self._bucket}/{path}")
+        if res.status_code >= 300:
+            raise StorageError(f"download failed: HTTP {res.status_code}")
+        return res.content
+
+    async def delete(self, paths: list[str]) -> None:
+        if not paths:
+            return
+        async with self._client() as client:
+            res = await client.request(
+                "DELETE", f"{self._base}/object/{self._bucket}", json={"prefixes": paths}
+            )
+        if res.status_code >= 300:
+            raise StorageError(f"delete failed: HTTP {res.status_code}")
+
+
+class MemoryStorage:
+    """In-process storage for tests and offline demos."""
+
+    def __init__(self) -> None:
+        self.objects: dict[str, tuple[bytes, str]] = {}
+
+    async def upload(self, path: str, data: bytes, content_type: str) -> None:
+        if path in self.objects:
+            raise StorageError("exists")
+        self.objects[path] = (data, content_type)
+
+    async def download(self, path: str) -> bytes:
+        if path not in self.objects:
+            raise StorageError("missing")
+        return self.objects[path][0]
+
+    async def delete(self, paths: list[str]) -> None:
+        for p in paths:
+            self.objects.pop(p, None)
+
+
+def get_storage() -> Storage:
+    return SupabaseStorage(get_settings())

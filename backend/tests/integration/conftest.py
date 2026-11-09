@@ -65,3 +65,33 @@ async def two_users() -> AsyncIterator[tuple[uuid.UUID, uuid.UUID]]:
     yield a, b
     await delete_user(a)
     await delete_user(b)
+
+
+@pytest.fixture
+def storage():
+    from app.services.storage import MemoryStorage
+
+    return MemoryStorage()
+
+
+@pytest.fixture
+async def api(storage, monkeypatch):
+    """httpx client on the app's event loop, with in-memory storage and recorded processing."""
+    import httpx
+
+    from app.api import meetings as meetings_api
+    from app.main import create_app
+    from app.services.storage import get_storage
+
+    scheduled: list[uuid.UUID] = []
+
+    async def record(meeting_id: uuid.UUID) -> None:
+        scheduled.append(meeting_id)
+
+    monkeypatch.setattr(meetings_api, "process_meeting", record)
+    app = create_app()
+    app.dependency_overrides[get_storage] = lambda: storage
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        client.scheduled = scheduled  # type: ignore[attr-defined]
+        yield client
