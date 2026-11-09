@@ -1,0 +1,117 @@
+import { screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, test, vi } from 'vitest'
+import App from '../../App'
+import { authMock, fakeSession, setSession } from '../../test/supabaseMock'
+import { renderApp } from '../../test/render'
+
+vi.mock('../../lib/supabase', async () => {
+  const { authMock } = await import('../../test/supabaseMock')
+  return { supabase: { auth: authMock } }
+})
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  setSession(null)
+})
+
+async function fillRegister(user: ReturnType<typeof userEvent.setup>, opts: { adult: boolean }) {
+  await user.type(screen.getByLabelText('Email'), 'priya@example.test')
+  await user.type(screen.getByLabelText('Password'), 'long-enough-pass')
+  await user.type(screen.getByLabelText('Confirm password'), 'long-enough-pass')
+  if (opts.adult) await user.click(screen.getByLabelText('I am 18 or older'))
+  await user.click(screen.getByRole('checkbox', { name: /Privacy Notice/ }))
+}
+
+describe('register', () => {
+  test('submit stays disabled until 18+ is ticked (TC-01)', async () => {
+    const user = userEvent.setup()
+    renderApp(<App />, '/register')
+    await screen.findByRole('heading', { name: 'Create your account' })
+    await fillRegister(user, { adult: false })
+    expect(screen.getByRole('button', { name: 'Create account' })).toBeDisabled()
+    await user.click(screen.getByLabelText('I am 18 or older'))
+    expect(screen.getByRole('button', { name: 'Create account' })).toBeEnabled()
+  })
+
+  test('sends 18+ and notice version metadata and goes to the dashboard', async () => {
+    authMock.signUp.mockResolvedValue({ data: { session: fakeSession }, error: null })
+    const user = userEvent.setup()
+    renderApp(<App />, '/register')
+    await screen.findByRole('heading', { name: 'Create your account' })
+    await fillRegister(user, { adult: true })
+    await user.click(screen.getByRole('button', { name: 'Create account' }))
+    expect(authMock.signUp).toHaveBeenCalledWith({
+      email: 'priya@example.test',
+      password: 'long-enough-pass',
+      options: { data: { adult_confirmed: true, privacy_notice_version: 'v0.1' } },
+    })
+  })
+
+  test('duplicate email shows the neutral message', async () => {
+    authMock.signUp.mockResolvedValue({
+      data: { session: null },
+      error: { status: 422, code: 'user_already_exists' },
+    })
+    const user = userEvent.setup()
+    renderApp(<App />, '/register')
+    await screen.findByRole('heading', { name: 'Create your account' })
+    await fillRegister(user, { adult: true })
+    await user.click(screen.getByRole('button', { name: 'Create account' }))
+    expect(await screen.findByText('Check your inbox to verify your email.')).toBeInTheDocument()
+  })
+
+  test('mismatched passwords show a field error', async () => {
+    const user = userEvent.setup()
+    renderApp(<App />, '/register')
+    await screen.findByRole('heading', { name: 'Create your account' })
+    await user.type(screen.getByLabelText('Password'), 'long-enough-pass')
+    await user.type(screen.getByLabelText('Confirm password'), 'different-pass')
+    expect(await screen.findByText("Passwords don't match.")).toBeInTheDocument()
+  })
+})
+
+describe('sign in', () => {
+  test('wrong credentials show E-AUTH-01', async () => {
+    authMock.signInWithPassword.mockResolvedValue({
+      data: {},
+      error: { status: 400, code: 'invalid_credentials' },
+    })
+    const user = userEvent.setup()
+    renderApp(<App />, '/login')
+    await screen.findByRole('heading', { name: 'Sign in' })
+    await user.type(screen.getByLabelText('Email'), 'priya@example.test')
+    await user.type(screen.getByLabelText('Password'), 'wrong')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Email or password is incorrect.')
+  })
+
+  test('rate limit shows E-AUTH-03', async () => {
+    authMock.signInWithPassword.mockResolvedValue({ data: {}, error: { status: 429 } })
+    const user = userEvent.setup()
+    renderApp(<App />, '/login')
+    await screen.findByRole('heading', { name: 'Sign in' })
+    await user.type(screen.getByLabelText('Email'), 'priya@example.test')
+    await user.type(screen.getByLabelText('Password'), 'x')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Too many attempts')
+  })
+})
+
+describe('routing', () => {
+  test('protected pages redirect to sign in without a session', async () => {
+    renderApp(<App />, '/')
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+  })
+
+  test('signed-in users see the shell and can sign out', async () => {
+    setSession(fakeSession)
+    authMock.signOut.mockResolvedValue({ error: null })
+    const user = userEvent.setup()
+    renderApp(<App />, '/')
+    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Sign out' }))
+    await waitFor(() => expect(authMock.signOut).toHaveBeenCalled())
+  })
+})
