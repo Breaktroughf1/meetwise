@@ -35,3 +35,20 @@ def test_async_database_url_and_cors_origins() -> None:
     )
     assert s.async_database_url == "postgresql+asyncpg://u:p@h:5432/db"
     assert s.cors_origins == ["http://a.test", "https://b.test"]
+
+
+def test_startup_error_never_includes_secret_values(monkeypatch) -> None:  # CLAUDE.md rule 2
+    from app.core.config import ConfigError, get_settings
+
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("STT_PROVIDER", "fake")
+    monkeypatch.setenv("GEMINI_API_KEY", "super-secret-key-value")
+    get_settings.cache_clear()
+    try:
+        with pytest.raises(ConfigError) as exc:
+            get_settings()
+        assert "PRV-05" in str(exc.value)
+        assert "super-secret-key-value" not in str(exc.value)
+        assert exc.value.__cause__ is None and exc.value.__suppress_context__
+    finally:
+        get_settings.cache_clear()
