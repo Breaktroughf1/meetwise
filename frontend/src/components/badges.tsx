@@ -32,7 +32,7 @@ export function taskStatusLabel(status: TaskStatus): string {
 
 export function TaskStatusText({ status }: { status: TaskStatus }) {
   return (
-    <span className="inline-flex items-center gap-1 text-sm">
+    <span className="inline-flex items-center gap-1 whitespace-nowrap text-sm">
       <span aria-hidden="true">{TASK[status].icon}</span>
       {TASK[status].label}
     </span>
@@ -41,7 +41,7 @@ export function TaskStatusText({ status }: { status: TaskStatus }) {
 
 export function NeedsReviewChip() {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-900">
+    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-900">
       <span aria-hidden="true">⚠</span>Needs review
     </span>
   )
@@ -49,7 +49,7 @@ export function NeedsReviewChip() {
 
 export function ConfirmedChip() {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-900">
+    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-900">
       <span aria-hidden="true">✓</span>Confirmed
     </span>
   )

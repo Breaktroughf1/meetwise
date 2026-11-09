@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
-from app.api import health, meetings
+from app.api import action_items, health, meetings
 from app.core.config import Settings, get_settings
 from app.core.errors import install_error_handlers
 from app.core.logging import configure_logging, install_request_middleware
@@ -26,6 +26,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.include_router(health.router, prefix="/api")
     app.include_router(meetings.router, prefix="/api")
+    app.include_router(action_items.router, prefix="/api")
     return app
 
 
