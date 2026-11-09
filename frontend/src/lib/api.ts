@@ -1,10 +1,13 @@
 import { supabase } from './supabase'
 import type {
+  ActionItem,
+  Decision,
   MeetingCreated,
   MeetingDetail,
   MeetingStatus,
   MeetingSummary,
   Segment,
+  TaskStatus,
 } from './types'
 
 const BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000').replace(/\/$/, '')
@@ -142,3 +145,35 @@ export const getTranscript = (id: string) =>
 export const retryMeeting = (id: string) =>
   apiFetch<MeetingStatus>(`/api/meetings/${id}/retry`, { method: 'POST' })
 export const listMeetings = () => apiFetch<{ items: MeetingSummary[] }>('/api/meetings')
+
+export type ActionItemPatch = Partial<{
+  task_text: string
+  owner: string | null
+  due_date: string | null
+  status: TaskStatus
+  confirmed: boolean
+}>
+
+export const updateActionItem = (meetingId: string, itemId: string, patch: ActionItemPatch) =>
+  apiFetch<ActionItem>(`/api/meetings/${meetingId}/action-items/${itemId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(patch),
+  })
+
+export const createActionItem = (
+  meetingId: string,
+  body: { task_text: string; owner: string | null; due_date: string | null; status: TaskStatus },
+) =>
+  apiFetch<ActionItem>(`/api/meetings/${meetingId}/action-items`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
+
+export const deleteActionItem = (meetingId: string, itemId: string) =>
+  apiFetch<void>(`/api/meetings/${meetingId}/action-items/${itemId}`, { method: 'DELETE' })
+
+export const confirmDecision = (meetingId: string, decisionId: string) =>
+  apiFetch<Decision>(`/api/meetings/${meetingId}/decisions/${decisionId}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ confirmed: true }),
+  })
