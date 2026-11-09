@@ -6,7 +6,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Query, Response, UploadFile
 from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -27,6 +27,7 @@ from app.schemas.meetings import (
     SegmentOut,
     Transcript,
 )
+from app.services.export_md import ExportDecision, ExportMeeting, ExportTask, render_markdown
 from app.services.file_validation import (
     MB,
     TRANSCRIPT_MAX_MB,
@@ -417,3 +418,44 @@ async def delete_meeting(
     await session.commit()
     async with service_session() as s:  # deletion_log has no client policies (audit only)
         s.add(DeletionLog(user_id=user.id, meeting_id=meeting_id, reason="user_delete"))
+
+
+@router.get("/{meeting_id}/export")
+async def export_meeting(
+    meeting_id: uuid.UUID,
+    format: Annotated[Literal["md"], Query()] = "md",
+    include_unconfirmed: bool = True,
+    user: CurrentUser = Depends(get_current_user),
+    session: AsyncSession = Depends(get_user_session),
+    settings: Settings = Depends(get_settings),
+) -> Response:
+    """Markdown export (EXP-02). Demo: PDF is produced by the browser's print dialog."""
+    detail = await get_meeting(meeting_id, user=user, session=session, settings=settings)
+    if detail.analysis is None:
+        raise AppError("E-GEN-04", 409)
+    md = render_markdown(
+        ExportMeeting(
+            title=detail.title,
+            meeting_date=detail.meeting_date,
+            duration_seconds=detail.duration_seconds,
+            participants=detail.participants,
+            overview=detail.analysis.overview,
+            key_points=[t.model_dump() for t in detail.analysis.key_points],
+            decisions=[
+                ExportDecision(d.decision_text, d.evidence, d.start_ms, d.confirmed)
+                for d in detail.decisions
+            ],
+            tasks=[
+                ExportTask(t.task_text, t.owner, t.due_date, t.due_date_text, t.status, t.confirmed)
+                for t in detail.action_items
+            ],
+            open_questions=detail.analysis.open_questions,
+        ),
+        include_unconfirmed=include_unconfirmed,
+    )
+    filename = f"meetwise-{detail.meeting_date.isoformat()}-{str(detail.id)[:8]}.md"
+    return Response(
+        md,
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
