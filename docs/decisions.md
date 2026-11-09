@@ -4,6 +4,7 @@ Format: `YYYY-MM-DD · ID · Decision · Why · Who`. Architecture decisions als
 
 - 2026-11-10 · D-01..D-09 · Baseline decisions of the planning pack (see docs/00-overview.md) · Planning · Project owner
 - 2026-11-10 · CR-001 · MVP demo moved to **14 Nov 2026**; 4-day demo sprint (docs/demo/00-mvp-demo-plan.md) overrides Sprint 1 until the demo · Supervisor/demo request · Project owner
+- 2026-11-09 · D-02 · Local development uses a Docker stack in `docker/` (Postgres + GoTrue + Storage API + Kong) instead of the Supabase CLI; a real Supabase project is used for production testing · Project owner request; same Auth/Storage APIs and migrations · Project owner
 
 ## Demo debt (shortcuts taken for 14 Nov; pay down in Sprint 1, 16–29 Nov)
 
