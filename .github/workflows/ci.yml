@@ -54,3 +54,8 @@ jobs:
       - run: docker compose -f docker/docker-compose.yml up -d --wait db auth storage gateway
       - run: docker compose -f docker/docker-compose.yml up migrate --exit-code-from migrate
       - run: docker/scripts/verify.sh
+      - uses: astral-sh/setup-uv@v5
+      - run: uv python install 3.12 && uv sync --dev
+        working-directory: backend
+      - run: uv run pytest -q tests/integration
+        working-directory: backend
