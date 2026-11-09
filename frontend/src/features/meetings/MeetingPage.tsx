@@ -9,6 +9,7 @@ import { ApiError, getMeeting, getMeetingStatus, retryMeeting } from '../../lib/
 import { duration, formatDate } from '../../lib/dates'
 import type { MeetingDetail } from '../../lib/types'
 import { NotFoundPage } from '../../pages/NotFoundPage'
+import { ActionItemsSection, DecisionConfirm } from './ActionItemsSection'
 import { NotesTab } from './NotesTab'
 import { ProcessingView } from './ProcessingView'
 import { TranscriptTab, type TranscriptFocus } from './TranscriptTab'
@@ -27,8 +28,6 @@ export function needsAttention(m: MeetingDetail): boolean {
 
 export type MeetingPageSlots = {
   headerActions?: (m: MeetingDetail) => ReactNode
-  decisionActions?: (m: MeetingDetail, decisionId: string) => ReactNode
-  actionItems?: (m: MeetingDetail, openEvidence: (idx: number) => void) => ReactNode
 }
 
 export function MeetingPage({ slots = {} }: { slots?: MeetingPageSlots }) {
@@ -132,8 +131,11 @@ export function MeetingPage({ slots = {} }: { slots?: MeetingPageSlots }) {
               <NotesTab
                 meeting={m}
                 onOpenEvidence={openEvidence}
-                decisionActions={slots.decisionActions ? (did) => slots.decisionActions!(m, did) : undefined}
-                actionItems={slots.actionItems?.(m, openEvidence)}
+                decisionActions={(did) => {
+                  const d = m.decisions.find((x) => x.id === did)
+                  return d ? <DecisionConfirm meetingId={m.id} decision={d} /> : null
+                }}
+                actionItems={<ActionItemsSection meeting={m} onOpenEvidence={openEvidence} />}
               />
             ) : (
               <TranscriptTab meetingId={m.id} focus={focus} />

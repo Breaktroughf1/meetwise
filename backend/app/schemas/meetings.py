@@ -4,7 +4,7 @@ import uuid
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class MeetingCreated(BaseModel):
@@ -110,3 +110,26 @@ class SegmentOut(BaseModel):
 
 class Transcript(BaseModel):
     segments: list[SegmentOut]
+
+
+class ActionItemCreate(BaseModel):
+    task_text: str = Field(min_length=1, max_length=300)
+    owner: str | None = Field(default=None, max_length=100)
+    due_date: date | None = None
+    status: Literal["pending", "in_progress", "completed"] = "pending"
+
+
+class ActionItemPatch(BaseModel):
+    """Any provided field is applied. Editing a field marks the item user-edited and reviewed
+    (FSD S-06); `confirmed` alone confirms it without counting as an edit."""
+
+    task_text: str | None = Field(default=None, min_length=1, max_length=300)
+    owner: str | None = Field(default=None, max_length=100)
+    due_date: date | None = None
+    status: Literal["pending", "in_progress", "completed"] | None = None
+    confirmed: bool | None = None
+
+
+class DecisionPatch(BaseModel):
+    decision_text: str | None = Field(default=None, min_length=1, max_length=400)
+    confirmed: bool | None = None
