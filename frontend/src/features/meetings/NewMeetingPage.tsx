@@ -236,7 +236,7 @@ export function NewMeetingPage() {
 
         <Alert kind="info">
           {PROVIDER_NOTICE}{' '}
-          <Link to="/privacy" target="_blank" className="underline">
+          <Link to="/privacy" target="_blank" rel="noopener noreferrer" className="underline">
             Privacy Notice
           </Link>
         </Alert>

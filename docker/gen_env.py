@@ -53,6 +53,7 @@ def fill_example(example: Path, target: Path, values: dict[str, str]) -> None:
             line = f"{key}={values[key]}" + (f"  #{comment}" if comment else "")
         lines.append(line)
     target.write_text("\n".join(lines) + "\n")
+    target.chmod(0o600)  # secrets: owner read/write only
     print(f"wrote {target.relative_to(ROOT)}")
 
 
@@ -76,6 +77,7 @@ def main() -> None:
             f"SERVICE_ROLE_KEY={service}\n"
             "SITE_URL=http://localhost:5173\n"
         )
+        DOCKER_ENV.chmod(0o600)
         print("wrote docker/.env")
 
     env = read_env(DOCKER_ENV)
