@@ -10,7 +10,7 @@ import logging
 import time
 import uuid
 from collections.abc import Awaitable, Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from rapidfuzz import fuzz
 from sqlalchemy import delete, insert, select, update
@@ -23,7 +23,7 @@ from app.services.analysis_pipeline import AnalysisInvalid, AnalysisOutcome, run
 from app.services.prompts import PromptSegment
 from app.services.providers.base import LLMProvider, ProviderError, TranscriptionProvider
 from app.services.providers.gemini import estimate_cost
-from app.services.storage import Storage, get_storage
+from app.services.storage import Storage, StorageError, get_storage, owned_path
 
 log = logging.getLogger("meetwise.processing")
 
@@ -56,7 +56,10 @@ async def transcribe(
 ) -> None:
     async with service_session() as s:
         meeting = (await s.execute(select(Meeting).where(Meeting.id == meeting_id))).scalar_one()
-        file_path = meeting.file_path
+        try:
+            file_path = owned_path(meeting.user_id, meeting.id, meeting.file_path)
+        except StorageError:
+            file_path = None
     if not file_path:
         raise StageFailed("transcribing", "E-STT-01")
     await _set(meeting_id, status="transcribing", error_code=None, error_stage=None)
@@ -273,3 +276,31 @@ async def process_meeting(
         stage = "transcribing" if status == "transcribing" else "analyzing"
         code = "E-STT-01" if stage == "transcribing" else "E-AI-01"
         await _set(meeting_id, status="failed", error_stage=stage, error_code=code)
+
+
+STALE_AFTER = timedelta(minutes=30)  # longer than the STT (20 min) and LLM (5 min) timeouts
+RUNNING = ("uploaded", "transcribing", "analyzing")
+
+
+async def fail_stale_meetings(
+    *, meeting_id: uuid.UUID | None = None, older_than: timedelta = STALE_AFTER
+) -> int:
+    """Mark meetings stuck in a running state (their in-process task was lost when the server
+    restarted or slept, DD-01) as failed, so Retry becomes available. Returns rows changed."""
+    cutoff = datetime.now(UTC) - older_than
+    changed = 0
+    async with service_session() as s:
+        query = select(Meeting).where(Meeting.status.in_(RUNNING), Meeting.updated_at < cutoff)
+        if meeting_id is not None:
+            query = query.where(Meeting.id == meeting_id)
+        for m in (await s.execute(query)).scalars():
+            transcribing = m.status == "transcribing" or (
+                m.status == "uploaded" and m.source_type == "audio"
+            )
+            m.status = "failed"
+            m.error_stage = "transcribing" if transcribing else "analyzing"
+            m.error_code = "E-STT-02" if transcribing else "E-AI-01"
+            changed += 1
+    if changed:
+        log.warning("stale meetings failed", extra={"stage": "sweep", "status_code": changed})
+    return changed
