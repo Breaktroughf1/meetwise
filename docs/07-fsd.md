@@ -1,0 +1,198 @@
+# 07 · Functional Specification Document (FSD)
+
+> Snapshot of the planning pack, 10 Nov 2026. For the 14 Nov demo, implement the "demo subset" noted in `docs/demo/00-mvp-demo-plan.md`.
+
+The FSD specifies how each of MeetWise's 10 screens, the processing state machine, 20 business rules and the error catalogue behave. Build and test against this document. Requirement IDs refer to the PRD (`docs/06-prd.md`).
+
+## 1. Screen inventory and navigation
+
+Layout: a left sidebar (Dashboard, Meetings, My Tasks, Settings) that collapses to a bottom bar under 768 px wide. The top bar holds the page title, a **New meeting** button and the profile menu.
+
+| ID | Screen | Route | Purpose | PRD refs | Rel |
+| --- | --- | --- | --- | --- | --- |
+| S-01 | Sign in / Register / Reset | `/login`, `/register`, `/reset` | Access | AUTH-01..03 | R0 |
+| S-02 | Verify email / onboarding | `/welcome` | 18+ and notice confirmation; first-run tips | AUTH-01, ENG-04 | R0 |
+| S-03 | Dashboard | `/` | Overview and recent meetings | HIS-05 | R0 |
+| S-04 | New meeting | `/meetings/new` | Upload or paste, plus consent | ING-01..07, PRV-02 | R0 |
+| S-05 | Meeting detail | `/meetings/:id` | Review notes and transcript | REV-*, AI-*, STT-* | R0 |
+| S-06 | Action-item editor | Drawer on S-05 and S-08 | Edit one task | REV-03, TSK-01 | R0 |
+| S-07 | Meetings (history) | `/meetings` | List, search, delete | HIS-01..04 | R0 |
+| S-08 | My Tasks | `/tasks` | Tasks across meetings | TSK-02, TSK-03 | R0 |
+| S-09 | Export preview | Modal on S-05 | PDF, Markdown, chat text | EXP-01..03 | R0 |
+| S-10 | Settings | `/settings` | Profile, retention, data, delete account | AUTH-05, PRV-01, PRV-03 | R0/R1 |
+| S-11 | Workspace and members | `/workspaces/:id` | Team management | TEAM-* | R2 |
+| S-12 | Shared notes (public) | `/s/:token` | Read-only notes | EXP-04 | R2 |
+
+## 2. Screen specifications
+
+### S-01 Sign in / Register
+
+- **Register fields:** email; password (≥ 10 characters, with a show/hide toggle); confirm password; checkbox "I am 18 or older" (required); checkbox "I have read the Privacy Notice" (required, linked). Pass `adult_confirmed: true` and `privacy_notice_version` in Supabase sign-up metadata (the DB trigger requires it).
+- **Behaviour:** submit stays disabled until valid. On success: "Check your inbox to verify your email." (demo: email confirmation off → go straight to the dashboard). A duplicate email shows the same neutral message (no account enumeration).
+- **Sign in:** email and password; "Forgot password?" link. Errors: E-AUTH-01 (invalid credentials), E-AUTH-02 (unverified), E-AUTH-03 (too many attempts).
+
+### S-03 Dashboard
+
+- Three stat cards: **Meetings** (total), **Open tasks** (pending + in_progress), **Overdue** (due < today and not completed). Each card links to a filtered list.
+- "Recent meetings": the last 5 by meeting date, with title, date, status badge and open-task count.
+- Empty state: illustration, "Upload your first meeting" button, and a "Try a sample meeting" link (R3).
+- In-progress meetings show a live status chip that refreshes every 3 s.
+
+### S-04 New meeting
+
+| Element | Spec |
+| --- | --- |
+| Title | Required, 1–120 characters; placeholder "Sprint planning – week 3" |
+| Meeting date | Date picker; default today; cannot be more than 1 day in the future (BR-07) |
+| Participants | Optional tag input, up to 20 names (each ≤ 60 characters) |
+| Input type | Segmented control: **Audio file** · **Transcript file** · **Paste text** |
+| File drop zone | Drag-and-drop or browse. Shows accepted formats and limits: "MP3, WAV, M4A up to 50 MB and 60 minutes" (demo: 25 MB / 30 min) or "TXT, DOCX, VTT, SRT up to 2 MB" (demo: TXT) |
+| Provider notice | "Audio is transcribed by AssemblyAI and analysed by Google Gemini (paid API; your content is not used to train their models)." Links to the privacy notice |
+| Consent checkbox | Required (ING-06) |
+| Submit | "Upload and process"; disabled until valid; shows upload progress with Cancel |
+
+Client checks run first: extension, size and (audio) duration via the browser's audio metadata. The server repeats every check (BR-01 to BR-04). On success the user is taken to S-05 for the new meeting, in processing state.
+
+### S-05 Meeting detail
+
+- **Header:** title (editable inline), meeting date, duration, source file name, status badge, and a menu: *Regenerate analysis*, *Export*, *Delete*.
+- **Processing view:** while status ≠ completed, a stepper (Uploaded → Transcribing → Analysing → Done) with elapsed time. On *failed*: error message (catalogue section 5) plus **Retry**.
+- **AI banner (REV-07):** shown while any item has needs_review=true or is unconfirmed: "AI-generated notes may contain errors. Review owners, dates and decisions before sharing."
+- **Tabs:** *Notes* (default) and *Transcript*.
+- **Notes tab, in order:**
+    1. Overview (editable paragraph).
+    2. Key points (topics with bullets; add, edit, delete).
+    3. Decisions: each shows decision text, an evidence quote in muted italics with a timestamp link, and a Confirm button. A *Needs review* chip appears where flagged.
+    4. Action items table: Task · Owner · Due · Status · Review. Unknown owner or date shows "Not specified" in muted text plus a *Needs review* chip. Row click opens S-06. Bulk "Confirm all (n)".
+    5. Open questions list.
+- **Transcript tab:** segments with timestamp, speaker label and text; a search box highlights matches; an *Edit transcript* mode; a *View original* toggle once edited; an audio player (if audio was kept) that seeks when a timestamp is clicked.
+- **Evidence link (REV-06):** switches to the Transcript tab, scrolls to the segment, highlights it for 3 s and seeks the audio.
+
+### S-06 Action-item editor (drawer)
+
+Fields: Task (required, ≤ 300 characters), Owner (free text with suggestions from participants and speakers), Due date (date picker plus "Clear"), Original wording (read-only `due_date_text`), Status (radio: Pending / In progress / Completed), Evidence (read-only quote with *Go to transcript*). Buttons: Save, Cancel, Delete. Saving any field sets `edited_by_user=true` and `needs_review=false`.
+
+### S-07 Meetings
+
+Table with Title · Date · Duration · Status · Open tasks · actions (Open, Delete). Search box (title, debounced 300 ms), date-range filter, pagination of 20. R1 adds a *Search inside meetings* toggle for full-text search with snippets.
+
+### S-08 My Tasks
+
+Table with Task · Meeting (link) · Owner · Due · Status. Filters: status (default: not completed), owner text, due (Overdue / This week / No date). Sort by due ascending with no-date last. Inline status change.
+
+### S-09 Export preview
+
+Shows the rendered notes. Buttons: **Download PDF**, **Download Markdown**, **Copy Markdown**, **Copy for chat**. Option: "Include unconfirmed items" (default on, marked "(unconfirmed)"). Demo: PDF via browser print with a print stylesheet.
+
+### S-10 Settings
+
+Profile (display name); Audio retention (7 days / 30 days default / keep); **Download my data** (R3); **Delete account** (type DELETE to confirm; signs out); links to the privacy notice and grievance contact.
+
+## 3. Processing state machine
+
+```mermaid
+stateDiagram-v2
+    [*] --> draft: audio meeting created
+    draft --> uploaded: file stored
+    [*] --> uploaded: transcript meeting created
+    uploaded --> transcribing: audio job
+    uploaded --> analyzing: transcript upload skips transcription
+    transcribing --> analyzing: transcript saved
+    analyzing --> completed: notes validated
+    transcribing --> failed: error or timeout
+    analyzing --> failed: error or timeout
+    failed --> transcribing: Retry (if it failed there)
+    failed --> analyzing: Retry (if it failed there)
+    completed --> analyzing: Regenerate
+```
+
+| From | Event | To | Side effects |
+| --- | --- | --- | --- |
+| — | Audio meeting created → `draft`; then file stored (or transcript meeting created) | `uploaded` | Job row created; consent timestamp saved |
+| `uploaded` | Worker picks audio job | `transcribing` | Provider job submitted; `stt_job_id` saved |
+| `uploaded` | Worker picks transcript job | `analyzing` | Text extracted and normalised into segments |
+| `transcribing` | Provider returns transcript | `analyzing` | Segments saved; duration saved |
+| `analyzing` | Valid analysis saved | `completed` | Decisions and action items rows created; cost logged |
+| `transcribing` or `analyzing` | Error after retries, or timeout (STT 20 min, LLM 5 min) | `failed` | `error_code` and `error_stage` saved; user can retry |
+| `failed` | User clicks Retry | Stage that failed (`transcribing` or `analyzing`) | Attempt count +1 (max 3 user retries) |
+| `completed` | User clicks Regenerate | `analyzing` | Unconfirmed, unedited AI items replaced (BR-14) |
+
+## 4. Business rules
+
+| ID | Rule |
+| --- | --- |
+| BR-01 | Audio accepted only if extension, MIME type and file signature all agree on MP3, WAV or M4A (WEBM and OGG from R1) |
+| BR-02 | Audio ≤ 50 MB and ≤ 60:00 duration (demo: 25 MB / 30:00); transcript files ≤ 2 MB and ≤ 120,000 characters after extraction |
+| BR-03 | Files are stored as `{user_id}/{meeting_id}/{uuid}.{ext}` in a private bucket; the original name is kept only as metadata |
+| BR-04 | Empty or silent audio (transcript < 20 words) → `failed` with E-STT-03 |
+| BR-05 | The consent checkbox is required; its UTC timestamp and the notice version are stored |
+| BR-06 | A user can have at most 2 meetings processing at once (R0); others queue |
+| BR-07 | Meeting date ≤ today + 1 day; used as the anchor for resolving relative dates |
+| BR-08 | Relative due dates ("Friday", "next week") become an ISO date only if exactly one calendar date fits after the meeting date; otherwise due_date=null, due_date_text keeps the words, needs_review=true |
+| BR-09 | Owner is set only when a person is explicitly assigned or volunteers ("Ravi will…", "I'll do it" with a known speaker); otherwise null plus needs_review |
+| BR-10 | "We should…", "maybe…" and other suggestions are never decisions; they can become open questions |
+| BR-11 | Each decision and action item needs evidence that matches the transcript (similarity ≥ 0.85) or it is flagged needs_review (AI-12) |
+| BR-12 | Confidence: high = explicit owner, date and commitment; medium = one field inferred; low = unclear commitment. Low items always have needs_review=true |
+| BR-13 | Status values: pending, in_progress, completed only; new AI items start pending |
+| BR-14 | Regenerate replaces only AI items that are unconfirmed *and* unedited; confirmed or edited items are kept and de-duplicated by text similarity ≥ 0.9 |
+| BR-15 | Overdue = due_date < today (IST) and status ≠ completed |
+| BR-16 | Deleting a meeting deletes its rows (cascade) and storage objects; the job is logged in `deletion_log` without content |
+| BR-17 | Audio is deleted by the retention job when `processed_at + retention_days` passes; transcript and notes remain |
+| BR-18 | Per-user monthly cap: 300 audio minutes in the pilot (R2); the cap is checked before processing starts |
+| BR-19 | Transcript text is never interpreted as instructions; it is passed between delimiters, with an explicit rule in the system prompt (tab 15) |
+| BR-20 | Exports include the AI disclaimer whenever any included item is unconfirmed |
+
+**Date-resolver rules (BR-08, implemented in `services/date_resolver.py`)** — anchor = meeting date:
+- "today" → anchor; "tomorrow" → anchor + 1.
+- "(by|on|this) <weekday>" → the next date with that weekday strictly after the anchor (if the anchor is that weekday, take +7 days only if the text says "next"; plain weekday on the same day → ambiguous → null + review).
+- "next <weekday>" → ambiguous in Indian English usage → null + needs_review (keep the text).
+- Explicit calendar dates ("12 November", "Nov 12", "12/11") → that date in the anchor's year, or next year if already past by more than 30 days; numeric dd/mm vs mm/dd ambiguity → assume dd/mm (India), flag needs_review if both readings are valid and differ.
+- Everything else ("next week", "soon", "end of month", "sometime") → null + needs_review.
+
+## 5. Error and message catalogue
+
+| Code | When | User message | Action offered |
+| --- | --- | --- | --- |
+| E-AUTH-01 | Wrong email or password | "Email or password is incorrect." | Try again; Forgot password |
+| E-AUTH-02 | Email not verified | "Please verify your email first." | Resend link |
+| E-AUTH-03 | Rate-limited | "Too many attempts. Try again in a few minutes." | — |
+| E-UPL-01 | Unsupported type | "This file type isn't supported. Use MP3, WAV or M4A audio, or a TXT, DOCX, VTT or SRT transcript." | Choose another file |
+| E-UPL-02 | Too large | "This file is larger than 50 MB." (use the configured limit) | Compress or trim; upload a transcript |
+| E-UPL-03 | Too long | "Recordings can be up to 60 minutes." (use the configured limit) | Trim the recording |
+| E-UPL-04 | File content doesn't match its type, or is corrupted | "We couldn't read this file. It may be damaged." | Re-export the file |
+| E-UPL-05 | Monthly cap reached (R2) | "You've used this month's processing minutes." | See the reset date |
+| E-STT-01 | Provider error after retries | "Transcription failed because of a service problem." | Retry |
+| E-STT-02 | Timeout | "Transcription is taking too long." | Retry |
+| E-STT-03 | No speech detected | "We couldn't detect speech in this recording." | Check the file |
+| E-AI-01 | Invalid output after repair retries | "We couldn't generate notes this time." | Retry |
+| E-AI-02 | Provider rate limit or outage | "The AI service is busy. We'll retry automatically." | Auto-retry with backoff, then Retry |
+| E-AI-03 | Transcript too short (< 50 words) | "There isn't enough conversation to summarise." | — |
+| E-GEN-01 | Unexpected server error | "Something went wrong. Reference: {request_id}." | Retry; Contact support |
+
+## 6. Export format (PDF and Markdown)
+
+```markdown
+# {Title}
+**Date:** {meeting_date} · **Duration:** {mm:ss} · **Participants:** {names or "Not listed"}
+
+## Overview
+{overview}
+
+## Key points
+### {topic}
+- {point}
+
+## Decisions
+1. {decision} — _"{evidence}"_ ({mm:ss})
+
+## Action items
+| Task | Owner | Due | Status |
+|---|---|---|---|
+| {task} | {owner or "Not specified"} | {date or original words or "Not specified"} | {status} |
+
+## Open questions
+- {question}
+
+---
+_MeetWise generates automated meeting notes and task suggestions. AI output may contain omissions or errors. Please review the transcript, decisions, owners and deadlines before relying on or sharing the notes._
+```
