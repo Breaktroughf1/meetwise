@@ -79,5 +79,20 @@ class MemoryStorage:
             self.objects.pop(p, None)
 
 
+def owned_path(user_id: object, meeting_id: object, file_path: str | None) -> str | None:
+    """Return file_path only if it lives under {user_id}/{meeting_id}/ (BR-03, audit SA-01).
+
+    Defence in depth next to the DB constraint: the service-role worker must never read or
+    delete an object outside the meeting owner's folder.
+    """
+    if not file_path:
+        return None
+    prefix = f"{user_id}/{meeting_id}/"
+    rest = file_path[len(prefix) :] if file_path.startswith(prefix) else ""
+    if not rest or rest.startswith("/") or ".." in rest or "//" in rest or "\\" in rest:
+        raise StorageError("file path outside the owner's folder")
+    return file_path
+
+
 def get_storage() -> Storage:
     return SupabaseStorage(get_settings())

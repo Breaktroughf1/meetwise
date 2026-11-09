@@ -47,7 +47,11 @@ def configure_logging() -> None:
     root.propagate = False
 
 
-def install_request_middleware(app: FastAPI) -> None:
+DOCS_PATHS = ("/docs", "/redoc", "/openapi.json")
+API_CSP = "default-src 'none'; frame-ancestors 'none'"
+
+
+def install_request_middleware(app: FastAPI, *, production: bool = False) -> None:
     access = logging.getLogger("meetwise.access")
 
     @app.middleware("http")
@@ -61,6 +65,15 @@ def install_request_middleware(app: FastAPI) -> None:
         response.headers["X-Request-ID"] = request_id
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["X-Frame-Options"] = "DENY"
+        if not request.url.path.startswith(DOCS_PATHS):
+            # JSON API: nothing may load or frame it; meeting data must not be cached.
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'none'; frame-ancestors 'none'"
+            )
+            response.headers["Cache-Control"] = "no-store"
+        if production:
+            response.headers["Strict-Transport-Security"] = "max-age=63072000; includeSubDomains"
         access.info(
             "request",
             extra={
