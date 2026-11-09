@@ -1,8 +1,12 @@
 """Fake providers for tests and offline demos (no network). Selected with *_PROVIDER=fake."""
 
+import json
 from pathlib import Path
 
-from app.services.providers.base import TranscriptionResult, Utterance
+from pydantic import BaseModel
+
+from app.services.providers.base import LLMResult, TranscriptionResult, Utterance
+from app.services.providers.fake_notes import demo_notes
 from app.services.transcript_text import parse_transcript_text
 
 FIXTURES = Path(__file__).resolve().parents[4] / "fixtures"
@@ -30,3 +34,24 @@ class FakeTranscriptionProvider:
             ]
         end = self._utterances[-1].end_ms if self._utterances else 0
         return TranscriptionResult(list(self._utterances), (end or 0) // 1000)
+
+
+class FakeLLMProvider:
+    """Returns canned JSON responses in order (the last one repeats). Default: demo notes."""
+
+    name = "fake"
+    model = "fake-llm"
+
+    def __init__(self, responses: list[str | dict[str, object]] | None = None) -> None:
+        self._responses = responses
+        self.calls: list[tuple[str, str]] = []
+
+    async def generate_json(self, system: str, user: str, schema: type[BaseModel]) -> LLMResult:
+        self.calls.append((system, user))
+        if self._responses is None:
+            self._responses = [demo_notes()]
+        item = self._responses[min(len(self.calls), len(self._responses)) - 1]
+        text = item if isinstance(item, str) else json.dumps(item)
+        return LLMResult(
+            text=text, model=self.model, input_tokens=len(user) // 4, output_tokens=len(text) // 4
+        )

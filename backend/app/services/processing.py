@@ -10,14 +10,19 @@ import logging
 import time
 import uuid
 from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
 
+from rapidfuzz import fuzz
 from sqlalchemy import delete, insert, select, update
 
 from app.core.config import get_settings
 from app.core.db import service_session
-from app.models import Meeting, TranscriptSegment
+from app.models import ActionItem, Analysis, Decision, Meeting, TranscriptSegment
 from app.services import providers
-from app.services.providers.base import ProviderError, TranscriptionProvider
+from app.services.analysis_pipeline import AnalysisInvalid, AnalysisOutcome, run_analysis
+from app.services.prompts import PromptSegment
+from app.services.providers.base import LLMProvider, ProviderError, TranscriptionProvider
+from app.services.providers.gemini import estimate_cost
 from app.services.storage import Storage, get_storage
 
 log = logging.getLogger("meetwise.processing")
@@ -25,6 +30,8 @@ log = logging.getLogger("meetwise.processing")
 STT_TIMEOUT_S = 20 * 60  # FSD §3
 MIN_WORDS_SPEECH = 20  # BR-04
 POLL_INTERVAL_S = 3.0
+MIN_WORDS_ANALYSIS = 50  # E-AI-03
+LLM_TIMEOUT_S = 5 * 60  # FSD §3
 
 
 class StageFailed(Exception):
@@ -96,9 +103,136 @@ async def transcribe(
         )
 
 
-async def analyze(meeting_id: uuid.UUID) -> None:
-    """Analysis step — implemented in D-08."""
-    await _set(meeting_id, status="analyzing")
+async def analyze(meeting_id: uuid.UUID, *, llm: LLMProvider | None = None) -> None:
+    """Analysis step (D-08): one LLM call + code-side checks, persisted in one transaction."""
+    llm = llm or providers.get_llm_provider(get_settings())
+    async with service_session() as s:
+        meeting = (await s.execute(select(Meeting).where(Meeting.id == meeting_id))).scalar_one()
+        rows = (
+            await s.execute(
+                select(TranscriptSegment)
+                .where(TranscriptSegment.meeting_id == meeting_id)
+                .order_by(TranscriptSegment.idx)
+            )
+        ).scalars()
+        segments = [PromptSegment(r.idx, r.start_ms, r.speaker, r.text) for r in rows]
+        title, meeting_date, participants = (
+            meeting.title,
+            meeting.meeting_date,
+            meeting.participants,
+        )
+    await _set(meeting_id, status="analyzing", error_code=None, error_stage=None)
+
+    if sum(len(seg.text.split()) for seg in segments) < MIN_WORDS_ANALYSIS:
+        raise StageFailed("analyzing", "E-AI-03")
+    try:
+        outcome = await asyncio.wait_for(
+            run_analysis(
+                llm,
+                title=title,
+                meeting_date=meeting_date,
+                participants=list(participants),
+                segments=segments,
+            ),
+            timeout=LLM_TIMEOUT_S,
+        )
+    except ProviderError as exc:
+        raise StageFailed("analyzing", exc.code) from exc
+    except AnalysisInvalid as exc:
+        raise StageFailed("analyzing", "E-AI-01") from exc
+    except TimeoutError as exc:
+        raise StageFailed("analyzing", "E-AI-02") from exc
+
+    log.info(
+        "analysis done",
+        extra={
+            "meeting_id": str(meeting_id),
+            "provider": llm.name,
+            "input_tokens": outcome.input_tokens,
+            "output_tokens": outcome.output_tokens,
+        },
+    )
+    await persist_analysis(meeting_id, outcome, provider=llm.name)
+
+
+async def persist_analysis(meeting_id: uuid.UUID, outcome: AnalysisOutcome, *, provider: str):
+    """Replace AI items that are unconfirmed and unedited; keep the rest (BR-14)."""
+    async with service_session() as s:
+        await s.execute(
+            update(Analysis).where(Analysis.meeting_id == meeting_id).values(is_current=False)
+        )
+        keep = {Decision: Decision.decision_text, ActionItem: ActionItem.task_text}
+        kept_text: dict[type, list[str]] = {}
+        for model, text_col in keep.items():
+            await s.execute(
+                delete(model).where(
+                    model.meeting_id == meeting_id,
+                    model.source == "ai",
+                    model.confirmed.is_(False),
+                    model.edited_by_user.is_(False),
+                )
+            )
+            kept_text[model] = list(
+                (await s.execute(select(text_col).where(model.meeting_id == meeting_id))).scalars()
+            )
+
+        def is_dupe(model: type, text_value: str) -> bool:
+            return any(fuzz.token_sort_ratio(text_value, k) >= 90 for k in kept_text[model])
+
+        s.add(
+            Analysis(
+                meeting_id=meeting_id,
+                overview=outcome.overview,
+                key_points=outcome.key_points,
+                open_questions=outcome.open_questions,
+                provider=provider,
+                model=outcome.model,
+                prompt_version=outcome.prompt_version,
+                input_tokens=outcome.input_tokens,
+                output_tokens=outcome.output_tokens,
+                cost_usd=estimate_cost(outcome.model, outcome.input_tokens, outcome.output_tokens),
+                is_current=True,
+            )
+        )
+        for d in outcome.decisions:
+            if not is_dupe(Decision, d.decision_text):
+                s.add(
+                    Decision(
+                        meeting_id=meeting_id,
+                        decision_text=d.decision_text,
+                        evidence=d.evidence,
+                        segment_idx=d.segment_idx,
+                        needs_review=d.needs_review,
+                        source="ai",
+                    )
+                )
+        for a in outcome.action_items:
+            if not is_dupe(ActionItem, a.task_text):
+                s.add(
+                    ActionItem(
+                        meeting_id=meeting_id,
+                        task_text=a.task_text[:300],
+                        owner=a.owner,
+                        due_date=a.due_date,
+                        due_date_text=a.due_date_text,
+                        evidence=a.evidence,
+                        segment_idx=a.segment_idx,
+                        confidence=a.confidence,
+                        needs_review=a.needs_review,
+                        status="pending",
+                        source="ai",
+                    )
+                )
+        await s.execute(
+            update(Meeting)
+            .where(Meeting.id == meeting_id)
+            .values(
+                status="completed",
+                processed_at=datetime.now(UTC),
+                error_code=None,
+                error_stage=None,
+            )
+        )
 
 
 async def process_meeting(
