@@ -156,6 +156,7 @@ stateDiagram-v2
 | E-AUTH-01 | Wrong email or password | "Email or password is incorrect." | Try again; Forgot password |
 | E-AUTH-02 | Email not verified | "Please verify your email first." | Resend link |
 | E-AUTH-03 | Rate-limited | "Too many attempts. Try again in a few minutes." | — |
+| E-AUTH-04 | Missing, invalid or expired session token (API 401) | "Your session has expired. Please sign in again." | Sign in |
 | E-UPL-01 | Unsupported type | "This file type isn't supported. Use MP3, WAV or M4A audio, or a TXT, DOCX, VTT or SRT transcript." | Choose another file |
 | E-UPL-02 | Too large | "This file is larger than 50 MB." (use the configured limit) | Compress or trim; upload a transcript |
 | E-UPL-03 | Too long | "Recordings can be up to 60 minutes." (use the configured limit) | Trim the recording |
@@ -168,6 +169,9 @@ stateDiagram-v2
 | E-AI-02 | Provider rate limit or outage | "The AI service is busy. We'll retry automatically." | Auto-retry with backoff, then Retry |
 | E-AI-03 | Transcript too short (< 50 words) | "There isn't enough conversation to summarise." | — |
 | E-GEN-01 | Unexpected server error | "Something went wrong. Reference: {request_id}." | Retry; Contact support |
+| E-GEN-02 | Unknown resource, or one the user does not own (API 404) | "We couldn't find that." | Back to dashboard |
+| E-GEN-03 | Request fails validation (API 422; field names only, no values) | "Some details are missing or invalid. Check them and try again." | Fix the fields |
+| E-GEN-04 | Action not allowed in the current state (e.g. Retry when not failed, retry limit reached) | "This can't be done right now." | — |
 
 ## 6. Export format (PDF and Markdown)
 
