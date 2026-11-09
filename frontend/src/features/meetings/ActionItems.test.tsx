@@ -83,9 +83,10 @@ test('delete asks for confirmation', async () => {
   api.deleteActionItem.mockResolvedValue(undefined)
   const user = await openPage()
   await user.click(screen.getByRole('button', { name: 'Edit: Write the API spec' }))
-  await user.click(screen.getByRole('button', { name: 'Delete' }))
+  const dialog = screen.getByRole('dialog', { name: 'Edit action item' })
+  await user.click(within(dialog).getByRole('button', { name: 'Delete' }))
   expect(api.deleteActionItem).not.toHaveBeenCalled()
-  await user.click(screen.getByRole('button', { name: 'Confirm delete' }))
+  await user.click(within(dialog).getByRole('button', { name: 'Confirm delete' }))
   await waitFor(() => expect(api.deleteActionItem).toHaveBeenCalledWith('m1', 'a1'))
 })
 

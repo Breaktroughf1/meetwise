@@ -177,3 +177,33 @@ export const confirmDecision = (meetingId: string, decisionId: string) =>
     method: 'PATCH',
     body: JSON.stringify({ confirmed: true }),
   })
+
+export type Dashboard = {
+  meetings: number
+  open_tasks: number
+  overdue: number
+  recent: MeetingSummary[]
+}
+
+export const getDashboard = () => apiFetch<Dashboard>('/api/dashboard')
+
+export const deleteMeeting = (id: string) =>
+  apiFetch<void>(`/api/meetings/${id}`, { method: 'DELETE' })
+
+/** Markdown export (FSD §6) as text plus the server's suggested file name. */
+export async function exportMarkdown(id: string): Promise<{ text: string; filename: string }> {
+  const res = await fetch(`${BASE_URL}/api/meetings/${id}/export?format=md`, {
+    headers: await authHeader(),
+  })
+  if (!res.ok) {
+    let body: ErrorBody = {}
+    try {
+      body = (await res.json()) as ErrorBody
+    } catch {
+      /* ignore */
+    }
+    throw new ApiError(res.status, body.error?.code ?? 'E-GEN-01', body.error?.message ?? 'Something went wrong. Reference: -.')
+  }
+  const match = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')
+  return { text: await res.text(), filename: match?.[1] ?? 'meetwise-notes.md' }
+}

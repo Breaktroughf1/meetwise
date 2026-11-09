@@ -5,3 +5,25 @@
   outline: 2px solid var(--color-indigo-600);
   outline-offset: 2px;
 }
+
+/* Print-to-PDF (demo, ADR-009): only the print-only notes are printed. */
+@media print {
+  @page {
+    margin: 16mm;
+  }
+  body {
+    background: white;
+  }
+  body * {
+    visibility: hidden;
+  }
+  .print-area,
+  .print-area * {
+    visibility: visible;
+  }
+  .print-area {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+  }
+}
