@@ -14,8 +14,9 @@ React + Vite + TypeScript + Tailwind (frontend) · FastAPI + Pydantic (backend) 
 CLAUDE.md                 rules for Claude Code (read this first if you are an AI agent)
 docs/                     project initiation & planning pack (01–16) + demo plan + ADRs
   demo/                   ACTIVE: 4-day MVP demo plan, demo script
-backend/                  FastAPI app (scaffolded in task D-01); prompts in backend/app/prompts/
-frontend/                 React app (scaffolded in task D-01)
+backend/                  FastAPI app; prompts in backend/app/prompts/
+frontend/                 React app
+docker/                   local Supabase-compatible stack (Postgres, Auth, Storage)
 supabase/migrations/      database schema, RLS and storage policies
 fixtures/transcripts/     synthetic/role-play transcripts for tests and the demo
 fixtures/audio/           local demo recordings (git-ignored)
@@ -26,18 +27,40 @@ spike/                    provider smoke tests
 
 ## Getting started (local)
 
-Prerequisites: Node 22 LTS, pnpm, Python 3.12, [uv](https://docs.astral.sh/uv/), Docker Desktop, [Supabase CLI](https://supabase.com/docs/guides/cli), Claude Code.
+Prerequisites: Node 22 LTS, pnpm, Python 3.12, [uv](https://docs.astral.sh/uv/), Docker, Claude Code.
+Local development runs a Supabase-compatible stack in Docker (Postgres + Auth + Storage); see
+[`docker/README.md`](docker/README.md). A real Supabase project is only needed for deployment.
 
 ```bash
 git clone https://github.com/Breaktroughf1/meetwise.git && cd meetwise
-cp backend/.env.example backend/.env       # fill in keys (never commit .env)
-cp frontend/.env.example frontend/.env
-supabase init   # first time only (keeps existing supabase/migrations)
-supabase start && supabase db reset        # local Postgres + Auth + Storage with migrations
-# after task D-01 has scaffolded the apps:
-cd backend && uv sync && uv run uvicorn app.main:app --reload
-cd frontend && pnpm install && pnpm dev     # http://localhost:5173
+python3 docker/gen_env.py                         # local secrets -> docker/.env, backend/.env, frontend/.env
+docker compose -f docker/docker-compose.yml up -d # Postgres + Auth + Storage + migrations
+docker/scripts/verify.sh                          # RLS and signup checks
+cd backend && uv sync && uv run uvicorn app.main:app --reload    # http://localhost:8000/docs
+cd frontend && pnpm install && pnpm dev                          # http://localhost:5173
 ```
+
+`backend/.env` starts with `STT_PROVIDER=fake` and `LLM_PROVIDER=fake` (offline demo notes).
+Put real AssemblyAI and paid-tier Gemini keys there and switch both to the real providers when ready.
+
+Checks: `cd backend && uv run ruff check . && uv run ruff format --check . && uv run pytest`
+(integration tests need the Docker stack) · `cd frontend && pnpm lint && pnpm typecheck && pnpm test && pnpm build`.
+
+## Deploying (demo task D-14, timebox 2 h)
+
+1. **Supabase project:** `supabase link --project-ref <ref> && supabase db push` (or run
+   `supabase/migrations/*.sql` in the SQL editor). Auth → turn off "Confirm email" for the demo (DD-06).
+   Check the `meeting-audio` bucket exists and is private.
+2. **API on Render:** New → Blueprint → this repo (uses [`render.yaml`](render.yaml)). Fill the
+   `sync: false` variables (Supabase URL/keys/JWT secret, pooled `DATABASE_URL`, AssemblyAI key,
+   paid-tier Gemini key, `FRONTEND_ORIGIN`). Check `https://<api>.onrender.com/api/health` says
+   `"database": "ok"`. The free instance sleeps: open the health URL 5 minutes before the demo.
+3. **Frontend on Vercel:** import the repo with root directory `frontend/` (uses
+   [`frontend/vercel.json`](frontend/vercel.json)); set `VITE_API_BASE_URL` (Render URL),
+   `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Then set the Vercel URL as `FRONTEND_ORIGIN` on Render.
+4. In Supabase Auth → URL configuration, add the Vercel URL as Site URL.
+
+If any step fails inside the timebox, demo on localhost (demo plan §3, D-14).
 
 ## Developing with Claude Code
 
