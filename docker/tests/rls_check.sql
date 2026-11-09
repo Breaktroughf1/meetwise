@@ -1,0 +1,87 @@
+-- RLS verification for the local stack (D-02). Everything runs in one transaction and is rolled back.
+-- Usage: docker/scripts/verify.sh
+\set ON_ERROR_STOP on
+\set QUIET on
+\pset tuples_only on
+begin;
+
+-- Two users; the signup trigger must create their profiles.
+insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, updated_at)
+values
+  ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
+   'a@example.test', '{"adult_confirmed": true, "privacy_notice_version": "v0.1"}', now(), now()),
+  ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
+   'b@example.test', '{"adult_confirmed": true, "privacy_notice_version": "v0.1"}', now(), now());
+
+do $$ begin
+  if (select count(*) from public.profiles) < 2 then raise exception 'FAIL: signup trigger did not create profiles'; end if;
+end $$;
+
+-- TC-01 (DB side): signup without the 18+ flag is rejected by the trigger.
+do $$ begin
+  begin
+    insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, updated_at)
+    values ('00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-000000000000', 'authenticated',
+            'authenticated', 'c@example.test', '{}', now(), now());
+    raise exception 'FAIL: user without 18+ confirmation was created';
+  exception when raise_exception then
+    if sqlerrm like 'FAIL:%' then raise; end if;
+  end;
+end $$;
+
+insert into public.meetings (id, user_id, title, meeting_date, source_type, consent_confirmed_at, status)
+values ('10000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000a', 'A meeting',
+        current_date, 'pasted_text', now(), 'uploaded');
+insert into public.action_items (meeting_id, task_text) values ('10000000-0000-0000-0000-00000000000a', 'A task');
+insert into storage.objects (bucket_id, name, owner)
+values ('meeting-audio', '00000000-0000-0000-0000-00000000000a/10000000-0000-0000-0000-00000000000a/x.mp3',
+        '00000000-0000-0000-0000-00000000000a');
+
+-- Bucket must be private.
+do $$ begin
+  if (select public from storage.buckets where id = 'meeting-audio') is distinct from false then
+    raise exception 'FAIL: meeting-audio bucket missing or public';
+  end if;
+end $$;
+
+-- Every public table has RLS enabled.
+do $$ declare t text; begin
+  for t in select relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+           where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity loop
+    raise exception 'FAIL: table public.% has RLS disabled', t;
+  end loop;
+end $$;
+
+-- As user B (TC-03): sees nothing of A's.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true);
+do $$ begin
+  if (select count(*) from public.meetings) <> 0 then raise exception 'FAIL: B can see A''s meetings'; end if;
+  if (select count(*) from public.action_items) <> 0 then raise exception 'FAIL: B can see A''s action items'; end if;
+  if (select count(*) from public.profiles) <> 1 then raise exception 'FAIL: B sees other profiles'; end if;
+  if (select count(*) from storage.objects) <> 0 then raise exception 'FAIL: B can see A''s storage objects'; end if;
+  if (select count(*) from public.jobs) <> 0 then raise exception 'FAIL: jobs readable by clients'; end if;
+end $$;
+-- B cannot write a row owned by A.
+do $$ begin
+  begin
+    insert into public.meetings (user_id, title, meeting_date, source_type, consent_confirmed_at)
+    values ('00000000-0000-0000-0000-00000000000a', 'spoof', current_date, 'pasted_text', now());
+    raise exception 'FAIL: B inserted a meeting for A';
+  exception when insufficient_privilege then null;
+  end;
+  update public.action_items set task_text = 'hacked';
+  if exists (select 1 from public.action_items) then raise exception 'FAIL: B update touched rows'; end if;
+end $$;
+
+-- As user A: sees their own rows.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
+do $$ begin
+  if (select count(*) from public.meetings) <> 1 then raise exception 'FAIL: A cannot see own meeting'; end if;
+  if (select count(*) from public.action_items) <> 1 then raise exception 'FAIL: A cannot see own task'; end if;
+  if (select count(*) from storage.objects) <> 1 then raise exception 'FAIL: A cannot see own object'; end if;
+end $$;
+
+reset role;
+rollback;
+\echo 'RLS checks passed'

@@ -39,7 +39,9 @@ Read the relevant spec sections BEFORE writing code. If specs are unclear or con
 - Backend: `cd backend && uv run uvicorn app.main:app --reload` · `uv run pytest` ·
   `uv run ruff check . && uv run ruff format --check .`
 - Frontend: `cd frontend && pnpm dev` · `pnpm test` · `pnpm lint` · `pnpm typecheck` · `pnpm build`
-- Local DB: `supabase start` · `supabase db reset` (applies migrations + seed) · cloud: `supabase db push`
+- Local DB (Docker, see `docker/README.md`): `python3 docker/gen_env.py` (once) ·
+  `docker compose -f docker/docker-compose.yml up -d` · `docker/scripts/verify.sh` · reset: `down -v` ·
+  cloud: `supabase db push`
 - Smoke test of providers: `cd spike && uv run smoke.py ../fixtures/transcripts/demo-sprint-planning.txt`
 Run the relevant lint/type/test commands before saying a task is done.
 
