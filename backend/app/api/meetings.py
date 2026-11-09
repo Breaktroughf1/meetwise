@@ -1,20 +1,32 @@
 """Meetings API (docs/08 §4). Demo: multipart create for audio, TXT and pasted text (DD-02)."""
 
+import logging
 import uuid
 from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, UploadFile
-from sqlalchemy import insert, update
+from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings, get_settings
-from app.core.db import get_user_session
-from app.core.errors import AppError
+from app.core.db import get_user_session, service_session
+from app.core.errors import AppError, message_for, not_found
 from app.core.security import CurrentUser, get_current_user
-from app.models import Meeting, TranscriptSegment
-from app.schemas.meetings import MeetingCreated
+from app.models import ActionItem, Analysis, Decision, DeletionLog, Meeting, TranscriptSegment
+from app.schemas.meetings import (
+    ActionItemOut,
+    AnalysisOut,
+    DecisionOut,
+    MeetingCreated,
+    MeetingDetail,
+    MeetingList,
+    MeetingStatus,
+    MeetingSummary,
+    SegmentOut,
+    Transcript,
+)
 from app.services.file_validation import (
     MB,
     TRANSCRIPT_MAX_MB,
@@ -23,10 +35,11 @@ from app.services.file_validation import (
     validate_transcript_file,
 )
 from app.services.processing import process_meeting
-from app.services.storage import Storage, get_storage
+from app.services.storage import Storage, StorageError, get_storage
 from app.services.transcript_text import parse_transcript_text
 
 router = APIRouter(prefix="/meetings", tags=["meetings"])
+log = logging.getLogger("meetwise.api.meetings")
 IST = ZoneInfo("Asia/Kolkata")
 AUDIO_CONTENT_TYPE = {"mp3": "audio/mpeg", "wav": "audio/wav", "m4a": "audio/mp4"}
 
@@ -138,3 +151,267 @@ async def create_meeting(
     await session.commit()  # the background task must see the committed row
     background.add_task(process_meeting, meeting_id)
     return MeetingCreated(id=meeting_id, status=status)
+
+
+# ---------- read, status, retry, delete (D-09) ----------
+
+MAX_USER_RETRIES = 3  # FSD §3
+PROGRESS = {
+    "draft": 5,
+    "uploaded": 10,
+    "transcribing": 40,
+    "analyzing": 75,
+    "completed": 100,
+    "failed": 100,
+}
+OPEN_STATUSES = ("pending", "in_progress")
+
+
+async def get_owned_meeting(session: AsyncSession, user: CurrentUser, meeting_id: uuid.UUID):
+    """RLS limits rows to the caller; the user_id filter is a second layer. 404 otherwise."""
+    meeting = (
+        await session.execute(
+            select(Meeting).where(Meeting.id == meeting_id, Meeting.user_id == user.id)
+        )
+    ).scalar_one_or_none()
+    if meeting is None:
+        raise not_found()
+    return meeting
+
+
+def _error_message(code: str | None, settings: Settings) -> str | None:
+    if not code:
+        return None
+    limits = {"E-UPL-02": settings.max_upload_mb, "E-UPL-03": settings.max_audio_min}
+    return message_for(code, limit=limits.get(code, ""), request_id="-")
+
+
+@router.get("", response_model=MeetingList)
+async def list_meetings(
+    user: CurrentUser = Depends(get_current_user),
+    session: AsyncSession = Depends(get_user_session),
+) -> MeetingList:
+    open_tasks = (
+        select(ActionItem.meeting_id, func.count().label("n"))
+        .where(ActionItem.status.in_(OPEN_STATUSES))
+        .group_by(ActionItem.meeting_id)
+        .subquery()
+    )
+    rows = await session.execute(
+        select(Meeting, func.coalesce(open_tasks.c.n, 0))
+        .outerjoin(open_tasks, open_tasks.c.meeting_id == Meeting.id)
+        .where(Meeting.user_id == user.id)
+        .order_by(Meeting.meeting_date.desc(), Meeting.created_at.desc())
+        .limit(200)
+    )
+    return MeetingList(
+        items=[
+            MeetingSummary(
+                id=m.id,
+                title=m.title,
+                meeting_date=m.meeting_date,
+                status=m.status,
+                source_type=m.source_type,
+                duration_seconds=m.duration_seconds,
+                open_tasks=n,
+                created_at=m.created_at,
+            )
+            for m, n in rows.all()
+        ]
+    )
+
+
+@router.get("/{meeting_id}", response_model=MeetingDetail)
+async def get_meeting(
+    meeting_id: uuid.UUID,
+    user: CurrentUser = Depends(get_current_user),
+    session: AsyncSession = Depends(get_user_session),
+    settings: Settings = Depends(get_settings),
+) -> MeetingDetail:
+    m = await get_owned_meeting(session, user, meeting_id)
+    analysis = (
+        await session.execute(
+            select(Analysis)
+            .where(Analysis.meeting_id == m.id, Analysis.is_current.is_(True))
+            .order_by(Analysis.created_at.desc())
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    starts = dict(
+        (
+            await session.execute(
+                select(TranscriptSegment.idx, TranscriptSegment.start_ms).where(
+                    TranscriptSegment.meeting_id == m.id
+                )
+            )
+        ).all()
+    )
+    decisions = (
+        await session.execute(
+            select(Decision).where(Decision.meeting_id == m.id).order_by(Decision.created_at)
+        )
+    ).scalars()
+    items = (
+        await session.execute(
+            select(ActionItem)
+            .where(ActionItem.meeting_id == m.id)
+            .order_by(ActionItem.created_at, ActionItem.id)
+        )
+    ).scalars()
+    return MeetingDetail(
+        id=m.id,
+        title=m.title,
+        meeting_date=m.meeting_date,
+        participants=list(m.participants),
+        status=m.status,
+        source_type=m.source_type,
+        original_filename=m.original_filename,
+        duration_seconds=m.duration_seconds,
+        error_stage=m.error_stage,
+        error_code=m.error_code,
+        error_message=_error_message(m.error_code, settings),
+        attempts=m.attempts,
+        created_at=m.created_at,
+        processed_at=m.processed_at,
+        analysis=(
+            AnalysisOut(
+                overview=analysis.overview,
+                key_points=analysis.key_points,
+                open_questions=analysis.open_questions,
+                provider=analysis.provider,
+                model=analysis.model,
+                prompt_version=analysis.prompt_version,
+                created_at=analysis.created_at,
+            )
+            if analysis
+            else None
+        ),
+        decisions=[
+            DecisionOut(
+                id=d.id,
+                decision_text=d.decision_text,
+                evidence=d.evidence,
+                segment_idx=d.segment_idx,
+                start_ms=starts.get(d.segment_idx),
+                needs_review=d.needs_review,
+                confirmed=d.confirmed,
+                edited_by_user=d.edited_by_user,
+                source=d.source,
+            )
+            for d in decisions
+        ],
+        action_items=[action_item_out(a, starts) for a in items],
+    )
+
+
+def action_item_out(a: ActionItem, starts: dict[int, int | None]) -> ActionItemOut:
+    return ActionItemOut(
+        id=a.id,
+        task_text=a.task_text,
+        owner=a.owner,
+        due_date=a.due_date,
+        due_date_text=a.due_date_text,
+        status=a.status,
+        evidence=a.evidence,  # type: ignore[arg-type]
+        segment_idx=a.segment_idx,
+        start_ms=starts.get(a.segment_idx) if a.segment_idx is not None else None,
+        confidence=a.confidence,
+        needs_review=a.needs_review,
+        confirmed=a.confirmed,
+        edited_by_user=a.edited_by_user,
+        source=a.source,
+    )
+
+
+@router.get("/{meeting_id}/status", response_model=MeetingStatus)
+async def get_status(
+    meeting_id: uuid.UUID,
+    user: CurrentUser = Depends(get_current_user),
+    session: AsyncSession = Depends(get_user_session),
+    settings: Settings = Depends(get_settings),
+) -> MeetingStatus:
+    m = await get_owned_meeting(session, user, meeting_id)
+    running = m.status in ("uploaded", "transcribing", "analyzing")
+    return MeetingStatus(
+        status=m.status,
+        stage=m.error_stage if m.status == "failed" else (m.status if running else None),
+        error_code=m.error_code,
+        error_message=_error_message(m.error_code, settings),
+        progress=PROGRESS.get(m.status, 0),
+        attempts=m.attempts,
+    )
+
+
+@router.get("/{meeting_id}/transcript", response_model=Transcript)
+async def get_transcript(
+    meeting_id: uuid.UUID,
+    user: CurrentUser = Depends(get_current_user),
+    session: AsyncSession = Depends(get_user_session),
+) -> Transcript:
+    m = await get_owned_meeting(session, user, meeting_id)
+    rows = (
+        await session.execute(
+            select(TranscriptSegment)
+            .where(TranscriptSegment.meeting_id == m.id)
+            .order_by(TranscriptSegment.idx)
+        )
+    ).scalars()
+    return Transcript(
+        segments=[
+            SegmentOut(
+                idx=r.idx, start_ms=r.start_ms, end_ms=r.end_ms, speaker=r.speaker, text=r.text
+            )
+            for r in rows
+        ]
+    )
+
+
+@router.post("/{meeting_id}/retry", status_code=202, response_model=MeetingStatus)
+async def retry_meeting(
+    meeting_id: uuid.UUID,
+    background: BackgroundTasks,
+    user: CurrentUser = Depends(get_current_user),
+    session: AsyncSession = Depends(get_user_session),
+) -> MeetingStatus:
+    m = await get_owned_meeting(session, user, meeting_id)
+    if m.status != "failed" or m.attempts >= MAX_USER_RETRIES:
+        raise AppError("E-GEN-04", 409)
+    # Resume at the stage that failed (FSD §3): audio that failed in transcription restarts there.
+    restart = "uploaded" if m.error_stage == "transcribing" else "analyzing"
+    attempts = m.attempts + 1
+    await session.execute(
+        update(Meeting)
+        .where(Meeting.id == m.id)
+        .values(status=restart, attempts=attempts, error_code=None, error_stage=None)
+    )
+    await session.commit()
+    background.add_task(process_meeting, meeting_id)
+    return MeetingStatus(
+        status=restart,
+        stage=restart,
+        error_code=None,
+        error_message=None,
+        progress=PROGRESS[restart],
+        attempts=attempts,
+    )
+
+
+@router.delete("/{meeting_id}", status_code=204)
+async def delete_meeting(
+    meeting_id: uuid.UUID,
+    user: CurrentUser = Depends(get_current_user),
+    session: AsyncSession = Depends(get_user_session),
+    storage: Storage = Depends(get_storage),
+) -> None:
+    """BR-16: storage object, rows (cascade) and a content-free deletion_log entry."""
+    m = await get_owned_meeting(session, user, meeting_id)
+    if m.file_path:
+        try:
+            await storage.delete([m.file_path])
+        except StorageError as exc:
+            log.error("storage delete failed", extra={"meeting_id": str(m.id)})
+            raise AppError("E-GEN-01", 500) from exc
+    await session.execute(delete(Meeting).where(Meeting.id == m.id))
+    await session.commit()
+    async with service_session() as s:  # deletion_log has no client policies (audit only)
+        s.add(DeletionLog(user_id=user.id, meeting_id=meeting_id, reason="user_delete"))
