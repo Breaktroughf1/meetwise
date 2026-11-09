@@ -12,7 +12,7 @@ from contextlib import asynccontextmanager
 from functools import lru_cache
 
 from fastapi import Depends
-from sqlalchemy import text
+from sqlalchemy import event, text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -44,13 +44,29 @@ def get_sessionmaker() -> async_sessionmaker[AsyncSession]:
 
 @asynccontextmanager
 async def user_session(user: CurrentUser) -> AsyncIterator[AsyncSession]:
-    async with get_sessionmaker()() as session, session.begin():
-        await session.execute(text("set local role authenticated"))
-        await session.execute(
-            text("select set_config('request.jwt.claims', :claims, true)"),
-            {"claims": json.dumps({"sub": str(user.id), "role": "authenticated"})},
-        )
-        yield session
+    """Session whose every transaction runs as `authenticated` with the user's claims.
+
+    The role is applied in an `after_begin` hook, so it also holds for transactions started
+    after an explicit `commit()` (e.g. before scheduling background work).
+    """
+    claims = json.dumps({"sub": str(user.id), "role": "authenticated"})
+    async with get_sessionmaker()() as session:
+
+        @event.listens_for(session.sync_session, "after_begin")
+        def _apply_rls(_sess, _trans, connection) -> None:  # type: ignore[no-untyped-def]
+            connection.exec_driver_sql("set local role authenticated")
+            connection.execute(
+                text("select set_config('request.jwt.claims', :claims, true)"), {"claims": claims}
+            )
+
+        try:
+            yield session
+        except BaseException:
+            await session.rollback()
+            raise
+        else:
+            if session.in_transaction():
+                await session.commit()
 
 
 async def get_user_session(

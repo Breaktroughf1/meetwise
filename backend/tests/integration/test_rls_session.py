@@ -42,3 +42,13 @@ async def test_user_cannot_insert_rows_for_someone_else(two_users) -> None:
     with pytest.raises(DBAPIError):
         async with user_session(as_user(b)) as s:
             await s.execute(INSERT, {"uid": a})
+
+
+async def test_rls_still_applies_after_explicit_commit(two_users) -> None:
+    a, b = two_users
+    async with user_session(as_user(a)) as s:
+        await s.execute(INSERT, {"uid": a})
+    async with user_session(as_user(b)) as s:
+        await s.commit()  # ends the first transaction; the next one must be RLS-scoped too
+        assert (await s.execute(text("select current_user"))).scalar_one() == "authenticated"
+        assert (await s.execute(text("select count(*) from meetings"))).scalar_one() == 0
