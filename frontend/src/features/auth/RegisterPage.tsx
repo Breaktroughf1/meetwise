@@ -1,0 +1,114 @@
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useState } from 'react'
+import { useForm } from 'react-hook-form'
+import { Link, useNavigate } from 'react-router'
+import { z } from 'zod'
+import { Alert, Button, Checkbox, TextField } from '../../components/ui'
+import { message, PRIVACY_NOTICE_VERSION, SIGNUP_SUCCESS } from '../../lib/messages'
+import { supabase } from '../../lib/supabase'
+import { AuthLayout } from './AuthLayout'
+
+export const registerSchema = z
+  .object({
+    email: z.email('Enter a valid email address.'),
+    password: z.string().min(10, 'Use at least 10 characters.'),
+    confirm: z.string(),
+    adult: z.literal(true, { error: 'You must be 18 or older to use MeetWise.' }),
+    privacy: z.literal(true, { error: 'Please confirm you have read the Privacy Notice.' }),
+  })
+  .refine((v) => v.password === v.confirm, {
+    path: ['confirm'],
+    message: "Passwords don't match.",
+    // Show the mismatch as soon as both fields are filled, even if other fields are still invalid.
+    when: (p) => {
+      const v = p.value as { password?: unknown; confirm?: unknown }
+      return typeof v.password === 'string' && typeof v.confirm === 'string' && v.confirm !== ''
+    },
+  })
+
+type FormValues = z.input<typeof registerSchema>
+
+export function RegisterPage() {
+  const navigate = useNavigate()
+  const [showPassword, setShowPassword] = useState(false)
+  const [notice, setNotice] = useState<{ kind: 'error' | 'info'; text: string } | null>(null)
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting, isValid },
+  } = useForm<FormValues>({ resolver: zodResolver(registerSchema), mode: 'onChange' })
+
+  const onSubmit = handleSubmit(async (values) => {
+    setNotice(null)
+    const { data, error } = await supabase.auth.signUp({
+      email: values.email,
+      password: values.password,
+      options: { data: { adult_confirmed: true, privacy_notice_version: PRIVACY_NOTICE_VERSION } },
+    })
+    if (error?.status === 429) {
+      setNotice({ kind: 'error', text: message('E-AUTH-03') })
+      return
+    }
+    if (data.session) {
+      navigate('/', { replace: true })
+      return
+    }
+    // Same neutral message for success-pending-verification and duplicate emails (no enumeration).
+    setNotice({ kind: 'info', text: SIGNUP_SUCCESS })
+  })
+
+  return (
+    <AuthLayout title="Create your account">
+      <form onSubmit={onSubmit} noValidate className="space-y-4">
+        {notice && <Alert kind={notice.kind}>{notice.text}</Alert>}
+        <TextField label="Email" type="email" autoComplete="email" error={errors.email?.message} {...register('email')} />
+        <TextField
+          label="Password"
+          type={showPassword ? 'text' : 'password'}
+          autoComplete="new-password"
+          hint="At least 10 characters."
+          error={errors.password?.message}
+          trailing={
+            <Button
+              variant="secondary"
+              aria-pressed={showPassword}
+              onClick={() => setShowPassword((s) => !s)}
+            >
+              {showPassword ? 'Hide' : 'Show'}
+            </Button>
+          }
+          {...register('password', { deps: ['confirm'] })}
+        />
+        <TextField
+          label="Confirm password"
+          type={showPassword ? 'text' : 'password'}
+          autoComplete="new-password"
+          error={errors.confirm?.message}
+          {...register('confirm')}
+        />
+        <Checkbox label="I am 18 or older" error={errors.adult?.message} {...register('adult')} />
+        <Checkbox
+          label={
+            <>
+              I have read the{' '}
+              <Link to="/privacy" target="_blank" className="text-indigo-700 underline">
+                Privacy Notice
+              </Link>
+            </>
+          }
+          error={errors.privacy?.message}
+          {...register('privacy')}
+        />
+        <Button type="submit" className="w-full" disabled={!isValid || isSubmitting}>
+          {isSubmitting ? 'Creating account…' : 'Create account'}
+        </Button>
+      </form>
+      <p className="mt-4 text-sm text-slate-600">
+        Already have an account?{' '}
+        <Link to="/login" className="font-medium text-indigo-700 underline">
+          Sign in
+        </Link>
+      </p>
+    </AuthLayout>
+  )
+}
