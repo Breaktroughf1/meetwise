@@ -1,13 +1,143 @@
 """Background processing of a meeting (demo: FastAPI BackgroundTasks, DD-01).
 
-uploaded → transcribing (audio) → analyzing → completed | failed. Implemented in D-07/D-08.
+State machine (FSD §3): uploaded → transcribing (audio only) → analyzing → completed | failed.
+Runs with the service connection and is always scoped to one meeting_id. Logs carry IDs and
+error codes only, never transcript text.
 """
 
+import asyncio
 import logging
+import time
 import uuid
+from collections.abc import Awaitable, Callable
+
+from sqlalchemy import delete, insert, select, update
+
+from app.core.config import get_settings
+from app.core.db import service_session
+from app.models import Meeting, TranscriptSegment
+from app.services import providers
+from app.services.providers.base import ProviderError, TranscriptionProvider
+from app.services.storage import Storage, get_storage
 
 log = logging.getLogger("meetwise.processing")
 
+STT_TIMEOUT_S = 20 * 60  # FSD §3
+MIN_WORDS_SPEECH = 20  # BR-04
+POLL_INTERVAL_S = 3.0
 
-async def process_meeting(meeting_id: uuid.UUID) -> None:
-    log.info("processing scheduled", extra={"meeting_id": str(meeting_id)})
+
+class StageFailed(Exception):
+    def __init__(self, stage: str, code: str) -> None:
+        super().__init__(code)
+        self.stage = stage
+        self.code = code
+
+
+async def _set(meeting_id: uuid.UUID, **values: object) -> None:
+    async with service_session() as s:
+        await s.execute(update(Meeting).where(Meeting.id == meeting_id).values(**values))
+
+
+async def transcribe(
+    meeting_id: uuid.UUID,
+    *,
+    stt: TranscriptionProvider,
+    storage: Storage,
+    poll_interval: float = POLL_INTERVAL_S,
+    timeout_s: float = STT_TIMEOUT_S,
+) -> None:
+    async with service_session() as s:
+        meeting = (await s.execute(select(Meeting).where(Meeting.id == meeting_id))).scalar_one()
+        file_path = meeting.file_path
+    if not file_path:
+        raise StageFailed("transcribing", "E-STT-01")
+    await _set(meeting_id, status="transcribing", error_code=None, error_stage=None)
+
+    try:
+        audio = await storage.download(file_path)
+        job_id = await stt.submit(audio)
+        await _set(meeting_id, stt_job_id=job_id)
+        deadline = time.monotonic() + timeout_s
+        while (result := await stt.poll(job_id)) is None:
+            if time.monotonic() > deadline:
+                raise StageFailed("transcribing", "E-STT-02")
+            await asyncio.sleep(poll_interval)
+    except ProviderError as exc:
+        raise StageFailed("transcribing", exc.code) from exc
+
+    settings = get_settings()
+    if result.word_count < MIN_WORDS_SPEECH:
+        raise StageFailed("transcribing", "E-STT-03")
+    if result.duration_seconds and result.duration_seconds > settings.max_audio_min * 60:
+        raise StageFailed("transcribing", "E-UPL-03")  # DD-05: duration from the provider
+
+    async with service_session() as s:
+        await s.execute(delete(TranscriptSegment).where(TranscriptSegment.meeting_id == meeting_id))
+        await s.execute(
+            insert(TranscriptSegment),
+            [
+                {
+                    "meeting_id": meeting_id,
+                    "idx": i,
+                    "start_ms": u.start_ms,
+                    "end_ms": u.end_ms,
+                    "speaker": u.speaker,
+                    "text": u.text,
+                    "original_text": u.text,
+                }
+                for i, u in enumerate(result.utterances)
+            ],
+        )
+        await s.execute(
+            update(Meeting)
+            .where(Meeting.id == meeting_id)
+            .values(status="analyzing", duration_seconds=result.duration_seconds)
+        )
+
+
+async def analyze(meeting_id: uuid.UUID) -> None:
+    """Analysis step — implemented in D-08."""
+    await _set(meeting_id, status="analyzing")
+
+
+async def process_meeting(
+    meeting_id: uuid.UUID,
+    *,
+    stt: TranscriptionProvider | None = None,
+    storage: Storage | None = None,
+    analyze_step: Callable[[uuid.UUID], Awaitable[None]] | None = None,
+) -> None:
+    settings = get_settings()
+    stt = stt or providers.get_stt_provider(settings)
+    storage = storage or get_storage()
+    analyze_step = analyze_step or analyze
+    extra = {"meeting_id": str(meeting_id)}
+    try:
+        async with service_session() as s:
+            meeting = (
+                await s.execute(select(Meeting).where(Meeting.id == meeting_id))
+            ).scalar_one_or_none()
+            if meeting is None:
+                return
+            needs_stt = meeting.source_type == "audio" and (
+                meeting.status == "uploaded"
+                or (meeting.status == "failed" and meeting.error_stage == "transcribing")
+            )
+        log.info("processing started", extra=extra)
+        if needs_stt:
+            await transcribe(meeting_id, stt=stt, storage=storage)
+        await analyze_step(meeting_id)
+        log.info("processing finished", extra=extra)
+    except StageFailed as exc:
+        log.warning("processing failed", extra=extra | {"stage": exc.stage, "error_code": exc.code})
+        await _set(meeting_id, status="failed", error_stage=exc.stage, error_code=exc.code)
+    except Exception as exc:  # never leave a meeting stuck in a running state
+        log.error("processing crashed", extra=extra | {"error_type": type(exc).__name__})
+        async with service_session() as s:
+            status = (
+                await s.execute(select(Meeting.status).where(Meeting.id == meeting_id))
+            ).scalar_one_or_none()
+        stage = "transcribing" if status == "transcribing" else "analyzing"
+        code = "E-STT-01" if stage == "transcribing" else "E-AI-01"
+        await _set(meeting_id, status="failed", error_stage=stage, error_code=code)
