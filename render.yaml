@@ -1,0 +1,47 @@
+# Render blueprint for the MeetWise API (demo task D-14). Secrets are set in the Render
+# dashboard (sync: false) and never committed. Frontend is deployed on Vercel (frontend/vercel.json).
+services:
+  - type: web
+    name: meetwise-api
+    runtime: python
+    rootDir: backend
+    plan: free
+    region: singapore
+    buildCommand: pip install uv && uv sync --frozen --no-dev
+    startCommand: uv run --no-dev uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: APP_ENV
+        value: production          # refuses fake providers and the free Gemini tier (PRV-05)
+      - key: FRONTEND_ORIGIN
+        sync: false                # https://<your-app>.vercel.app
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_JWT_SECRET
+        sync: false                # or leave empty to verify tokens via the project's JWKS
+      - key: DATABASE_URL
+        sync: false                # Supabase pooled connection string (port 6543)
+      - key: STORAGE_BUCKET
+        value: meeting-audio
+      - key: STT_PROVIDER
+        value: assemblyai
+      - key: ASSEMBLYAI_API_KEY
+        sync: false
+      - key: LLM_PROVIDER
+        value: gemini
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_TIER
+        value: paid
+      - key: LLM_MODEL
+        value: gemini-2.5-flash
+      - key: MAX_UPLOAD_MB
+        value: "25"
+      - key: MAX_AUDIO_MIN
+        value: "30"
