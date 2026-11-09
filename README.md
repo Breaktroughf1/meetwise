@@ -49,7 +49,8 @@ Checks: `cd backend && uv run ruff check . && uv run ruff format --check . && uv
 ## Deploying (demo task D-14, timebox 2 h)
 
 1. **Supabase project:** `supabase link --project-ref <ref> && supabase db push` (or run
-   `supabase/migrations/*.sql` in the SQL editor). Auth → turn off "Confirm email" for the demo (DD-06).
+   `supabase/migrations/*.sql` in the SQL editor). Auth → turn off "Confirm email" for the demo (DD-06),
+   set the minimum password length to 10 (FSD S-01), and keep anonymous sign-ins disabled.
    Check the `meeting-audio` bucket exists and is private.
 2. **API on Render:** New → Blueprint → this repo (uses [`render.yaml`](render.yaml)). Fill the
    `sync: false` variables (Supabase URL/keys/JWT secret, pooled `DATABASE_URL`, AssemblyAI key,
@@ -58,6 +59,7 @@ Checks: `cd backend && uv run ruff check . && uv run ruff format --check . && uv
 3. **Frontend on Vercel:** import the repo with root directory `frontend/` (uses
    [`frontend/vercel.json`](frontend/vercel.json)); set `VITE_API_BASE_URL` (Render URL),
    `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Then set the Vercel URL as `FRONTEND_ORIGIN` on Render.
+   If the API is not on `*.onrender.com`, add its host to `connect-src` in the CSP in `frontend/vercel.json`.
 4. In Supabase Auth → URL configuration, add the Vercel URL as Site URL.
 
 If any step fails inside the timebox, demo on localhost (demo plan §3, D-14).
