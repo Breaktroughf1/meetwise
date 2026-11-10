@@ -42,9 +42,9 @@ Format: *As a user, I want…* is implied for every row. Priority: M = Must, S =
 | --- | --- | --- | --- | --- |
 | ING-01 | Create a meeting with title, date and optional participant names | Title 1–120 characters; date defaults to today; up to 20 participant names (used as name hints) | M | R0 |
 | ING-02 | Upload audio | MP3, WAV, M4A accepted (WEBM, OGG: S); ≤ 50 MB; ≤ 60 min; others rejected with a clear message (demo: ≤ 25 MB, ≤ 30 min) | M | R0 |
-| ING-03 | Upload a transcript file | TXT, DOCX, VTT, SRT; ≤ 2 MB; ≤ 120,000 characters; text extracted; timestamps kept for VTT/SRT (demo: TXT only) | M | R0 |
+| ING-03 | Upload a transcript file | TXT, DOCX, VTT, SRT; ≤ 2 MB; ≤ 120,000 characters; text extracted; timestamps kept for VTT/SRT (demo plan: TXT only; MVP: all four formats) | M | R0 |
 | ING-04 | Paste transcript text | Text box; same limits as ING-03 | S | R0 |
-| ING-05 | Uploads are checked for safety | Server checks extension, MIME type *and* file signature (magic bytes); duration via ffprobe; random storage name; private bucket | M | R0 |
+| ING-05 | Uploads are checked for safety | Server checks extension, MIME type *and* file signature (magic bytes); duration read from the file headers at upload (MVP: tinytag, no subprocess); random storage name; private bucket | M | R0 |
 | ING-06 | Confirm consent before upload | Required checkbox: "Everyone in this recording knows it is being processed by MeetWise and its AI providers"; timestamp stored with the meeting | M | R0 |
 | ING-07 | See upload progress | Progress bar with percentage; cancel button | M | R0 |
 | ING-08 | Record audio in the browser | MediaRecorder up to 60 min, then uploads like ING-02 | C | R2 |

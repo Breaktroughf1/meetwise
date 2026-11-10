@@ -7,6 +7,8 @@ Format: `YYYY-MM-DD · ID · Decision · Why · Who`. Architecture decisions als
 - 2026-11-09 · D-02 · Local development uses a Docker stack in `docker/` (Postgres + GoTrue + Storage API + Kong) instead of the Supabase CLI; a real Supabase project is used for production testing · Project owner request; same Auth/Storage APIs and migrations · Project owner
 - 2026-11-10 · R-6 · Prompt bumped to `analysis-v1.1`: user-entered title and participant names move from the system prompt to the user message (`<meeting_details>`); rules and schema unchanged; v1.0 kept for comparison. Eval scores to be recorded at the first real-key run · Security audit follow-up · Project owner
 - 2026-11-10 · T-07 · DD-04 paid: DOCX/VTT/SRT parsers (own VTT/SRT parser; python-docx with zip-bomb pre-check, XXE off). DD-05 paid: server-side duration check at upload with `tinytag` (pure Python, MIT) instead of ffprobe, so the API image needs no ffmpeg/subprocess on untrusted files · Owner request for a complete local MVP · Project owner
+- 2026-11-10 · CR-002 · Owner request: complete local production-grade MVP for this week's presentation. Added beyond the demo IN column: password reset (AUTH-03), account deletion + Settings (AUTH-05), DOCX/VTT/SRT (ING-03), My Tasks (TSK-02), meetings search (HIS-02); everything runs locally in Docker until migration to a Supabase project. Durable jobs (DD-01) stay deferred to Sprint 1 · Project owner · Project owner
+- 2026-11-10 · SEC-v2 · API logs in as least-privilege `meetwise_app` (no superuser); user requests `set local role meetwise_api`; browser roles have no table/storage access; account deletion via SECURITY DEFINER functions · Security audit v2 · Project owner
 
 ## Demo debt (shortcuts taken for 14 Nov; pay down in Sprint 1, 16–29 Nov)
 
@@ -15,7 +17,7 @@ Format: `YYYY-MM-DD · ID · Decision · Why · Who`. Architecture decisions als
 | DD-01 | FastAPI BackgroundTasks for processing | Durable `jobs` table + worker loop (ADR-006) | Sprint 1 |
 | DD-02 | Audio uploaded through the API (≤ 25 MB); the worker downloads it from storage and uploads it to AssemblyAI's upload endpoint (works with local storage) | Signed direct-to-storage upload (ADR-003) | Sprint 1 |
 | DD-03 | Single LLM call, no chunking (≤ 30 min) | Chunk + merge pipeline (docs/08 §5.2), 60-min cap | Sprint 2 |
-| DD-04 | TXT/paste only | DOCX/VTT/SRT parsers (ING-03) | Sprint 1 |
-| DD-05 | No ffprobe duration check (client-side + provider duration) | Server ffprobe check (ING-05) | Sprint 1 |
+| DD-04 | TXT/paste only — **paid 10 Nov (T-07)** | DOCX/VTT/SRT parsers (ING-03) | Sprint 1 |
+| DD-05 | No ffprobe duration check (client-side + provider duration) — **paid 10 Nov (T-07, tinytag)** | Server duration check (ING-05) | Sprint 1 |
 | DD-06 | Email confirmation off in Supabase | Turn on before any external user | Before pilot |
-| DD-07 | Manual two-user isolation check only | Automated cross-user tests TC-02..04 in CI | Sprint 1 |
+| DD-07 | Manual two-user isolation check only — **paid** (automated cross-user tests run in CI) | Automated cross-user tests TC-02..04 in CI | Sprint 1 |
