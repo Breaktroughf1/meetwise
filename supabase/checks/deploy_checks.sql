@@ -58,5 +58,13 @@ from pg_policies where schemaname = 'storage' and tablename = 'objects'
   and policyname like 'meeting_audio_owner_%'
 
 union all
+select 'API login role missing', 'meetwise_app'
+where not exists (select 1 from pg_roles where rolname = 'meetwise_app')
+
+union all
+select 'API login role too powerful', rolname
+from pg_roles where rolname = 'meetwise_app' and (rolsuper or rolbypassrls or rolcreaterole or rolcreatedb)
+
+union all
 select 'signup trigger missing', 'on_auth_user_created'
 where not exists (select 1 from pg_trigger where tgname = 'on_auth_user_created');
