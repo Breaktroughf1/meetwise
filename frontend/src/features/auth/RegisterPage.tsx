@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router'
 import { z } from 'zod'
 import { Alert, Button, Checkbox, TextField } from '../../components/ui'
 import { message, PRIVACY_NOTICE_VERSION, SIGNUP_SUCCESS } from '../../lib/messages'
+import { setKeepSignedIn } from '../../lib/authStorage'
 import { supabase } from '../../lib/supabase'
 import { AuthLayout } from './AuthLayout'
 
@@ -40,6 +41,7 @@ export function RegisterPage() {
 
   const onSubmit = handleSubmit(async (values) => {
     setNotice(null)
+    setKeepSignedIn(false) // a new account starts with a tab-scoped session
     const { data, error } = await supabase.auth.signUp({
       email: values.email,
       password: values.password,

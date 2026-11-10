@@ -4,6 +4,7 @@ export const MESSAGES = {
   'E-AUTH-02': 'Please verify your email first.',
   'E-AUTH-03': 'Too many attempts. Try again in a few minutes.',
   'E-AUTH-04': 'Your session has expired. Please sign in again.',
+  'E-AUTH-07': 'You were signed out after 30 minutes without activity.',
   'E-UPL-01':
     "This file type isn't supported. Use MP3, WAV or M4A audio, or a TXT, DOCX, VTT or SRT transcript.",
   'E-UPL-02': 'This file is larger than {limit} MB.',
