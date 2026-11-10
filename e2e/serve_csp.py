@@ -11,6 +11,16 @@ class H(http.server.SimpleHTTPRequestHandler):
             self.path = '/index.html'  # SPA fallback
         return super().send_head()
     def end_headers(self):
-        self.send_header('Content-Security-Policy', CSP); super().end_headers()
+        # Same security headers as frontend/vercel.json (CSP with local origins).
+        self.send_header('Content-Security-Policy', CSP)
+        for k, v in (("X-Content-Type-Options", "nosniff"), ("X-Frame-Options", "DENY"),
+                     ("Referrer-Policy", "strict-origin-when-cross-origin"),
+                     ("Permissions-Policy", "camera=(), microphone=(), geolocation=()"),
+                     ("Cross-Origin-Opener-Policy", "same-origin"),
+                     ("Cross-Origin-Resource-Policy", "same-origin")):
+            self.send_header(k, v)
+        super().end_headers()
+    def version_string(self):
+        return "static"
     def log_message(self, *a): pass
 http.server.ThreadingHTTPServer(('127.0.0.1', 5173), H).serve_forever()

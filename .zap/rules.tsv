@@ -1,0 +1,2 @@
+# ZAP rule overrides: <rule id>\t<IGNORE|WARN|FAIL>\t(<reason>)
+10049	IGNORE	(Non-storable content: intentional, API sends Cache-Control: no-store)
