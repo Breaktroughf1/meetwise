@@ -221,7 +221,9 @@ What the MVP on `develop`/`main` actually runs, where it differs from or extends
 
 **Local-first runtime.** `./meetwise up` starts everything in Docker: Postgres 16, GoTrue (auth), Storage API, Kong (gateway), Mailpit (auth emails), `api` (FastAPI image, non-root, read-only FS, no capabilities) and `web` (production build on unprivileged nginx). All ports bind to `127.0.0.1`. A hosted Supabase project replaces db/auth/storage later by configuration only (`docs/security/cloud-deploy-checklist.md`).
 
-**Gateway.** Only Auth is public (`/auth/v1`): rate-limited (60/min, 600/h per IP), CORS locked to the app origin, admin API blocked. Storage is internal; only the API (service role) reads and writes objects.
+**Single origin (RR-3).** The browser talks to one origin only: the `web` nginx serves the SPA and proxies `/api/` → `api` and `/auth/v1/` → gateway, so the CSP is `connect-src 'self'` and no cross-origin requests are made. nginx overwrites `X-Forwarded-For`; Kong trusts it only from the private Docker network, so per-IP auth limits see the real client. Auth email links use the same origin. `./meetwise up --https` adds `https://localhost:5443` (HTTP/2, TLS 1.2+, local certificate via mkcert or self-signed); HSTS stays off for localhost. Direct ports 8000/54321 remain on `127.0.0.1` for tooling only.
+
+**Gateway.** Only Auth is public (`/auth/v1`): rate-limited (60/min, 600/h per client IP), CORS locked to the app origin, admin API blocked. Storage is internal; only the API (service role) reads and writes objects.
 
 **Database roles.** `meetwise_app` (API login, least privilege) → `SET ROLE meetwise_api` for user requests (RLS) → browser roles without table access. `jobs`, `deletion_log`, `rate_limit_hits` are service-only. Rate limits are stored in Postgres (`take_rate_limit`, atomic per key): uploads 20/h, retries 10/h, exports 120/h, profile 30/h, account deletion 5/h per user (429 E-GEN-05).
 
@@ -230,6 +232,8 @@ What the MVP on `develop`/`main` actually runs, where it differs from or extends
 **Processing (T-08, ADR-006, DD-01 paid).** Upload and Retry enqueue a job in the same transaction as the meeting change (one active job per meeting, partial unique index). The worker (`app/worker`, dedicated `worker` container locally, in-process on single-service deploys) claims jobs with `FOR UPDATE SKIP LOCKED`, applies BR-06 in the claim (2 per user) and its concurrency as the global limit (4), and renews a 90 s lease by heartbeat. Provider outages (E-STT-01/02, E-AI-02) retry automatically with backoff (30 s, 2 min, 8 min; 3 attempts); content errors fail the meeting with its FSD code. A sweeper re-queues expired leases (crashed worker), fails jobs out of attempts, and self-heals meetings left without a job. Interrupted transcriptions resume polling the existing AssemblyAI job; stages already finished are skipped. Retry is an atomic check-and-set. Job internals are service-only (migration `…0007`).
 
 **Product surface beyond the demo plan (CR-002):** password reset (AUTH-03), account deletion + Settings (AUTH-05, S-10 subset), My Tasks (TSK-02, S-08), meetings search and date range (HIS-02), DOCX/VTT/SRT (ING-03).
+
+**Supply chain (RR-4).** Every container image is pinned by tag and digest; Dependabot proposes weekly grouped updates (Docker, Compose, uv, npm, GitHub Actions). CI runs workflow lint, gitleaks (full history), pip-audit/pnpm audit, backend/frontend/database tests, the container stack with `verify`, and a ZAP baseline.
 
 **Web security.** CSP with Trusted Types, COOP/CORP, frame-ancestors none, no inline script/style; all AI text rendered as plain text and escaped in Markdown exports; expired sessions refresh once, then sign out.
 

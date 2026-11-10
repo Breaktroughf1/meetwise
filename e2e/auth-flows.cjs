@@ -1,11 +1,14 @@
 // Password reset end to end (AUTH-03, T-05) against the local stack incl. Mailpit.
-// Usage: node e2e/auth-flows.cjs
+// Usage: node e2e/auth-flows.cjs   (HTTPS mode: WEB=https://localhost:5443 node e2e/auth-flows.cjs)
 const { chromium } = require('playwright');
+const WEB = process.env.WEB || 'http://localhost:5173';
 (async () => {
-  const b = await chromium.launch(); const p = await b.newPage();
+  const b = await chromium.launch();
+  // The local certificate may be self-signed (./meetwise cert without mkcert).
+  const p = await b.newPage({ ignoreHTTPSErrors: WEB.startsWith('https:') });
   const errors = []; p.on('console', m => { if (m.type() === 'error' && !/401|400|Failed to load/.test(m.text())) errors.push(m.text()); });
   const email = `reset-${Date.now()}@example.test`;
-  await p.goto('http://localhost:5173/register');
+  await p.goto(`${WEB}/register`);
   await p.getByLabel('Email').fill(email);
   await p.getByLabel('Password', { exact: true }).fill('old-password-123');
   await p.getByLabel('Confirm password').fill('old-password-123');
@@ -25,6 +28,8 @@ const { chromium } = require('playwright');
     else await new Promise(r => setTimeout(r, 500));
   }
   console.log('reset email received:', !!link, link ? 'type=recovery: ' + link.includes('type=recovery') : '');
+  if (!link.startsWith(`${WEB}/auth/v1/verify`)) throw new Error('reset link must use the app origin: ' + link.split('?')[0]);
+  console.log('PASS reset link uses the single app origin');
   await p.goto(link.replace(/&amp;/g, '&'));
   await p.getByLabel('New password', { exact: true }).fill('brand-new-password-1'); await p.getByLabel('Confirm new password').fill('brand-new-password-1');
   await p.getByRole('button', { name: 'Change password' }).click();
