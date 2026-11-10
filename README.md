@@ -25,28 +25,51 @@ spike/                    provider smoke tests
 .claude/                  Claude Code settings and slash commands
 ```
 
-## Getting started (local)
+## Getting started (everything runs locally in Docker)
 
-Prerequisites: Node 22 LTS, pnpm, Python 3.12, [uv](https://docs.astral.sh/uv/), Docker, Claude Code.
-Local development runs a Supabase-compatible stack in Docker (Postgres + Auth + Storage); see
-[`docker/README.md`](docker/README.md). A real Supabase project is only needed for deployment.
+Requirements: **Docker Desktop** (or Docker Engine with Compose v2) and **Python 3** (only to
+generate local secrets). Works on macOS, Linux and Windows (use WSL or Git Bash for `./meetwise`).
 
 ```bash
 git clone https://github.com/Breaktroughf1/meetwise.git && cd meetwise
-python3 docker/gen_env.py                         # local secrets -> docker/.env, backend/.env, frontend/.env
-docker compose -f docker/docker-compose.yml up -d # Postgres + Auth + Storage + migrations
-docker/scripts/verify.sh                          # RLS and signup checks
+git checkout develop
+./meetwise up        # builds and starts db, auth, storage, gateway, mail, API and web
+```
+
+Then open **http://localhost:5173**, create an account and upload a meeting
+(`fixtures/transcripts/demo-sprint-planning.txt` works out of the box).
+
+| Command | What it does |
+| --- | --- |
+| `./meetwise up` | Build and start everything (first run creates random local secrets in git-ignored `.env` files) |
+| `./meetwise verify` | Security checks: RLS, storage lockdown, signup rules, DB deploy checks, HTTP headers and CORS |
+| `./meetwise seed you@example.com` | Add the processed demo meeting to an existing account (backup for the presentation) |
+| `./meetwise logs api` | Follow a service's logs |
+| `./meetwise down` / `./meetwise reset` | Stop (keeps data) / stop and delete all local data |
+
+**AI providers.** By default the app uses offline fake providers (realistic demo notes, no keys
+needed). For real transcription and notes, edit `backend/.env`: `STT_PROVIDER=assemblyai`,
+`LLM_PROVIDER=gemini`, `ASSEMBLYAI_API_KEY=…`, `GEMINI_API_KEY=…` (paid tier), then `./meetwise up`.
+
+**Emails** (password reset, optional sign-up confirmation) are caught locally at http://127.0.0.1:54324.
+
+All ports are bound to `127.0.0.1`. Auth, storage and the database use the open-source Supabase
+components, so moving to a hosted Supabase project later is a configuration change
+(see `docs/security/cloud-deploy-checklist.md`).
+
+### Developing without containers
+
+```bash
+./meetwise up && docker compose -f docker/docker-compose.yml stop api web
 cd backend && uv sync && uv run uvicorn app.main:app --reload    # http://localhost:8000/docs
 cd frontend && pnpm install && pnpm dev                          # http://localhost:5173
 ```
 
-`backend/.env` starts with `STT_PROVIDER=fake` and `LLM_PROVIDER=fake` (offline demo notes).
-Put real AssemblyAI and paid-tier Gemini keys there and switch both to the real providers when ready.
-
 Checks: `cd backend && uv run ruff check . && uv run ruff format --check . && uv run pytest`
-(integration tests need the Docker stack) · `cd frontend && pnpm lint && pnpm typecheck && pnpm test && pnpm build`.
+(integration tests need the stack) · `cd frontend && pnpm lint && pnpm typecheck && pnpm test && pnpm build`
+· full browser flow: see `e2e/full-flow.cjs`.
 
-## Deploying (demo task D-14, timebox 2 h)
+## Deploying to the cloud (later)
 
 1. **Supabase project:** `supabase link --project-ref <ref> && supabase db push` (or run
    `supabase/migrations/*.sql` in the SQL editor). Auth → turn off "Confirm email" for the demo (DD-06),

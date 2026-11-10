@@ -22,9 +22,9 @@ class Storage(Protocol):
 
 class SupabaseStorage:
     def __init__(self, settings: Settings) -> None:
-        self._base = settings.supabase_url.rstrip("/") + "/storage/v1"
+        self._base = settings.storage_base_url
         self._bucket = settings.storage_bucket
-        key = settings.supabase_service_role_key
+        key = settings.supabase_service_role_key.get_secret_value()
         self._headers = {"Authorization": f"Bearer {key}", "apikey": key}
 
     def _client(self) -> httpx.AsyncClient:

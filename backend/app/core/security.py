@@ -26,10 +26,11 @@ def _jwks_client(url: str) -> jwt.PyJWKClient:
 def decode_token(token: str, settings: Settings) -> dict[str, Any]:
     options = {"require": ["exp", "sub"]}
     issuer = settings.supabase_jwt_issuer or None
-    if settings.supabase_jwt_secret:
+    secret = settings.supabase_jwt_secret.get_secret_value()
+    if secret:
         return jwt.decode(
             token,
-            settings.supabase_jwt_secret,
+            secret,
             algorithms=["HS256"],
             audience="authenticated",
             issuer=issuer,

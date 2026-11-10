@@ -8,7 +8,7 @@ def get_stt_provider(settings: Settings) -> TranscriptionProvider:
     if settings.stt_provider == "assemblyai":
         from app.services.providers.assemblyai import AssemblyAIProvider
 
-        return AssemblyAIProvider(settings.assemblyai_api_key)
+        return AssemblyAIProvider(settings.assemblyai_api_key.get_secret_value())
     from app.services.providers.fake import FakeTranscriptionProvider
 
     return FakeTranscriptionProvider()
@@ -20,7 +20,7 @@ def get_llm_provider(settings: Settings) -> LLMProvider:
             raise RuntimeError("Real meeting content must not go to the free Gemini tier")
         from app.services.providers.gemini import GeminiProvider
 
-        return GeminiProvider(settings.gemini_api_key, settings.llm_model)
+        return GeminiProvider(settings.gemini_api_key.get_secret_value(), settings.llm_model)
     from app.services.providers.fake import FakeLLMProvider
 
     return FakeLLMProvider()

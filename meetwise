@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# MeetWise local stack: one command to run everything in Docker.
+#   ./meetwise up        build and start (first run creates local secrets)
+#   ./meetwise status    show services
+#   ./meetwise logs [service]
+#   ./meetwise verify    security checks (RLS, storage, auth, headers, CORS)
+#   ./meetwise seed <email> [YYYY-MM-DD]   add the processed demo meeting to an account
+#   ./meetwise down      stop (keeps data)
+#   ./meetwise reset     stop and DELETE all local data (asks first)
+set -euo pipefail
+cd "$(dirname "$0")"
+COMPOSE=(docker compose -f docker/docker-compose.yml)
+
+need() { command -v "$1" >/dev/null 2>&1 || { echo "Missing requirement: $1" >&2; exit 1; }; }
+
+urls() {
+  cat <<TXT
+
+MeetWise is running:
+  App            http://localhost:5173
+  API health     http://localhost:8000/api/health
+  Emails (reset/confirm links)  http://127.0.0.1:54324
+
+AI providers: backend/.env (default: offline fake providers). For real transcription and notes set
+STT_PROVIDER=assemblyai, LLM_PROVIDER=gemini, ASSEMBLYAI_API_KEY, GEMINI_API_KEY (paid tier),
+then run ./meetwise up again.
+TXT
+}
+
+case "${1:-help}" in
+  up)
+    need docker; need python3
+    docker compose version >/dev/null 2>&1 || { echo "Docker Compose v2 is required" >&2; exit 1; }
+    python3 docker/gen_env.py
+    "${COMPOSE[@]}" up -d --build --wait --remove-orphans
+    urls
+    ;;
+  down) "${COMPOSE[@]}" down ;;
+  status) "${COMPOSE[@]}" ps ;;
+  logs) shift; "${COMPOSE[@]}" logs -f --tail 100 "$@" ;;
+  verify)
+    docker/scripts/verify.sh
+    echo "-- database deploy checks (no rows = pass)"
+    problems=$("${COMPOSE[@]}" exec -T db psql -q -t -A -U postgres -d postgres < supabase/checks/deploy_checks.sql)
+    if [ -n "$problems" ]; then echo "$problems"; exit 1; else echo "Database checks passed"; fi
+    python3 scripts/check_deploy.py --api http://localhost:8000 --web http://localhost:5173 --dev
+    ;;
+  seed)
+    [ $# -ge 2 ] || { echo "usage: ./meetwise seed <email> [YYYY-MM-DD]" >&2; exit 1; }
+    "${COMPOSE[@]}" exec -T api python -m scripts.seed_demo --email "$2" ${3:+--date "$3"}
+    ;;
+  reset)
+    read -r -p "This deletes ALL local users, meetings and files. Type RESET to continue: " answer
+    [ "$answer" = "RESET" ] || { echo "Cancelled."; exit 1; }
+    "${COMPOSE[@]}" down -v --remove-orphans
+    ;;
+  *) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//' ;;
+esac
