@@ -119,3 +119,31 @@ def test_blank_pasted_text_is_invalid() -> None:
     with pytest.raises(AppError) as exc:
         validate_text("   ", max_chars=100)
     assert exc.value.fields == ["text"]
+
+
+def wav_bytes(seconds: float, rate: int = 8000) -> bytes:
+    import io
+    import wave
+
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(1)
+        w.setframerate(rate)
+        w.writeframes(b"\x80" * int(seconds * rate))
+    return buf.getvalue()
+
+
+def test_audio_duration_is_read_server_side() -> None:  # ING-05 (DD-05 closed)
+    from app.services.file_validation import audio_duration_seconds
+
+    assert round(audio_duration_seconds(wav_bytes(3.0), "wav") or 0) == 3
+
+
+def test_recording_over_the_limit_is_rejected_at_upload() -> None:  # TC-07 (duration)
+    from app.services.file_validation import check_audio_duration
+
+    check_audio_duration(wav_bytes(5), "wav", max_min=30)  # fine
+    with pytest.raises(AppError) as exc:
+        check_audio_duration(wav_bytes(31 * 60), "wav", max_min=30)
+    assert exc.value.code == "E-UPL-03" and exc.value.params == {"limit": 30}

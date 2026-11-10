@@ -28,13 +28,14 @@ from app.schemas.meetings import (
     SegmentOut,
     Transcript,
 )
+from app.services.document_parser import parse_transcript_file
 from app.services.export_md import ExportDecision, ExportMeeting, ExportTask, render_markdown
 from app.services.file_validation import (
     MB,
     TRANSCRIPT_MAX_MB,
+    check_audio_duration,
     validate_audio,
     validate_text,
-    validate_transcript_file,
 )
 from app.services.processing import RUNNING, fail_stale_meetings, process_meeting
 from app.services.storage import Storage, StorageError, get_storage, owned_path
@@ -104,17 +105,20 @@ async def create_meeting(
     }
     audio: tuple[str, bytes, str] | None = None
     transcript: str | None = None
+    parsed: list | None = None
 
     if source_type == "audio":
         if file is None or not file.filename:
             raise AppError("E-GEN-03", 422, fields=["file"])
         data = await _read_limited(file, settings.max_upload_mb * MB)
         ext = validate_audio(file.filename, file.content_type, data, max_mb=settings.max_upload_mb)
+        seconds = check_audio_duration(data, ext, max_min=settings.max_audio_min)  # ING-05
         path = f"{user.id}/{meeting_id}/{uuid.uuid4()}.{ext}"  # BR-03
         row |= {
             "file_path": path,
             "original_filename": file.filename[:255],
             "file_size_bytes": len(data),
+            "duration_seconds": round(seconds) if seconds else None,
             "status": "draft",
         }
         audio = (path, data, AUDIO_CONTENT_TYPE[ext])
@@ -122,16 +126,16 @@ async def create_meeting(
         if file is None or not file.filename:
             raise AppError("E-GEN-03", 422, fields=["file"])
         data = await _read_limited(file, TRANSCRIPT_MAX_MB * MB)
-        transcript = validate_transcript_file(
-            file.filename, file.content_type, data, settings.max_transcript_chars
+        parsed = parse_transcript_file(
+            file.filename, file.content_type, data, max_chars=settings.max_transcript_chars
         )
         row |= {"original_filename": file.filename[:255], "file_size_bytes": len(data)}
     else:
         transcript = validate_text(text or "", max_chars=settings.max_transcript_chars)
 
     await session.execute(insert(Meeting).values(**row))
-    if transcript is not None:
-        segments = parse_transcript_text(transcript)
+    if transcript is not None or parsed is not None:
+        segments = parsed if parsed is not None else parse_transcript_text(transcript or "")
         if not segments:
             raise AppError("E-UPL-04", 400)
         await session.execute(
