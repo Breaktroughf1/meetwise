@@ -80,6 +80,11 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}, retried 
       /* non-JSON error */
     }
     const e = body.error ?? {}
+    if (res.status === 403 && e.code === 'E-AUTH-05') {
+      // Two-step verification was turned on elsewhere: refreshing loads the current factors and
+      // the route guard then sends the user to /mfa (RR-5).
+      await supabase.auth.refreshSession()
+    }
     throw new ApiError(
       res.status,
       e.code ?? 'E-GEN-01',

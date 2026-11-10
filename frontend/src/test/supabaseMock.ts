@@ -11,6 +11,12 @@ export const authMock = {
   refreshSession: vi.fn(),
   resetPasswordForEmail: vi.fn(),
   updateUser: vi.fn(),
+  mfa: {
+    listFactors: vi.fn(),
+    enroll: vi.fn(),
+    challengeAndVerify: vi.fn(),
+    unenroll: vi.fn(),
+  },
 }
 
 export function setSession(session: unknown) {

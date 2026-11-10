@@ -84,3 +84,9 @@ export const transcriptFixture = {
     { idx: 3, start_ms: 96000, end_ms: 99000, speaker: 'Priya', text: 'Also, someone should update the project slides.' },
   ],
 }
+
+/** Unsigned JWT-shaped string with the given claims (only the payload is read client-side). */
+export function jwtWith(claims: object): string {
+  const b64 = (o: object) => btoa(JSON.stringify(o)).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_')
+  return `${b64({ alg: 'HS256' })}.${b64(claims)}.sig`
+}

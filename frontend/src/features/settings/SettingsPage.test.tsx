@@ -19,6 +19,7 @@ beforeEach(() => {
   sessionStorage.clear()
   setSession(fakeSession)
   api.getMe.mockResolvedValue(profile)
+  authMock.mfa.listFactors.mockResolvedValue({ data: { all: [] }, error: null })
 })
 
 test('shows the profile and saves a display name', async () => {
@@ -47,4 +48,23 @@ test('account deletion requires typing DELETE, then signs out', async () => {
   await waitFor(() => expect(api.deleteMe).toHaveBeenCalled())
   await waitFor(() => expect(authMock.signOut).toHaveBeenCalledWith({ scope: 'local' }))
   expect(sessionStorage.getItem('meetwise.accountDeleted')).toBe('1')
+})
+
+test('two-step verification: set up with a QR code and a 6-digit code (RR-5)', async () => {
+  authMock.mfa.enroll.mockResolvedValue({
+    data: { id: 'f1', totp: { qr_code: 'data:image/svg+xml;utf-8,<svg/>', secret: 'ABCDEF123456', uri: 'otpauth://x' } },
+    error: null,
+  })
+  authMock.mfa.challengeAndVerify.mockResolvedValue({ data: {}, error: null })
+  const user = userEvent.setup()
+  renderApp(<App />, '/settings')
+  await user.click(await screen.findByRole('button', { name: 'Set up two-step verification' }))
+  expect(await screen.findByRole('img', { name: 'QR code for your authenticator app' })).toBeInTheDocument()
+  expect(screen.getByText('ABCDEF123456')).toBeInTheDocument()
+  authMock.mfa.listFactors.mockResolvedValue({ data: { all: [{ id: 'f1', factor_type: 'totp', status: 'verified' }] }, error: null })
+  await user.type(screen.getByLabelText('2. Enter the 6-digit code from the app'), '654321')
+  await user.click(screen.getByRole('button', { name: 'Turn on' }))
+  expect(authMock.mfa.challengeAndVerify).toHaveBeenCalledWith({ factorId: 'f1', code: '654321' })
+  expect(await screen.findByText(/Two-step verification is on/)).toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: 'Turn off two-step verification' })).toBeInTheDocument()
 })
