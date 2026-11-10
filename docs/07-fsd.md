@@ -27,7 +27,7 @@ Layout: a left sidebar (Dashboard, Meetings, My Tasks, Settings) that collapses 
 
 ### S-01 Sign in / Register
 
-- **Register fields:** email; password (≥ 10 characters, with a show/hide toggle); confirm password; checkbox "I am 18 or older" (required); checkbox "I have read the Privacy Notice" (required, linked). Pass `adult_confirmed: true` and `privacy_notice_version` in Supabase sign-up metadata (the DB trigger requires it).
+- **Register fields:** email; password (≥ 10 characters, with a show/hide toggle); confirm password; checkbox "I am 18 or older" (required); checkbox "I have read the Privacy Notice" (required, linked). Pass `adult_confirmed: true` and `privacy_notice_version` in Supabase sign-up metadata (the DB trigger requires it). Passwords found in known data breaches are refused (E-AUTH-06).
 - **Behaviour:** submit stays disabled until valid. On success: "Check your inbox to verify your email." (demo: email confirmation off → go straight to the dashboard). A duplicate email shows the same neutral message (no account enumeration).
 - **Sign in:** email and password; "Keep me signed in on this device" checkbox (off by default: the session ends when the tab closes or after 30 minutes without activity, E-AUTH-07; on: kept on this device, ended by the server after 7 days unused or 30 days); "Forgot password?" link. Errors: E-AUTH-01 (invalid credentials), E-AUTH-02 (unverified), E-AUTH-03 (too many attempts).
 
@@ -86,7 +86,7 @@ Shows the rendered notes. Buttons: **Download PDF**, **Download Markdown**, **Co
 
 ### S-10 Settings
 
-Profile (display name); Audio retention (7 days / 30 days default / keep); **Download my data** (R3); **Delete account** (type DELETE to confirm; signs out); links to the privacy notice and grievance contact.
+Profile (display name); **Two-step verification** (RR-5: set up with an authenticator app via QR code or key plus a 6-digit code; turn off; once on, sign-in asks for a code on `/mfa` and the API refuses password-only sessions with E-AUTH-05); Audio retention (7 days / 30 days default / keep); **Download my data** (R3); **Delete account** (type DELETE to confirm; signs out); links to the privacy notice and grievance contact.
 
 ## 3. Processing state machine
 
@@ -157,11 +157,15 @@ stateDiagram-v2
 | E-AUTH-02 | Email not verified | "Please verify your email first." | Resend link |
 | E-AUTH-03 | Rate-limited | "Too many attempts. Try again in a few minutes." | — |
 | E-AUTH-04 | Missing, invalid or expired session token (API 401) | "Your session has expired. Please sign in again." | Sign in |
+| E-AUTH-05 | Two-step verification is on but this session has not passed it (API 403) | "Enter the code from your authenticator app to continue." | Enter code (`/mfa`) |
+| E-AUTH-06 | Password found in a known data breach (sign-up, password change) | "This password has appeared in a data breach. Choose a different one." | Choose another password |
 | E-AUTH-07 | Tab session idle for 30 minutes (signed out in the browser, RR-7) | "You were signed out after 30 minutes without activity." | Sign in |
+| E-AUTH-08 | Wrong or expired two-step verification code | "That code didn't work. Check your authenticator app and try again." | Try again |
 | E-UPL-01 | Unsupported type | "This file type isn't supported. Use MP3, WAV or M4A audio, or a TXT, DOCX, VTT or SRT transcript." | Choose another file |
 | E-UPL-02 | Too large | "This file is larger than 50 MB." (use the configured limit) | Compress or trim; upload a transcript |
 | E-UPL-03 | Too long | "Recordings can be up to 60 minutes." (use the configured limit) | Trim the recording |
 | E-UPL-04 | File content doesn't match its type, or is corrupted | "We couldn't read this file. It may be damaged." | Re-export the file |
+| E-UPL-06 | Malware scan found a threat (optional scanning, RR-5) | "This file was blocked by our malware scan." | Use a different file |
 | E-UPL-05 | Monthly cap reached (R2) | "You've used this month's processing minutes." | See the reset date |
 | E-STT-01 | Provider error after retries | "Transcription failed because of a service problem." | Retry |
 | E-STT-02 | Timeout | "Transcription is taking too long." | Retry |
@@ -172,7 +176,7 @@ stateDiagram-v2
 | E-GEN-01 | Unexpected server error | "Something went wrong. Reference: {request_id}." | Retry; Contact support |
 | E-GEN-02 | Unknown resource, or one the user does not own (API 404) | "We couldn't find that." | Back to dashboard |
 | E-GEN-03 | Request fails validation (API 422; field names only, no values) | "Some details are missing or invalid. Check them and try again." | Fix the fields |
-| E-GEN-04 | Action not allowed in the current state (e.g. Retry when not failed, retry limit reached) | "This can't be done right now." | — |
+| E-GEN-04 | Action not allowed in the current state (e.g. Retry when not failed, retry limit reached), or the malware scanner is unavailable while scanning is on (API 503, fails closed) | "This can't be done right now." | — |
 | E-GEN-05 | Rate limit on cost-bearing actions (API 429; uploads 20/h, retries 10/h per user) | "Too many requests. Try again in a few minutes." | Wait (Retry-After) |
 
 **MVP informational messages** (not errors; shown as notices): sign-up pending verification "Check your inbox to verify your email."; password-reset request "If an account exists for that email, we've sent a link to reset your password. It expires in 1 hour."; invalid reset link "This reset link is invalid or has expired. Request a new one."; after a reset "Your password has been changed. Sign in with your new password."; after account deletion "Your account and all its meetings, notes and files have been deleted."; demo mode "Demo mode: transcription and notes are simulated with sample data. Add AssemblyAI and Gemini keys in backend/.env for real results."

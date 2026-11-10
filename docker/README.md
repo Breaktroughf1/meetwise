@@ -45,6 +45,18 @@ The certificate lives in `docker/certs/` (git-ignored). With [mkcert](https://gi
 installed (`mkcert -install` once), browsers trust it; otherwise a self-signed certificate is made
 and the browser warns once. HSTS is not sent on localhost (it would force HTTPS on every local port).
 
+## Malware scanning (optional)
+
+```bash
+./meetwise up --scan      # adds ClamAV; uploads are scanned before they are stored or parsed
+./meetwise up --no-scan   # back to no scanning
+```
+
+Infected files are refused with E-UPL-06. While scanning is on the API **fails closed**: if ClamAV
+is down, uploads are refused (E-GEN-04) rather than stored unscanned. ClamAV needs about 1.5 GB of
+RAM; its signature database is kept in the `clamav-db` volume and refreshed by `freshclam`.
+Quick check: upload a `.txt` file containing the standard EICAR test string.
+
 ## Everyday commands
 
 ```bash

@@ -9,6 +9,7 @@ import { message, PASSWORD_CHANGED_KEY, RESET_LINK_INVALID } from '../../lib/mes
 import { supabase } from '../../lib/supabase'
 import { AuthLayout } from './AuthLayout'
 import { useAuth } from './authContext'
+import { isBreachedPassword } from './mfa'
 
 const schema = z
   .object({
@@ -34,7 +35,13 @@ export function UpdatePasswordPage() {
     setError(null)
     const { error: err } = await supabase.auth.updateUser({ password })
     if (err) {
-      setError(err.status === 429 ? message('E-AUTH-03') : message('E-GEN-03'))
+      setError(
+        err.status === 429
+          ? message('E-AUTH-03')
+          : isBreachedPassword(err)
+            ? message('E-AUTH-06')
+            : message('E-GEN-03'),
+      )
       return
     }
     // Revoke every session (including any held by someone who knew the old password).

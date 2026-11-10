@@ -3,6 +3,7 @@
 #   ./meetwise up        build and start (first run creates local secrets)
 #   ./meetwise up --https   also serve https://localhost:5443 (remembered; --http turns it off)
 #   ./meetwise cert      (re)create the local TLS certificate used by --https
+#   ./meetwise up --scan    also scan uploads with ClamAV (remembered; --no-scan turns it off)
 #   ./meetwise status    show services
 #   ./meetwise logs [service]
 #   ./meetwise verify    security checks (RLS, storage, auth, headers, CORS)
@@ -12,14 +13,21 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 HTTPS_FLAG=docker/.https-enabled
+SCAN_FLAG=docker/.scan-enabled
 if [ "${1:-}" = "up" ]; then
-  case "${2:-}" in
-    --https) touch "$HTTPS_FLAG" ;;
-    --http) rm -f "$HTTPS_FLAG" ;;
-  esac
+  for opt in "${@:2}"; do
+    case "$opt" in
+      --https) touch "$HTTPS_FLAG" ;;
+      --http) rm -f "$HTTPS_FLAG" ;;
+      --scan) touch "$SCAN_FLAG" ;;
+      --no-scan) rm -f "$SCAN_FLAG" ;;
+      *) echo "unknown option: $opt" >&2; exit 1 ;;
+    esac
+  done
 fi
 COMPOSE=(docker compose -f docker/docker-compose.yml)
 [ -f "$HTTPS_FLAG" ] && COMPOSE+=(-f docker/docker-compose.https.yml)
+[ -f "$SCAN_FLAG" ] && COMPOSE+=(-f docker/docker-compose.scan.yml)
 WEB=http://localhost:5173
 [ -f "$HTTPS_FLAG" ] && WEB=https://localhost:5443
 
@@ -98,5 +106,5 @@ case "${1:-help}" in
     [ "$answer" = "RESET" ] || { echo "Cancelled."; exit 1; }
     "${COMPOSE[@]}" down -v --remove-orphans
     ;;
-  *) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//' ;;
 esac

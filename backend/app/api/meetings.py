@@ -38,6 +38,7 @@ from app.services.file_validation import (
     validate_audio,
     validate_text,
 )
+from app.services.malware_scan import ScanUnavailable, scan_bytes
 from app.services.processing import RUNNING
 from app.services.storage import Storage, StorageError, get_storage, owned_path
 from app.services.transcript_text import parse_transcript_text
@@ -63,6 +64,25 @@ async def _read_limited(upload: UploadFile, limit_bytes: int) -> bytes:
     data = await upload.read(limit_bytes + 1)  # never read more than limit + 1 into memory
     await upload.close()
     return data
+
+
+async def _malware_scan(data: bytes, settings: Settings) -> None:
+    """RR-5: when enabled, refuse infected files (E-UPL-06) and anything clamd cannot vouch for."""
+    if not settings.malware_scan_enabled:
+        return
+    try:
+        signature = await scan_bytes(
+            data,
+            host=settings.clamd_host,
+            port=settings.clamd_port,
+            timeout_s=settings.clamd_timeout_s,
+        )
+    except ScanUnavailable as exc:
+        log.warning("malware_scan_unavailable", extra={"error_type": str(exc)})
+        raise AppError("E-GEN-04", 503) from exc
+    if signature is not None:
+        log.warning("upload_blocked_malware", extra={"error_type": signature[:100]})
+        raise AppError("E-UPL-06", 422)
 
 
 @router.post(
@@ -113,6 +133,7 @@ async def create_meeting(
         data = await _read_limited(file, settings.max_upload_mb * MB)
         ext = validate_audio(file.filename, file.content_type, data, max_mb=settings.max_upload_mb)
         seconds = check_audio_duration(data, ext, max_min=settings.max_audio_min)  # ING-05
+        await _malware_scan(data, settings)
         path = f"{user.id}/{meeting_id}/{uuid.uuid4()}.{ext}"  # BR-03
         row |= {
             "file_path": path,
@@ -126,6 +147,7 @@ async def create_meeting(
         if file is None or not file.filename:
             raise AppError("E-GEN-03", 422, fields=["file"])
         data = await _read_limited(file, TRANSCRIPT_MAX_MB * MB)
+        await _malware_scan(data, settings)  # before parsing (DOCX is a zip)
         parsed = parse_transcript_file(
             file.filename, file.content_type, data, max_chars=settings.max_transcript_chars
         )
