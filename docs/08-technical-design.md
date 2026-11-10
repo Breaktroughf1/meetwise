@@ -39,7 +39,7 @@ The browser never calls an AI provider. AssemblyAI fetches the audio itself thro
 | --- | --- | --- | --- |
 | Web client | React 19, Vite, TypeScript, Tailwind CSS v4, TanStack Query, React Router, React Hook Form + Zod, supabase-js (auth only) | UI, client checks, upload, status polling | Vercel (Hobby during the academic phase; Pro before any commercial use) |
 | API | Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2 (async) + asyncpg, httpx | Auth checks, meeting CRUD, upload validation, job creation, exports | Render web service (free during dev; Starter for the pilot) |
-| Job runner | Same codebase; asyncio worker loop (in-process in R0–R1, separate Render worker in R2). Demo/MVP: BackgroundTasks with per-user (2) and global (4) processing limits (BR-06) | Transcription, analysis, retention, reminders | Render |
+| Job runner | Same codebase; asyncio worker loop on the durable `jobs` table (T-08): separate `worker` container locally, in-process on a single Render service, separate Render worker in R2 | Transcription, analysis, retention, reminders | Render |
 | Database | Supabase Postgres 15+ with RLS; pgvector in R2 | System of record | Supabase (free → Pro for the pilot) |
 | Auth | Supabase Auth (email/password; Google in R2) | Identity, JWT issuing | Supabase |
 | File storage | Supabase Storage, private bucket `meeting-audio` | Audio and transcript files | Supabase |
@@ -227,7 +227,7 @@ What the MVP on `develop`/`main` actually runs, where it differs from or extends
 
 **Ingestion.** Audio: extension + MIME + signature, size, duration (tinytag) at upload. Transcripts: TXT, DOCX, VTT, SRT (DD-04 and DD-05 paid). Body size limited before parsing.
 
-**Processing.** BackgroundTasks (DD-01 remains; jobs table in Sprint 1) with BR-06 limits; meetings stuck after a restart are failed with a retryable code; Retry is an atomic check-and-set.
+**Processing (T-08, ADR-006, DD-01 paid).** Upload and Retry enqueue a job in the same transaction as the meeting change (one active job per meeting, partial unique index). The worker (`app/worker`, dedicated `worker` container locally, in-process on single-service deploys) claims jobs with `FOR UPDATE SKIP LOCKED`, applies BR-06 in the claim (2 per user) and its concurrency as the global limit (4), and renews a 90 s lease by heartbeat. Provider outages (E-STT-01/02, E-AI-02) retry automatically with backoff (30 s, 2 min, 8 min; 3 attempts); content errors fail the meeting with its FSD code. A sweeper re-queues expired leases (crashed worker), fails jobs out of attempts, and self-heals meetings left without a job. Interrupted transcriptions resume polling the existing AssemblyAI job; stages already finished are skipped. Retry is an atomic check-and-set. Job internals are service-only (migration `…0007`).
 
 **Product surface beyond the demo plan (CR-002):** password reset (AUTH-03), account deletion + Settings (AUTH-05, S-10 subset), My Tasks (TSK-02, S-08), meetings search and date range (HIS-02), DOCX/VTT/SRT (ING-03).
 

@@ -41,6 +41,12 @@ class Settings(BaseSettings):
     # global cap protecting the machine. In-process limits: one API instance (DD-01).
     max_processing_per_user: int = Field(default=2, gt=0)
     max_processing_total: int = Field(default=4, gt=0)
+    # Durable job worker (T-08, ADR-006). The Docker stack runs it as a separate `worker`
+    # service (WORKER_ENABLED=false on the API); a single-service deploy runs it in-process.
+    worker_enabled: bool = True
+    worker_poll_seconds: float = Field(default=1.0, gt=0)
+    job_lease_seconds: int = Field(default=90, ge=10)
+    job_max_attempts: int = Field(default=3, ge=1)
 
     sentry_dsn: SecretStr = SecretStr("")  # error reporting; off when empty (follow-up R-8)
 

@@ -9,7 +9,6 @@ import asyncio
 import logging
 import time
 import uuid
-import weakref
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 
@@ -52,6 +51,7 @@ async def transcribe(
     *,
     stt: TranscriptionProvider,
     storage: Storage,
+    heartbeat: Callable[[], Awaitable[None]] | None = None,
     poll_interval: float = POLL_INTERVAL_S,
     timeout_s: float = STT_TIMEOUT_S,
 ) -> None:
@@ -61,18 +61,25 @@ async def transcribe(
             file_path = owned_path(meeting.user_id, meeting.id, meeting.file_path)
         except StorageError:
             file_path = None
+        # A provider job from an interrupted attempt is resumed, not paid for twice (T-08).
+        resume_id = meeting.stt_job_id if meeting.status == "transcribing" else None
     if not file_path:
         raise StageFailed("transcribing", "E-STT-01")
-    await _set(meeting_id, status="transcribing", error_code=None, error_stage=None)
 
     try:
-        audio = await storage.download(file_path)
-        job_id = await stt.submit(audio)
-        await _set(meeting_id, stt_job_id=job_id)
+        if resume_id:
+            job_id = resume_id
+        else:
+            await _set(meeting_id, status="transcribing", error_code=None, error_stage=None)
+            audio = await storage.download(file_path)
+            job_id = await stt.submit(audio)
+            await _set(meeting_id, stt_job_id=job_id)
         deadline = time.monotonic() + timeout_s
         while (result := await stt.poll(job_id)) is None:
             if time.monotonic() > deadline:
                 raise StageFailed("transcribing", "E-STT-02")
+            if heartbeat:
+                await heartbeat()
             await asyncio.sleep(poll_interval)
     except ProviderError as exc:
         raise StageFailed("transcribing", exc.code) from exc
@@ -239,49 +246,15 @@ async def persist_analysis(meeting_id: uuid.UUID, outcome: AnalysisOutcome, *, p
         )
 
 
-# Semaphores belong to one event loop, so keep a set per loop (one loop in production).
-_slots_by_loop: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, dict[str, asyncio.Semaphore]]"
-_slots_by_loop = weakref.WeakKeyDictionary()
-
-
-def _slots() -> dict[str, asyncio.Semaphore]:
-    return _slots_by_loop.setdefault(asyncio.get_running_loop(), {})
-
-
-def _slot(key: str, size: int) -> asyncio.Semaphore:
-    slots = _slots()
-    sem = slots.get(key)
-    if sem is None:
-        sem = slots[key] = asyncio.Semaphore(size)
-    return sem
-
-
 async def process_meeting(
-    meeting_id: uuid.UUID,
-    **kwargs: object,
-) -> None:
-    """BR-06: queue behind the per-user and global processing limits, then process."""
-    settings = get_settings()
-    async with service_session() as s:
-        user_id = (
-            await s.execute(select(Meeting.user_id).where(Meeting.id == meeting_id))
-        ).scalar_one_or_none()
-    if user_id is None:
-        return
-    user_slot = _slot(f"user:{user_id}", settings.max_processing_per_user)
-    async with user_slot, _slot("global", settings.max_processing_total):
-        await _process_meeting(meeting_id, **kwargs)  # type: ignore[arg-type]
-    if not user_slot.locked() and getattr(user_slot, "_waiters", None) in (None, []):
-        _slots().pop(f"user:{user_id}", None)  # forget idle users
-
-
-async def _process_meeting(
     meeting_id: uuid.UUID,
     *,
     stt: TranscriptionProvider | None = None,
     storage: Storage | None = None,
     analyze_step: Callable[[uuid.UUID], Awaitable[None]] | None = None,
 ) -> None:
+    """Run all remaining stages of one meeting inline (tests, seed script). Production
+    processing goes through the durable queue (app/worker)."""
     settings = get_settings()
     stt = stt or providers.get_stt_provider(settings)
     storage = storage or get_storage()
@@ -295,7 +268,10 @@ async def _process_meeting(
             if meeting is None:
                 return
             # Retry sets status back to "uploaded" (redo transcription) or "analyzing".
-            needs_stt = meeting.source_type == "audio" and meeting.status == "uploaded"
+            needs_stt = meeting.source_type == "audio" and meeting.status in (
+                "uploaded",
+                "transcribing",
+            )
         log.info("processing started", extra=extra)
         if needs_stt:
             await transcribe(meeting_id, stt=stt, storage=storage)
@@ -315,32 +291,7 @@ async def _process_meeting(
         await _set(meeting_id, status="failed", error_stage=stage, error_code=code)
 
 
-STALE_AFTER = timedelta(minutes=30)  # longer than the STT (20 min) and LLM (5 min) timeouts
 RUNNING = ("uploaded", "transcribing", "analyzing")
-
-
-async def fail_stale_meetings(
-    *, meeting_id: uuid.UUID | None = None, older_than: timedelta = STALE_AFTER
-) -> int:
-    """Mark meetings stuck in a running state (their in-process task was lost when the server
-    restarted or slept, DD-01) as failed, so Retry becomes available. Returns rows changed."""
-    cutoff = datetime.now(UTC) - older_than
-    changed = 0
-    async with service_session() as s:
-        query = select(Meeting).where(Meeting.status.in_(RUNNING), Meeting.updated_at < cutoff)
-        if meeting_id is not None:
-            query = query.where(Meeting.id == meeting_id)
-        for m in (await s.execute(query)).scalars():
-            transcribing = m.status == "transcribing" or (
-                m.status == "uploaded" and m.source_type == "audio"
-            )
-            m.status = "failed"
-            m.error_stage = "transcribing" if transcribing else "analyzing"
-            m.error_code = "E-STT-02" if transcribing else "E-AI-01"
-            changed += 1
-    if changed:
-        log.warning("stale meetings failed", extra={"stage": "sweep", "status_code": changed})
-    return changed
 
 
 async def prune_rate_limits(older_than: timedelta = timedelta(days=1)) -> None:
