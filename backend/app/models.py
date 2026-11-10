@@ -127,6 +127,24 @@ class ActionItem(Base):
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
+class Job(Base):
+    """Processing queue (ADR-006). `locked_at` is the worker's lease, renewed by a heartbeat."""
+
+    __tablename__ = "jobs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    meeting_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("meetings.id", ondelete="CASCADE"))
+    type: Mapped[str]
+    state: Mapped[str] = mapped_column(default="queued")
+    attempts: Mapped[int] = mapped_column(default=0)
+    run_after: Mapped[datetime] = mapped_column(server_default=func.now())
+    locked_at: Mapped[datetime | None]
+    last_error: Mapped[str | None]
+    stt_job_id: Mapped[str | None]
+    stt_minutes: Mapped[Decimal | None]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
 class DeletionLog(Base):
     __tablename__ = "deletion_log"
 

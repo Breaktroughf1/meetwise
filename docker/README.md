@@ -11,6 +11,7 @@ them later by changing `.env` values only.
 | `storage` | `supabase/storage-api` | File storage (Docker volume). Not public: only the API reaches it | `127.0.0.1:54323` (dev) |
 | `gateway` | `kong:2.8.1` | Public entry for Auth only (`/auth/v1`), rate-limited, CORS locked to the app, admin API blocked | `127.0.0.1:54321` |
 | `api` | `meetwise-api:local` (built) | FastAPI, non-root, read-only filesystem, no capabilities | `127.0.0.1:8000` |
+| `worker` | `meetwise-api:local` | Durable job worker (`python -m app.worker`): transcription and analysis from the `jobs` queue; restarts never lose work | — |
 | `web` | `meetwise-web:local` (built) | Production build on unprivileged nginx with CSP + Trusted Types | `127.0.0.1:5173` |
 | `migrate` | `postgres:16-alpine` | Applies `supabase/migrations/*.sql` once each, then exits | — |
 | `mailpit` | `axllent/mailpit` (MIT) | Catches confirmation and password-reset emails | `127.0.0.1:54324` |
