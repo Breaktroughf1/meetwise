@@ -63,7 +63,7 @@ async def test_demo_transcript_completes_with_checked_notes(two_users) -> None:
     await process_meeting(mid, analyze_step=step)
     m, items, decisions, analyses = await load(mid)
     assert m.status == "completed" and m.processed_at is not None
-    assert len(analyses) == 1 and analyses[0].prompt_version == "analysis-v1.0"
+    assert len(analyses) == 1 and analyses[0].prompt_version == "analysis-v1.1"
     assert analyses[0].provider == "fake" and analyses[0].input_tokens
     assert len(decisions) == 4 and len(items) == 4
     assert all(i.status == "pending" for i in items)  # BR-13: injection cannot complete tasks
