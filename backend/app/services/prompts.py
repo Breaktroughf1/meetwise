@@ -18,8 +18,11 @@ class PromptTemplate:
     user: str
 
 
+CURRENT_PROMPT = "analysis-v1.1"
+
+
 @lru_cache
-def load_prompt(name: str = "analysis-v1.0") -> PromptTemplate:
+def load_prompt(name: str = CURRENT_PROMPT) -> PromptTemplate:
     raw = (PROMPTS_DIR / f"{name}.md").read_text(encoding="utf-8")
     version = re.search(r"^version:\s*(\S+)", raw, re.M)
     system_part, _, user_part = raw.partition(USER_MARKER)
@@ -43,8 +46,17 @@ def _mmss(ms: int | None) -> str:
 
 
 def _defang(text: str) -> str:
-    """Keep transcript text from closing or reopening the <transcript> delimiter (BR-19)."""
-    return re.sub(r"</?\s*transcript\s*>", "[transcript]", text, flags=re.I)
+    """Keep user-supplied text from closing or opening a data delimiter (BR-19)."""
+    return re.sub(r"</?\s*(transcript|meeting_details)\s*>", r"[\1]", text, flags=re.I)
+
+
+_PLACEHOLDER = re.compile(r"\{(\w+)\}")
+
+
+def _fill(template: str, values: dict[str, str]) -> str:
+    """Single-pass placeholder substitution: inserted user text is never re-scanned, so a title
+    like "{numbered_segments}" stays literal (no template injection)."""
+    return _PLACEHOLDER.sub(lambda m: values.get(m[1], m[0]), template)
 
 
 def build_messages(
@@ -55,16 +67,23 @@ def build_messages(
     participants: list[str],
     segments: list[PromptSegment],
 ) -> tuple[str, str]:
-    """System prompt holds only rules + user-entered metadata; transcript goes in the user
-    message inside <transcript> delimiters (CLAUDE.md rule 4)."""
-    system = template.system.format(
-        title=title,
-        meeting_date=meeting_date.isoformat(),
-        meeting_weekday=meeting_date.strftime("%A"),
-        participants=", ".join(participants) or "Not listed",
-    )
+    """System prompt: rules + the validated meeting date only. Everything user-supplied (title,
+    participant names, transcript) goes in the user message inside delimiters (CLAUDE.md rule 4,
+    prompt v1.1 / audit R-6)."""
     lines = "\n".join(
         f"[{s.idx}] [{_mmss(s.start_ms)}] {_defang(s.speaker or 'Unknown')}: {_defang(s.text)}"
         for s in segments
     )
-    return system, template.user.replace("{numbered_segments}", lines)
+    user_values = {
+        "title": _defang(" ".join(title.split())),
+        "participants": _defang(", ".join(" ".join(p.split()) for p in participants))
+        or "Not listed",
+        "numbered_segments": lines,
+    }
+    system = _fill(
+        template.system,
+        {"meeting_date": meeting_date.isoformat(), "meeting_weekday": meeting_date.strftime("%A")},
+    )
+    if any("{" + k + "}" in system for k in user_values):  # older prompt versions
+        system = _fill(system, user_values)
+    return system, _fill(template.user, user_values)
