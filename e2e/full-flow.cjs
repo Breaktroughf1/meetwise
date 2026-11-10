@@ -42,6 +42,18 @@ async function createMeeting(p, title, mode, payload) {
 (async () => {
   const browser = await chromium.launch();
   const A = await newUser(browser, 'usera'); ok('register with 18+ gate, lands on dashboard');
+  {
+    // RR-7: tab-scoped session (sessionStorage only) with a 15-minute access token.
+    const where = await A.p.evaluate(() => {
+      const find = (st) => Object.keys(st).find((k) => k.startsWith('sb-') && k.endsWith('-auth-token'));
+      const key = find(sessionStorage);
+      const token = key ? JSON.parse(sessionStorage.getItem(key)).access_token : '';
+      const claims = token ? JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) : {};
+      return { inSession: !!key, inLocal: !!find(localStorage), lifetime: claims.exp - claims.iat };
+    });
+    if (!where.inSession || where.inLocal || where.lifetime !== 900) throw new Error('session storage/lifetime: ' + JSON.stringify(where));
+    ok('session is tab-scoped (sessionStorage) with a 15-minute access token');
+  }
   const p = A.p;
   await p.getByRole('button', { name: 'Sign out' }).click();
   await p.getByLabel('Email').fill(A.email); await p.getByLabel('Password').fill('wrong-password-1');

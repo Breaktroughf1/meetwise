@@ -101,6 +101,33 @@ describe('sign in', () => {
   })
 })
 
+test('"Keep me signed in" is off by default and decides where the session is stored (RR-7)', async () => {
+  authMock.signInWithPassword.mockResolvedValue({ data: { session: fakeSession }, error: null })
+  localStorage.clear()
+  const user = userEvent.setup()
+  renderApp(<App />, '/login')
+  await screen.findByRole('heading', { name: 'Sign in' })
+  const keep = screen.getByLabelText('Keep me signed in on this device')
+  expect(keep).not.toBeChecked()
+  await user.type(screen.getByLabelText('Email'), 'priya@example.test')
+  await user.type(screen.getByLabelText('Password'), 'long-enough-pass')
+  await user.click(keep)
+  await user.click(screen.getByRole('button', { name: 'Sign in' }))
+  await waitFor(() =>
+    expect(authMock.signInWithPassword).toHaveBeenCalledWith({
+      email: 'priya@example.test',
+      password: 'long-enough-pass',
+    }),
+  )
+  expect(localStorage.getItem('meetwise.keepSignedIn')).toBe('1')
+})
+
+test('idle sign-out shows E-AUTH-07 on the sign-in page', async () => {
+  sessionStorage.setItem('meetwise.idleSignedOut', '1')
+  renderApp(<App />, '/login')
+  expect(await screen.findByText('You were signed out after 30 minutes without activity.')).toBeInTheDocument()
+})
+
 test('auth service outage is not reported as a wrong password', async () => {
   authMock.signInWithPassword.mockResolvedValue({ data: {}, error: { status: 502 } })
   const user = userEvent.setup()

@@ -52,7 +52,7 @@ services:
       GOTRUE_DISABLE_SIGNUP: "false"
       GOTRUE_JWT_SECRET: ${JWT_SECRET}
       GOTRUE_JWT_AUD: authenticated
-      GOTRUE_JWT_EXP: "3600"
+      GOTRUE_JWT_EXP: "900"              # 15-minute access tokens; supabase-js refreshes them (RR-7)
       GOTRUE_JWT_ISSUER: http://127.0.0.1:54321/auth/v1
       GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
       GOTRUE_JWT_ADMIN_ROLES: service_role
@@ -70,6 +70,12 @@ services:
       GOTRUE_MAILER_SUBJECTS_RECOVERY: Reset your MeetWise password
       GOTRUE_MAILER_OTP_EXP: "3600"          # email links valid for 1 hour (AUTH-03)
       GOTRUE_SECURITY_REFRESH_TOKEN_ROTATION_ENABLED: "true"
+      # A rotated refresh token is accepted again only within 10 s (parallel tabs); later reuse
+      # is treated as theft and revokes the session family.
+      GOTRUE_SECURITY_REFRESH_TOKEN_REUSE_INTERVAL: "10"
+      # Server-side session limits (RR-7): ended after 7 days without use, 30 days at most.
+      GOTRUE_SESSIONS_INACTIVITY_TIMEOUT: "168h"
+      GOTRUE_SESSIONS_TIMEBOX: "720h"
       GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: "false"
       GOTRUE_PASSWORD_MIN_LENGTH: "10"    # FSD S-01
     healthcheck:

@@ -67,4 +67,4 @@ risks are listed at the end; none blocks the presentation.
 | RR-4 | ~~Base images pinned by tag, not digest.~~ **Resolved 10 Nov:** all images pinned `tag@sha256`, Dependabot weekly updates. | — |
 | RR-5 | No malware scanning of uploads; no MFA; no breached-password check. | Uploads are never executed or served back; plan for the pilot. |
 | RR-6 | Real AssemblyAI/Gemini paths not yet exercised; ZAP not yet run (image unavailable in the build sandbox). | `docs/security/provider-readiness.md`; ZAP job in CI. |
-| RR-7 | Supabase session in `localStorage`. | CSP + Trusted Types + no HTML rendering. |
+| RR-7 | ~~Supabase session in `localStorage`.~~ **Resolved 10 Nov:** tab-scoped session (`sessionStorage`) unless "Keep me signed in"; 30-min idle sign-out (E-AUTH-07); 15-min access tokens; refresh-token reuse interval 10 s; server session limits 7 days idle / 30 days max. | CSP + Trusted Types + no HTML rendering remain the main XSS defence. |

@@ -29,7 +29,7 @@ Layout: a left sidebar (Dashboard, Meetings, My Tasks, Settings) that collapses 
 
 - **Register fields:** email; password (≥ 10 characters, with a show/hide toggle); confirm password; checkbox "I am 18 or older" (required); checkbox "I have read the Privacy Notice" (required, linked). Pass `adult_confirmed: true` and `privacy_notice_version` in Supabase sign-up metadata (the DB trigger requires it).
 - **Behaviour:** submit stays disabled until valid. On success: "Check your inbox to verify your email." (demo: email confirmation off → go straight to the dashboard). A duplicate email shows the same neutral message (no account enumeration).
-- **Sign in:** email and password; "Forgot password?" link. Errors: E-AUTH-01 (invalid credentials), E-AUTH-02 (unverified), E-AUTH-03 (too many attempts).
+- **Sign in:** email and password; "Keep me signed in on this device" checkbox (off by default: the session ends when the tab closes or after 30 minutes without activity, E-AUTH-07; on: kept on this device, ended by the server after 7 days unused or 30 days); "Forgot password?" link. Errors: E-AUTH-01 (invalid credentials), E-AUTH-02 (unverified), E-AUTH-03 (too many attempts).
 
 ### S-03 Dashboard
 
@@ -157,6 +157,7 @@ stateDiagram-v2
 | E-AUTH-02 | Email not verified | "Please verify your email first." | Resend link |
 | E-AUTH-03 | Rate-limited | "Too many attempts. Try again in a few minutes." | — |
 | E-AUTH-04 | Missing, invalid or expired session token (API 401) | "Your session has expired. Please sign in again." | Sign in |
+| E-AUTH-07 | Tab session idle for 30 minutes (signed out in the browser, RR-7) | "You were signed out after 30 minutes without activity." | Sign in |
 | E-UPL-01 | Unsupported type | "This file type isn't supported. Use MP3, WAV or M4A audio, or a TXT, DOCX, VTT or SRT transcript." | Choose another file |
 | E-UPL-02 | Too large | "This file is larger than 50 MB." (use the configured limit) | Compress or trim; upload a transcript |
 | E-UPL-03 | Too long | "Recordings can be up to 60 minutes." (use the configured limit) | Trim the recording |

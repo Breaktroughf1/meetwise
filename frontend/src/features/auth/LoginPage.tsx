@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { z } from 'zod'
-import { Alert, Button, TextField } from '../../components/ui'
+import { Alert, Button, Checkbox, TextField } from '../../components/ui'
 import {
   ACCOUNT_DELETED,
   ACCOUNT_DELETED_KEY,
@@ -13,13 +13,16 @@ import {
   SIGNUP_SUCCESS,
 } from '../../lib/messages'
 import { SESSION_EXPIRED_KEY } from '../../lib/api'
+import { keepSignedIn, setKeepSignedIn } from '../../lib/authStorage'
 import { supabase } from '../../lib/supabase'
 import { AuthLayout } from './AuthLayout'
 import { signInErrorMessage } from './authErrors'
+import { IDLE_SIGNED_OUT_KEY } from './useIdleSignOut'
 
 const schema = z.object({
   email: z.email('Enter a valid email address.'),
   password: z.string().min(1, 'Enter your password.'),
+  keep: z.boolean(),
 })
 type FormValues = z.infer<typeof schema>
 
@@ -41,19 +44,25 @@ export function LoginPage() {
   const [expired] = useState(() => takeFlag(SESSION_EXPIRED_KEY))
   const [deleted] = useState(() => takeFlag(ACCOUNT_DELETED_KEY))
   const [changed] = useState(() => takeFlag(PASSWORD_CHANGED_KEY))
+  const [idle] = useState(() => takeFlag(IDLE_SIGNED_OUT_KEY))
   const [unverified, setUnverified] = useState<string | null>(null)
   const [resent, setResent] = useState(false)
   const {
     register,
     handleSubmit,
     formState: { errors, isSubmitting, isValid },
-  } = useForm<FormValues>({ resolver: zodResolver(schema), mode: 'onChange' })
+  } = useForm<FormValues>({
+    resolver: zodResolver(schema),
+    mode: 'onChange',
+    defaultValues: { keep: keepSignedIn() },
+  })
 
   const onSubmit = handleSubmit(async (values) => {
     setError(null)
     setUnverified(null)
     setResent(false)
-    const { error: err } = await supabase.auth.signInWithPassword(values)
+    setKeepSignedIn(values.keep) // decides where supabase-js stores the new session
+    const { error: err } = await supabase.auth.signInWithPassword({ email: values.email, password: values.password })
     if (err) {
       setError(signInErrorMessage(err))
       if (err.code === 'email_not_confirmed') setUnverified(values.email)
@@ -84,6 +93,7 @@ export function LoginPage() {
         {deleted && !error && <Alert kind="info">{ACCOUNT_DELETED}</Alert>}
         {changed && !error && <Alert kind="info">{PASSWORD_CHANGED}</Alert>}
         {expired && !error && <Alert kind="info">{message('E-AUTH-04')}</Alert>}
+        {idle && !error && <Alert kind="info">{message('E-AUTH-07')}</Alert>}
         {error && <Alert kind="error">{error}</Alert>}
         {unverified && !resent && (
           <Button variant="secondary" onClick={() => void resend()}>
@@ -99,6 +109,11 @@ export function LoginPage() {
           error={errors.password?.message}
           {...register('password')}
         />
+        <Checkbox label="Keep me signed in on this device" {...register('keep')} />
+        <p className="-mt-2 text-xs text-slate-600">
+          Leave unticked on shared computers: you are signed out when you close the tab or after 30
+          minutes without activity.
+        </p>
         <Button type="submit" className="w-full" disabled={!isValid || isSubmitting}>
           {isSubmitting ? 'Signing in…' : 'Sign in'}
         </Button>
