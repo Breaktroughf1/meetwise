@@ -62,6 +62,13 @@ do $$ begin
   exception when insufficient_privilege then null;
   end;
 end $$;
+do $$ begin
+  begin
+    perform public.take_rate_limit('x', 1, 1);
+    raise exception 'FAIL: authenticated can call take_rate_limit';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
 reset role;
 set local role anon;
 do $$ begin
