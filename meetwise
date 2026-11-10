@@ -32,7 +32,19 @@ case "${1:-help}" in
     need docker; need python3
     docker compose version >/dev/null 2>&1 || { echo "Docker Compose v2 is required" >&2; exit 1; }
     python3 docker/gen_env.py
-    "${COMPOSE[@]}" up -d --build --wait --remove-orphans
+    if ! "${COMPOSE[@]}" up -d --build --wait --remove-orphans; then
+      echo >&2
+      echo "Some services did not become healthy. Status:" >&2
+      "${COMPOSE[@]}" ps -a >&2
+      # unhealthy, restarting, or exited with an error (migrate exits 0 when it succeeds)
+      for svc in $("${COMPOSE[@]}" ps -a --format '{{.Service}}|{{.Health}}|{{.State}}|{{.ExitCode}}' \
+                   | awk -F'|' '$2=="unhealthy" || $3=="restarting" || ($3=="exited" && $4!="0") {print $1}'); do
+        echo >&2; echo "---- last log lines of $svc ----" >&2
+        "${COMPOSE[@]}" logs --tail 40 "$svc" >&2
+      done
+      echo >&2; echo "Re-run ./meetwise up after fixing the cause; data is kept." >&2
+      exit 1
+    fi
     urls
     ;;
   down) "${COMPOSE[@]}" down ;;
