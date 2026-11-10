@@ -27,7 +27,7 @@ PARTICIPANTS = ["Priya", "Ravi", "Anita"]
 async def seed(email: str, meeting_date: date) -> None:
     async with service_session() as s:
         user_id = (
-            await s.execute(text("select id from auth.users where email = :e"), {"e": email})
+            await s.execute(text("select public.user_id_by_email(:e)"), {"e": email})
         ).scalar_one_or_none()
     if user_id is None:
         raise SystemExit("No account with that email. Sign up in the app first.")

@@ -3,12 +3,13 @@
 import asyncio
 import uuid
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 import pytest
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import db as db_module
-from app.core.db import service_session
 
 
 def _db_available() -> bool:
@@ -39,10 +40,18 @@ async def _fresh_engine() -> AsyncIterator[None]:
     db_module.get_sessionmaker.cache_clear()
 
 
+@asynccontextmanager
+async def admin_session() -> AsyncIterator[AsyncSession]:
+    """Test setup only: the raw login (superuser locally), e.g. to create auth users.
+    Application code always runs as meetwise_app / meetwise_api."""
+    async with db_module.get_sessionmaker()() as session, session.begin():
+        yield session
+
+
 async def create_user(adult: bool = True) -> uuid.UUID:
     uid = uuid.uuid4()
     meta = '{"adult_confirmed": true, "privacy_notice_version": "v0.1"}' if adult else "{}"
-    async with service_session() as s:
+    async with admin_session() as s:
         await s.execute(
             text(
                 "insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data,"
@@ -55,7 +64,7 @@ async def create_user(adult: bool = True) -> uuid.UUID:
 
 
 async def delete_user(uid: uuid.UUID) -> None:
-    async with service_session() as s:
+    async with admin_session() as s:
         await s.execute(text("delete from auth.users where id = :id"), {"id": uid})
 
 

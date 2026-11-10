@@ -58,6 +58,12 @@ from pg_policies where schemaname = 'storage' and tablename = 'objects'
   and policyname like 'meeting_audio_owner_%'
 
 union all
+select 'account function callable by browser role', r.rolname || ' -> ' || f.fn
+from (values ('anon'), ('authenticated')) r(rolname)
+cross join (values ('public.delete_account(uuid)'), ('public.user_id_by_email(text)')) f(fn)
+where to_regprocedure(f.fn) is not null and has_function_privilege(r.rolname, f.fn, 'EXECUTE')
+
+union all
 select 'API login role missing', 'meetwise_app'
 where not exists (select 1 from pg_roles where rolname = 'meetwise_app')
 
