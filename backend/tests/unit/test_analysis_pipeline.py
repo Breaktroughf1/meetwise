@@ -1,6 +1,7 @@
 """Analysis pipeline with fake LLM fixtures (TC-14..TC-22, TC-33)."""
 
 import copy
+import json
 from datetime import date
 
 import pytest
@@ -318,3 +319,18 @@ async def test_oversized_model_output_is_repaired_not_stored() -> None:  # audit
     assert out.overview == "Short and valid." and out.llm_calls == 2
     _, repair = llm.calls[1]
     assert "overview: string_too_long" in repair
+
+
+async def test_invalid_output_is_logged_with_schema_paths_not_content(caplog) -> None:
+    secret = "the confidential merger"
+    llm = FakeLLMProvider(["{not json", json.dumps({"overview": secret})])
+    with (
+        caplog.at_level("WARNING", logger="meetwise.analysis"),
+        pytest.raises(AnalysisInvalid) as exc,
+    ):
+        await run(llm, segs("Priya: hello."))
+    records = [r for r in caplog.records if r.getMessage() == "analysis output invalid"]
+    assert [r.attempt for r in records] == [1, 2]
+    assert "key_points: missing" in records[1].error_detail  # path + error type
+    assert "key_points: missing" in str(exc.value)
+    assert secret not in caplog.text and secret not in str(exc.value)

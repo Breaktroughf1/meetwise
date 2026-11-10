@@ -35,10 +35,11 @@ LLM_TIMEOUT_S = 5 * 60  # FSD §3
 
 
 class StageFailed(Exception):
-    def __init__(self, stage: str, code: str) -> None:
+    def __init__(self, stage: str, code: str, detail: str = "") -> None:
         super().__init__(code)
         self.stage = stage
         self.code = code
+        self.detail = detail  # content-free diagnostics for logs (provider status, schema paths)
 
 
 async def _set(meeting_id: uuid.UUID, **values: object) -> None:
@@ -148,9 +149,9 @@ async def analyze(meeting_id: uuid.UUID, *, llm: LLMProvider | None = None) -> N
             timeout=LLM_TIMEOUT_S,
         )
     except ProviderError as exc:
-        raise StageFailed("analyzing", exc.code) from exc
+        raise StageFailed("analyzing", exc.code, str(exc)) from exc
     except AnalysisInvalid as exc:
-        raise StageFailed("analyzing", "E-AI-01") from exc
+        raise StageFailed("analyzing", "E-AI-01", f"invalid output: {exc}") from exc
     except TimeoutError as exc:
         raise StageFailed("analyzing", "E-AI-02") from exc
 
@@ -278,7 +279,11 @@ async def process_meeting(
         await analyze_step(meeting_id)
         log.info("processing finished", extra=extra)
     except StageFailed as exc:
-        log.warning("processing failed", extra=extra | {"stage": exc.stage, "error_code": exc.code})
+        log.warning(
+            "processing failed",
+            extra=extra
+            | {"stage": exc.stage, "error_code": exc.code, "error_detail": exc.detail or None},
+        )
         await _set(meeting_id, status="failed", error_stage=exc.stage, error_code=exc.code)
     except Exception as exc:  # never leave a meeting stuck in a running state
         log.error("processing crashed", extra=extra | {"error_type": type(exc).__name__})
