@@ -53,5 +53,10 @@ select 'storage bucket missing or public', 'meeting-audio'
 where not exists (select 1 from storage.buckets where id = 'meeting-audio' and public = false)
 
 union all
+select 'browser-role storage policy present', policyname
+from pg_policies where schemaname = 'storage' and tablename = 'objects'
+  and policyname like 'meeting_audio_owner_%'
+
+union all
 select 'signup trigger missing', 'on_auth_user_created'
 where not exists (select 1 from pg_trigger where tgname = 'on_auth_user_created');

@@ -35,16 +35,16 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()  # fails fast on invalid production config (TC-30)
     configure_logging()
-    init_sentry(settings.sentry_dsn, settings.app_env, __version__)
+    init_sentry(settings.sentry_dsn.get_secret_value(), settings.app_env, __version__)
     production = settings.app_env == "production"
     app = FastAPI(
         title="MeetWise API",
         version=__version__,
         lifespan=lifespan,
         # No public API explorer in production (audit SA-04).
-        docs_url=None if production else "/docs",
-        redoc_url=None if production else "/redoc",
-        openapi_url=None if production else "/openapi.json",
+        docs_url="/docs" if settings.docs_enabled and not production else None,
+        redoc_url="/redoc" if settings.docs_enabled and not production else None,
+        openapi_url="/openapi.json" if settings.docs_enabled and not production else None,
     )
     install_error_handlers(app)
     install_request_middleware(app, production=production)

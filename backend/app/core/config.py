@@ -3,7 +3,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, ValidationError, model_validator
+from pydantic import Field, SecretStr, ValidationError, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -15,16 +15,22 @@ class Settings(BaseSettings):
 
     supabase_url: str = "http://127.0.0.1:54321"
     supabase_anon_key: str = ""
-    supabase_service_role_key: str = ""
-    supabase_jwt_secret: str = ""  # HS256; if empty, tokens are verified via JWKS
+    # Secrets are SecretStr so they never appear in reprs, tracebacks or logs.
+    supabase_service_role_key: SecretStr = SecretStr("")
+    supabase_jwt_secret: SecretStr = SecretStr("")  # HS256; if empty, verify via JWKS
     supabase_jwt_issuer: str = ""  # optional; checked when set
-    database_url: str = "postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+    database_url: SecretStr = SecretStr("postgresql://postgres:postgres@127.0.0.1:54322/postgres")
     storage_bucket: str = "meeting-audio"
+    # Storage API base URL. Empty = "<SUPABASE_URL>/storage/v1" (Supabase cloud). Locally the API
+    # talks to the storage container directly; storage is not exposed through the public gateway.
+    storage_url: str = ""
+    # Interactive API docs (/docs). Default: on only in development; the Docker stack turns it off.
+    api_docs: bool | None = None
 
     stt_provider: Literal["assemblyai", "fake"] = "fake"
-    assemblyai_api_key: str = ""
+    assemblyai_api_key: SecretStr = SecretStr("")
     llm_provider: Literal["gemini", "fake"] = "fake"
-    gemini_api_key: str = ""
+    gemini_api_key: SecretStr = SecretStr("")
     gemini_tier: Literal["paid", "free"] = "paid"
     llm_model: str = "gemini-2.5-flash"
 
@@ -32,15 +38,23 @@ class Settings(BaseSettings):
     max_audio_min: int = Field(default=30, gt=0)
     max_transcript_chars: int = Field(default=120_000, gt=0)
 
-    sentry_dsn: str = ""  # error reporting; off when empty (follow-up R-8)
+    sentry_dsn: SecretStr = SecretStr("")  # error reporting; off when empty (follow-up R-8)
 
     @property
     def cors_origins(self) -> list[str]:
         return [o.strip() for o in self.frontend_origin.split(",") if o.strip()]
 
     @property
+    def storage_base_url(self) -> str:
+        return (self.storage_url or self.supabase_url.rstrip("/") + "/storage/v1").rstrip("/")
+
+    @property
+    def docs_enabled(self) -> bool:
+        return self.app_env == "development" if self.api_docs is None else self.api_docs
+
+    @property
     def async_database_url(self) -> str:
-        url = self.database_url
+        url = self.database_url.get_secret_value()
         for prefix in ("postgresql://", "postgres://"):
             if url.startswith(prefix):
                 return "postgresql+asyncpg://" + url[len(prefix) :]
