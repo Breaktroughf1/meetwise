@@ -15,10 +15,11 @@ services:
       - db-data:/var/lib/postgresql/data
       - ./db/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d postgres"]
       interval: 2s
       timeout: 3s
-      retries: 30
+      retries: 60
+      start_period: 20s
 
   auth:
     image: supabase/gotrue:v2.180.0
@@ -58,10 +59,13 @@ services:
       GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: "false"
       GOTRUE_PASSWORD_MIN_LENGTH: "10"    # FSD S-01
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:9999/health"]
+      # 127.0.0.1, not localhost: the services listen on IPv4 only, and on hosts with IPv6
+      # "localhost" can resolve to ::1 inside the container (healthcheck then always fails).
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9999/health"]
       interval: 3s
       timeout: 3s
-      retries: 40
+      retries: 60
+      start_period: 30s
 
   storage:
     image: supabase/storage-api:v1.28.0
@@ -89,10 +93,11 @@ services:
     volumes:
       - storage-data:/var/lib/storage
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:5000/status"]
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:5000/status"]
       interval: 3s
       timeout: 3s
-      retries: 40
+      retries: 60
+      start_period: 60s   # first start runs the storage schema migrations
 
   mailpit:  # local mail catcher for confirmation and password-reset emails; MIT licence
     image: axllent/mailpit:v1.27
