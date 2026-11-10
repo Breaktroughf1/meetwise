@@ -42,7 +42,15 @@ services:
       GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
       GOTRUE_JWT_ADMIN_ROLES: service_role
       GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
-      GOTRUE_MAILER_AUTOCONFIRM: "true"   # demo: email confirmation off (DD-06)
+      # Demo: confirmation OFF (DD-06). Set MAILER_AUTOCONFIRM=false in docker/.env and start with
+      # `--profile email` to test the confirmation flow locally (mail at http://127.0.0.1:54324).
+      GOTRUE_MAILER_AUTOCONFIRM: ${MAILER_AUTOCONFIRM:-true}
+      GOTRUE_SMTP_HOST: mailpit
+      GOTRUE_SMTP_PORT: "1025"
+      GOTRUE_SMTP_ADMIN_EMAIL: no-reply@meetwise.local
+      GOTRUE_SMTP_SENDER_NAME: MeetWise
+      GOTRUE_MAILER_URLPATHS_CONFIRMATION: /auth/v1/verify
+      GOTRUE_MAILER_SUBJECTS_CONFIRMATION: Confirm your MeetWise account
       GOTRUE_PASSWORD_MIN_LENGTH: "10"    # FSD S-01
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:9999/health"]
@@ -78,6 +86,11 @@ services:
       timeout: 3s
       retries: 40
 
+  mailpit:  # local mail catcher for the confirmation flow (follow-up R-4); MIT licence
+    image: axllent/mailpit:v1.27
+    profiles: ["email"]
+    ports: ["127.0.0.1:54324:8025"]
+
   migrate:
     image: postgres:16-alpine
     depends_on:
@@ -100,6 +113,8 @@ services:
     ports: ["127.0.0.1:54321:8000"]
     environment:
       KONG_DATABASE: "off"
+      KONG_DNS_VALID_TTL: "5"  # re-resolve auth/storage quickly after they are recreated
+      KONG_DNS_ORDER: LAST,A,CNAME
       KONG_DECLARATIVE_CONFIG: /kong/kong.yml
       KONG_PLUGINS: cors
       KONG_NGINX_PROXY_PROXY_BUFFER_SIZE: 160k

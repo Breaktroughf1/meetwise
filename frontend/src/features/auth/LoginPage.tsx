@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { z } from 'zod'
 import { Alert, Button, TextField } from '../../components/ui'
+import { message, SIGNUP_SUCCESS } from '../../lib/messages'
 import { supabase } from '../../lib/supabase'
 import { AuthLayout } from './AuthLayout'
 import { signInErrorMessage } from './authErrors'
@@ -18,6 +19,8 @@ export function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const [error, setError] = useState<string | null>(null)
+  const [unverified, setUnverified] = useState<string | null>(null)
+  const [resent, setResent] = useState(false)
   const {
     register,
     handleSubmit,
@@ -26,19 +29,43 @@ export function LoginPage() {
 
   const onSubmit = handleSubmit(async (values) => {
     setError(null)
+    setUnverified(null)
+    setResent(false)
     const { error: err } = await supabase.auth.signInWithPassword(values)
     if (err) {
       setError(signInErrorMessage(err))
+      if (err.code === 'email_not_confirmed') setUnverified(values.email)
       return
     }
     const from = (location.state as { from?: string } | null)?.from ?? '/'
     navigate(from, { replace: true })
   })
 
+  async function resend() {
+    if (!unverified) return
+    const { error: err } = await supabase.auth.resend({
+      type: 'signup',
+      email: unverified,
+      options: { emailRedirectTo: window.location.origin },
+    })
+    if (err?.status === 429) {
+      setError(message('E-AUTH-03'))
+      return
+    }
+    setError(null)
+    setResent(true) // neutral message either way (no account enumeration)
+  }
+
   return (
     <AuthLayout title="Sign in">
       <form onSubmit={onSubmit} noValidate className="space-y-4">
         {error && <Alert kind="error">{error}</Alert>}
+        {unverified && !resent && (
+          <Button variant="secondary" onClick={() => void resend()}>
+            Resend link
+          </Button>
+        )}
+        {resent && <Alert kind="info">{SIGNUP_SUCCESS}</Alert>}
         <TextField label="Email" type="email" autoComplete="email" error={errors.email?.message} {...register('email')} />
         <TextField
           label="Password"
