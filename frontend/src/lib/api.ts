@@ -37,7 +37,20 @@ async function authHeader(): Promise<Record<string, string>> {
   return token ? { Authorization: `Bearer ${token}` } : {}
 }
 
-export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+export const SESSION_EXPIRED_KEY = 'meetwise.sessionExpired'
+
+/** The API said the session is no longer valid even after a refresh: sign out locally so the
+ * protected routes send the user to sign in, with E-AUTH-04 shown there. */
+export async function handleSessionExpired(): Promise<void> {
+  try {
+    sessionStorage.setItem(SESSION_EXPIRED_KEY, '1')
+  } catch {
+    /* storage unavailable */
+  }
+  await supabase.auth.signOut({ scope: 'local' })
+}
+
+export async function apiFetch<T>(path: string, init: RequestInit = {}, retried = false): Promise<T> {
   const headers = new Headers(init.headers)
   for (const [k, v] of Object.entries(await authHeader())) headers.set(k, v)
   if (init.body && !(init.body instanceof FormData) && !headers.has('Content-Type')) {
@@ -48,6 +61,14 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
     res = await fetch(`${BASE_URL}${path}`, { ...init, headers })
   } catch {
     throw new ApiError(0, 'E-GEN-01', 'Something went wrong. Reference: -.')
+  }
+  if (res.status === 401 && !retried) {
+    // The access token may just have expired: refresh once and retry, else sign out.
+    const { data } = await supabase.auth.refreshSession()
+    if (data.session) return apiFetch<T>(path, init, true)
+    await handleSessionExpired()
+  } else if (res.status === 401) {
+    await handleSessionExpired()
   }
   if (!res.ok) {
     let body: ErrorBody = {}
@@ -121,6 +142,7 @@ export async function createMeeting(
         resolve(body as MeetingCreated)
         return
       }
+      if (xhr.status === 401) void handleSessionExpired()
       const e = (body as ErrorBody | null)?.error ?? {}
       reject(
         new ApiError(

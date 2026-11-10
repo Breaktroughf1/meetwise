@@ -5,6 +5,7 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import { z } from 'zod'
 import { Alert, Button, TextField } from '../../components/ui'
 import { message, SIGNUP_SUCCESS } from '../../lib/messages'
+import { SESSION_EXPIRED_KEY } from '../../lib/api'
 import { supabase } from '../../lib/supabase'
 import { AuthLayout } from './AuthLayout'
 import { signInErrorMessage } from './authErrors'
@@ -19,6 +20,15 @@ export function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const [error, setError] = useState<string | null>(null)
+  const [expired] = useState(() => {
+    try {
+      const flag = sessionStorage.getItem(SESSION_EXPIRED_KEY) === '1'
+      sessionStorage.removeItem(SESSION_EXPIRED_KEY)
+      return flag
+    } catch {
+      return false
+    }
+  })
   const [unverified, setUnverified] = useState<string | null>(null)
   const [resent, setResent] = useState(false)
   const {
@@ -59,6 +69,7 @@ export function LoginPage() {
   return (
     <AuthLayout title="Sign in">
       <form onSubmit={onSubmit} noValidate className="space-y-4">
+        {expired && !error && <Alert kind="info">{message('E-AUTH-04')}</Alert>}
         {error && <Alert kind="error">{error}</Alert>}
         {unverified && !resent && (
           <Button variant="secondary" onClick={() => void resend()}>
