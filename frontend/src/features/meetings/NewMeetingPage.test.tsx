@@ -79,3 +79,12 @@ test('shows the server error message', async () => {
   await user.click(screen.getByRole('button', { name: 'Upload and process' }))
   expect(await screen.findByRole('alert')).toHaveTextContent("We couldn't read this file.")
 })
+
+test('transcript tab accepts DOCX, VTT and SRT', async () => {
+  const user = await open()
+  await user.click(screen.getByRole('radio', { name: 'Transcript file' }))
+  expect(screen.getByText('TXT, DOCX, VTT, SRT up to 2 MB')).toBeInTheDocument()
+  const input = document.querySelector('input[type=file]') as HTMLInputElement
+  await user.upload(input, new File(['WEBVTT'], 'call.vtt', { type: 'text/vtt' }))
+  expect(await screen.findByText('Selected: call.vtt')).toBeInTheDocument()
+})

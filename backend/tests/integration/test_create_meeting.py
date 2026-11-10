@@ -128,3 +128,52 @@ async def test_fake_mp3_is_rejected_and_nothing_is_saved(api, storage, two_users
 async def test_requires_authentication(api) -> None:
     res = await api.post("/api/meetings", data=form())
     assert res.status_code == 401
+
+
+async def test_vtt_upload_keeps_timestamps(api, two_users, auth_header) -> None:  # TC-11
+    a, _ = two_users
+    vtt = (
+        b"WEBVTT\n\n00:00:01.000 --> 00:00:03.000\n<v Priya>Let's start.\n\n"
+        b"00:01:05.000 --> 00:01:07.000\n<v Ravi>Spec by Friday.\n"
+    )
+    res = await api.post(
+        "/api/meetings",
+        data=form(source_type="transcript_file", text=None),
+        files={"file": ("call.vtt", vtt, "text/vtt")},
+        headers=auth_header(a),
+    )
+    assert res.status_code == 201, res.text
+    async with service_session() as s:
+        rows = (
+            await s.execute(
+                text(
+                    "select start_ms, end_ms, speaker from transcript_segments"
+                    " where meeting_id = :m order by idx"
+                ),
+                {"m": res.json()["id"]},
+            )
+        ).all()
+    assert [tuple(r) for r in rows] == [(1000, 3000, "Priya"), (65000, 67000, "Ravi")]
+
+
+async def test_over_long_recording_is_refused_at_upload(api, storage, two_users, auth_header):
+    import io
+    import wave
+
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(1)
+        w.setframerate(4000)
+        w.writeframes(b"\x80" * (4000 * 31 * 60))  # 31 minutes, ~7.4 MB
+    a, _ = two_users
+    res = await api.post(
+        "/api/meetings",
+        data=form(source_type="audio", text=None),
+        files={"file": ("long.wav", buf.getvalue(), "audio/wav")},
+        headers=auth_header(a),
+    )
+    assert res.status_code == 400
+    assert res.json()["error"]["code"] == "E-UPL-03"
+    assert res.json()["error"]["message"] == "Recordings can be up to 30 minutes."
+    assert storage.objects == {}

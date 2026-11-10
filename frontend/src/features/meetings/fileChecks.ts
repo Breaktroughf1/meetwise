@@ -16,8 +16,10 @@ export function checkAudioFile(file: File): string | null {
   return null
 }
 
+export const TRANSCRIPT_EXT = ['txt', 'docx', 'vtt', 'srt']
+
 export function checkTranscriptFile(file: File): string | null {
-  if (extensionOf(file.name) !== 'txt') return message('E-UPL-01')
+  if (!TRANSCRIPT_EXT.includes(extensionOf(file.name))) return message('E-UPL-01')
   if (file.size === 0) return message('E-UPL-04')
   if (file.size > LIMITS.transcriptMb * MB)
     return message('E-UPL-02', { limit: String(LIMITS.transcriptMb) })
