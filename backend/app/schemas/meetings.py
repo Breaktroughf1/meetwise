@@ -133,3 +133,13 @@ class ActionItemPatch(BaseModel):
 class DecisionPatch(BaseModel):
     decision_text: str | None = Field(default=None, min_length=1, max_length=400)
     confirmed: bool | None = None
+
+
+class TaskOut(ActionItemOut):
+    meeting_id: uuid.UUID
+    meeting_title: str
+    meeting_date: date
+
+
+class TaskList(BaseModel):
+    items: list[TaskOut]

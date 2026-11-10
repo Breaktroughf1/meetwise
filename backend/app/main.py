@@ -61,6 +61,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health.router, prefix="/api")
     app.include_router(meetings.router, prefix="/api")
     app.include_router(action_items.router, prefix="/api")
+    app.include_router(action_items.tasks_router, prefix="/api")
     app.include_router(dashboard.router, prefix="/api")
     app.include_router(me.router, prefix="/api")
     return app

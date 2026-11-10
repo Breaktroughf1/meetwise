@@ -7,10 +7,10 @@ import { getDashboard } from '../lib/api'
 
 const RUNNING = new Set(['uploaded', 'transcribing', 'analyzing'])
 
-function StatCard({ label, value, icon }: { label: string; value: number; icon: string }) {
+function StatCard({ label, value, icon, to }: { label: string; value: number; icon: string; to: string }) {
   return (
     <Link
-      to="/meetings"
+      to={to}
       className="rounded-xl border border-slate-200 bg-white p-4 hover:border-indigo-300 hover:shadow-sm"
     >
       <p className="flex items-center gap-2 text-sm text-slate-600">
@@ -40,9 +40,9 @@ export function DashboardPage() {
       {data && (
         <>
           <div className="grid gap-3 sm:grid-cols-3">
-            <StatCard label="Meetings" value={data.meetings} icon="▦" />
-            <StatCard label="Open tasks" value={data.open_tasks} icon="○" />
-            <StatCard label="Overdue" value={data.overdue} icon="⏰" />
+            <StatCard label="Meetings" value={data.meetings} icon="▦" to="/meetings" />
+            <StatCard label="Open tasks" value={data.open_tasks} icon="○" to="/tasks" />
+            <StatCard label="Overdue" value={data.overdue} icon="⏰" to="/tasks?due=overdue" />
           </div>
           <div>
             <h2 className="mb-3 text-lg font-semibold">Recent meetings</h2>
