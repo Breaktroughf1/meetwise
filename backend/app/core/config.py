@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     max_audio_min: int = Field(default=30, gt=0)
     max_transcript_chars: int = Field(default=120_000, gt=0)
 
+    sentry_dsn: str = ""  # error reporting; off when empty (follow-up R-8)
+
     @property
     def cors_origins(self) -> list[str]:
         return [o.strip() for o in self.frontend_origin.split(",") if o.strip()]
