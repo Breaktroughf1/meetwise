@@ -46,5 +46,5 @@ async def dashboard(
             )
         )
     ).scalar_one()
-    recent = (await list_meetings(user=user, session=session)).items[:5]
+    recent = (await list_meetings(user=user, session=session)).items[:5]  # no filters
     return Dashboard(meetings=meetings, open_tasks=open_tasks, overdue=overdue, recent=recent)

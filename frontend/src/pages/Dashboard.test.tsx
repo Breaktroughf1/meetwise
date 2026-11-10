@@ -74,3 +74,13 @@ test('meeting page exports Markdown and includes printable notes with the discla
   )
   expect(document.querySelector('.print-area')).toHaveTextContent('Update the project slides (unconfirmed)')
 })
+
+test('meetings search is debounced and sent to the API', async () => {
+  api.listMeetings.mockResolvedValue({ items: [summary] })
+  const user = userEvent.setup()
+  renderApp(<App />, '/meetings')
+  await user.type(await screen.findByLabelText('Search by title'), 'sprint')
+  await waitFor(() => expect(api.listMeetings).toHaveBeenLastCalledWith({ q: 'sprint', from: undefined, to: undefined }))
+  expect(api.listMeetings).not.toHaveBeenCalledWith(expect.objectContaining({ q: 's' }))
+  expect(screen.getByRole('button', { name: 'Clear filters' })).toBeInTheDocument()
+})
