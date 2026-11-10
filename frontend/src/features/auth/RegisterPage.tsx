@@ -43,7 +43,10 @@ export function RegisterPage() {
     const { data, error } = await supabase.auth.signUp({
       email: values.email,
       password: values.password,
-      options: { data: { adult_confirmed: true, privacy_notice_version: PRIVACY_NOTICE_VERSION } },
+      options: {
+        data: { adult_confirmed: true, privacy_notice_version: PRIVACY_NOTICE_VERSION },
+        emailRedirectTo: window.location.origin, // used when email confirmation is on (R-4)
+      },
     })
     if (error?.status === 429) {
       setNotice({ kind: 'error', text: message('E-AUTH-03') })

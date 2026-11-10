@@ -44,7 +44,10 @@ describe('register', () => {
     expect(authMock.signUp).toHaveBeenCalledWith({
       email: 'priya@example.test',
       password: 'long-enough-pass',
-      options: { data: { adult_confirmed: true, privacy_notice_version: 'v0.1' } },
+      options: {
+        data: { adult_confirmed: true, privacy_notice_version: 'v0.1' },
+        emailRedirectTo: window.location.origin,
+      },
     })
   })
 
@@ -95,6 +98,51 @@ describe('sign in', () => {
     await user.type(screen.getByLabelText('Password'), 'x')
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Too many attempts')
+  })
+})
+
+test('auth service outage is not reported as a wrong password', async () => {
+  authMock.signInWithPassword.mockResolvedValue({ data: {}, error: { status: 502 } })
+  const user = userEvent.setup()
+  renderApp(<App />, '/login')
+  await screen.findByRole('heading', { name: 'Sign in' })
+  await user.type(screen.getByLabelText('Email'), 'priya@example.test')
+  await user.type(screen.getByLabelText('Password'), 'x')
+  await user.click(screen.getByRole('button', { name: 'Sign in' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong.')
+})
+
+describe('email confirmation on (R-4)', () => {
+  test('unverified sign-in shows E-AUTH-02 and Resend link', async () => {
+    authMock.signInWithPassword.mockResolvedValue({
+      data: {},
+      error: { status: 400, code: 'email_not_confirmed' },
+    })
+    authMock.resend.mockResolvedValue({ data: {}, error: null })
+    const user = userEvent.setup()
+    renderApp(<App />, '/login')
+    await screen.findByRole('heading', { name: 'Sign in' })
+    await user.type(screen.getByLabelText('Email'), 'priya@example.test')
+    await user.type(screen.getByLabelText('Password'), 'long-enough-pass')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Please verify your email first.')
+    await user.click(screen.getByRole('button', { name: 'Resend link' }))
+    expect(authMock.resend).toHaveBeenCalledWith({
+      type: 'signup',
+      email: 'priya@example.test',
+      options: { emailRedirectTo: window.location.origin },
+    })
+    expect(await screen.findByText('Check your inbox to verify your email.')).toBeInTheDocument()
+  })
+
+  test('sign-up without a session shows the check-inbox message', async () => {
+    authMock.signUp.mockResolvedValue({ data: { session: null, user: { id: 'u' } }, error: null })
+    const user = userEvent.setup()
+    renderApp(<App />, '/register')
+    await screen.findByRole('heading', { name: 'Create your account' })
+    await fillRegister(user, { adult: true })
+    await user.click(screen.getByRole('button', { name: 'Create account' }))
+    expect(await screen.findByText('Check your inbox to verify your email.')).toBeInTheDocument()
   })
 })
 
