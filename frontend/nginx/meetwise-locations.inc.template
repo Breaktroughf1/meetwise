@@ -1,0 +1,59 @@
+# Shared by the HTTP server (default.conf) and the optional HTTPS server (tls.conf).
+# Security headers are set per location: nginx does not inherit add_header into a location that
+# defines its own, and proxied API responses carry the API's own headers instead.
+root /usr/share/nginx/html;
+index index.html;
+
+location /assets/ {
+    add_header Cache-Control "public, max-age=31536000, immutable" always;
+    add_header Content-Security-Policy "default-src 'none'" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Strict-Transport-Security "${HSTS_VALUE}" always;
+    try_files $uri =404;
+}
+
+location /api/ {
+    set $api_upstream http://api:8000;
+    proxy_pass $api_upstream;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    # Overwrite (never append) so a client cannot inject a fake address.
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    # Uploads: the API enforces the real limit (MAX_UPLOAD_MB, E-UPL-02); nginx allows a margin
+    # and streams the body instead of buffering it to disk.
+    client_max_body_size 30m;
+    proxy_request_buffering off;
+    proxy_read_timeout 120s;
+    proxy_send_timeout 120s;
+    # The API sets its own security headers; this empty header only stops inheritance.
+    add_header X-Proxy "" always;
+}
+
+location /auth/v1/ {
+    set $auth_upstream http://gateway:8000;
+    proxy_pass $auth_upstream;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    client_max_body_size 1m;
+    add_header Cache-Control "no-store" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+}
+
+location / {
+    add_header Cache-Control "no-cache" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self' ${SENTRY_ORIGIN}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; require-trusted-types-for 'script'; trusted-types 'none'" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+    add_header Cross-Origin-Opener-Policy "same-origin" always;
+    add_header Cross-Origin-Resource-Policy "same-origin" always;
+    add_header Strict-Transport-Security "${HSTS_VALUE}" always;
+    try_files $uri /index.html;
+}

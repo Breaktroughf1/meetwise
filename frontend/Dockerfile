@@ -9,6 +9,7 @@ RUN --mount=type=secret,id=ca_bundle,required=false \
     corepack enable && corepack prepare pnpm@10.28.0 --activate && pnpm install --frozen-lockfile
 COPY frontend/ ./
 # Public values only (the anon key is public by design; RLS and the API protect data).
+# Empty API/auth URLs = same origin: nginx serves the SPA and proxies /api and /auth/v1.
 ARG VITE_API_BASE_URL
 ARG VITE_SUPABASE_URL
 ARG VITE_SUPABASE_ANON_KEY
@@ -16,7 +17,7 @@ ARG VITE_SENTRY_DSN=""
 RUN pnpm build
 
 FROM nginxinc/nginx-unprivileged:1.27-alpine@sha256:65e3e85dbaed8ba248841d9d58a899b6197106c23cb0ff1a132b7bfe0547e4c0
-COPY frontend/nginx/default.conf.template /etc/nginx/templates/default.conf.template
+COPY frontend/nginx/default.conf.template frontend/nginx/meetwise-locations.inc.template /etc/nginx/templates/
 COPY --from=build /web/dist /usr/share/nginx/html
 EXPOSE 8080
 HEALTHCHECK --interval=5s --timeout=3s --retries=20 CMD wget -qO- http://127.0.0.1:8080/ >/dev/null || exit 1

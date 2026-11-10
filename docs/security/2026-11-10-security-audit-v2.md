@@ -63,8 +63,8 @@ risks are listed at the end; none blocks the presentation.
 | --- | --- | --- |
 | RR-1 | ~~Background processing is in-process (DD-01): a restart drops running jobs.~~ **Resolved 10 Nov (T-08):** durable jobs queue + worker with leases and crash recovery. | — |
 | RR-2 | ~~Processing limits are per API instance.~~ **Resolved (T-08):** BR-06 per-user limit is enforced in the queue's claim query (shared by all workers); the global limit is per worker. | — |
-| RR-3 | Local stack is plain HTTP on `localhost`. | Ports bound to `127.0.0.1`; cloud deploy uses HTTPS + HSTS. |
-| RR-4 | Base images pinned by tag, not digest. | Pin digests before a public deployment. |
+| RR-3 | ~~Local stack is plain HTTP on `localhost`, browser talks to three origins.~~ **Resolved 10 Nov:** single origin (web nginx proxies `/api` and `/auth/v1`, CSP `connect-src 'self'`), real client IP forwarded to the auth limiter, opt-in HTTPS (`./meetwise up --https`). | Cloud deploy uses HTTPS + HSTS. |
+| RR-4 | ~~Base images pinned by tag, not digest.~~ **Resolved 10 Nov:** all images pinned `tag@sha256`, Dependabot weekly updates. | — |
 | RR-5 | No malware scanning of uploads; no MFA; no breached-password check. | Uploads are never executed or served back; plan for the pilot. |
 | RR-6 | Real AssemblyAI/Gemini paths not yet exercised; ZAP not yet run (image unavailable in the build sandbox). | `docs/security/provider-readiness.md`; ZAP job in CI. |
 | RR-7 | Supabase session in `localStorage`. | CSP + Trusted Types + no HTML rendering. |

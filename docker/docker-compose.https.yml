@@ -1,0 +1,26 @@
+# Opt-in HTTPS for the local stack:  ./meetwise up --https   (back to plain HTTP: ./meetwise up --http)
+# Serves the same single origin on https://localhost:5443 with a local certificate from
+# ./meetwise cert (mkcert if installed, so browsers trust it; otherwise a self-signed one).
+# http://localhost:5173 keeps working. HSTS stays off: it would pin every localhost port to HTTPS.
+x-https-origin: &https-origin https://localhost:5443
+
+services:
+  auth:
+    environment:
+      GOTRUE_SITE_URL: *https-origin
+      GOTRUE_URI_ALLOW_LIST: https://localhost:5443/**,http://localhost:5173/**
+      API_EXTERNAL_URL: https://localhost:5443/auth/v1
+
+  api:
+    environment:
+      FRONTEND_ORIGIN: https://localhost:5443,http://localhost:5173
+
+  worker:
+    environment:
+      FRONTEND_ORIGIN: https://localhost:5443,http://localhost:5173
+
+  web:
+    ports: ["127.0.0.1:5173:8080", "127.0.0.1:5443:8443"]
+    volumes:
+      - ../frontend/nginx/tls.conf.template:/etc/nginx/templates/tls.conf.template:ro
+      - ./certs:/etc/nginx/certs:ro
