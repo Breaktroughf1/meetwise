@@ -77,3 +77,24 @@ def validate_transcript_file(filename: str, mime: str | None, data: bytes, max_c
     if "\x00" in text or not text.strip():
         raise AppError("E-UPL-04", 400)
     return validate_text(text, max_chars=max_chars)
+
+
+def audio_duration_seconds(data: bytes, ext: str) -> float | None:
+    """Duration from the file's own headers (pure Python, no subprocess). None if unknown."""
+    import io
+
+    from tinytag import TinyTag, TinyTagException
+
+    try:
+        tag = TinyTag.get(file_obj=io.BytesIO(data), filename=f"upload.{ext}", tags=False)
+    except (TinyTagException, ValueError, OSError, EOFError) as exc:
+        raise AppError("E-UPL-04", 400) from exc
+    return float(tag.duration) if tag.duration else None
+
+
+def check_audio_duration(data: bytes, ext: str, *, max_min: int) -> float | None:
+    """ING-05 / BR-02: reject recordings over the configured limit at upload (E-UPL-03)."""
+    seconds = audio_duration_seconds(data, ext)
+    if seconds is not None and seconds > max_min * 60:
+        raise AppError("E-UPL-03", 400, limit=max_min)
+    return seconds
