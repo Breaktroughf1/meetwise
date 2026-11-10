@@ -52,15 +52,43 @@ do $$ declare t text; begin
   end loop;
 end $$;
 
--- As user B (TC-03): sees nothing of A's.
+-- R-3: browser roles (Supabase REST API) have no direct table access at all.
 set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
+do $$ begin
+  begin
+    perform 1 from public.meetings;
+    raise exception 'FAIL: authenticated can read tables directly';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+set local role anon;
+do $$ begin
+  begin
+    perform 1 from public.meetings;
+    raise exception 'FAIL: anon can read tables directly';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+
+-- As user B through the API role (TC-03): sees nothing of A's.
+set local role meetwise_api;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true);
 do $$ begin
   if (select count(*) from public.meetings) <> 0 then raise exception 'FAIL: B can see A''s meetings'; end if;
   if (select count(*) from public.action_items) <> 0 then raise exception 'FAIL: B can see A''s action items'; end if;
   if (select count(*) from public.profiles) <> 1 then raise exception 'FAIL: B sees other profiles'; end if;
   if (select count(*) from storage.objects) <> 0 then raise exception 'FAIL: B can see A''s storage objects'; end if;
-  if (select count(*) from public.jobs) <> 0 then raise exception 'FAIL: jobs readable by clients'; end if;
+end $$;
+-- jobs/deletion_log are not readable even by the API role (service connection only).
+do $$ begin
+  begin
+    perform 1 from public.jobs;
+    raise exception 'FAIL: jobs readable by the API role';
+  exception when insufficient_privilege then null;
+  end;
 end $$;
 -- B cannot write a row owned by A.
 do $$ begin
