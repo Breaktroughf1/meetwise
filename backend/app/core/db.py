@@ -40,7 +40,11 @@ def get_engine() -> AsyncEngine:
         pool_size=5,
         max_overflow=5,
         # Works behind Supabase's transaction pooler (no server-side prepared statements).
-        connect_args={"statement_cache_size": 0, "prepared_statement_cache_size": 0},
+        connect_args={
+            "statement_cache_size": 0,
+            "prepared_statement_cache_size": 0,
+            "server_settings": {"application_name": settings.db_application_name},
+        },
     )
 
 

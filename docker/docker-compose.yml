@@ -214,6 +214,7 @@ services:
     environment:
       <<: *app-env
       WORKER_ENABLED: "true"
+      DB_APPLICATION_NAME: meetwise-worker
     healthcheck:
       test: ["CMD", "python", "-c", "import time,sys,pathlib; p=pathlib.Path('/tmp/meetwise-worker.alive'); sys.exit(0 if p.exists() and time.time()-int(p.read_text())<30 else 1)"]
       interval: 5s
