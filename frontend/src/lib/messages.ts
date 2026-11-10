@@ -36,3 +36,8 @@ export const CONSENT_LABEL =
 
 export const ACCOUNT_DELETED = 'Your account and all its meetings, notes and files have been deleted.'
 export const ACCOUNT_DELETED_KEY = 'meetwise.accountDeleted'
+export const RESET_SENT =
+  "If an account exists for that email, we've sent a link to reset your password. It expires in 1 hour."
+export const RESET_LINK_INVALID = 'This reset link is invalid or has expired. Request a new one.'
+export const PASSWORD_CHANGED = 'Your password has been changed. Sign in with your new password.'
+export const PASSWORD_CHANGED_KEY = 'meetwise.passwordChanged'
