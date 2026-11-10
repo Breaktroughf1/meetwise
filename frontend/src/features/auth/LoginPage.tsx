@@ -4,7 +4,14 @@ import { useForm } from 'react-hook-form'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { z } from 'zod'
 import { Alert, Button, TextField } from '../../components/ui'
-import { ACCOUNT_DELETED, ACCOUNT_DELETED_KEY, message, SIGNUP_SUCCESS } from '../../lib/messages'
+import {
+  ACCOUNT_DELETED,
+  ACCOUNT_DELETED_KEY,
+  message,
+  PASSWORD_CHANGED,
+  PASSWORD_CHANGED_KEY,
+  SIGNUP_SUCCESS,
+} from '../../lib/messages'
 import { SESSION_EXPIRED_KEY } from '../../lib/api'
 import { supabase } from '../../lib/supabase'
 import { AuthLayout } from './AuthLayout'
@@ -33,6 +40,7 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null)
   const [expired] = useState(() => takeFlag(SESSION_EXPIRED_KEY))
   const [deleted] = useState(() => takeFlag(ACCOUNT_DELETED_KEY))
+  const [changed] = useState(() => takeFlag(PASSWORD_CHANGED_KEY))
   const [unverified, setUnverified] = useState<string | null>(null)
   const [resent, setResent] = useState(false)
   const {
@@ -74,6 +82,7 @@ export function LoginPage() {
     <AuthLayout title="Sign in">
       <form onSubmit={onSubmit} noValidate className="space-y-4">
         {deleted && !error && <Alert kind="info">{ACCOUNT_DELETED}</Alert>}
+        {changed && !error && <Alert kind="info">{PASSWORD_CHANGED}</Alert>}
         {expired && !error && <Alert kind="info">{message('E-AUTH-04')}</Alert>}
         {error && <Alert kind="error">{error}</Alert>}
         {unverified && !resent && (
@@ -94,7 +103,12 @@ export function LoginPage() {
           {isSubmitting ? 'Signing in…' : 'Sign in'}
         </Button>
       </form>
-      <p className="mt-4 text-sm text-slate-600">
+      <p className="mt-4 text-sm">
+        <Link to="/reset" className="font-medium text-indigo-700 underline">
+          Forgot password?
+        </Link>
+      </p>
+      <p className="mt-2 text-sm text-slate-600">
         New to MeetWise?{' '}
         <Link to="/register" className="font-medium text-indigo-700 underline">
           Create an account
