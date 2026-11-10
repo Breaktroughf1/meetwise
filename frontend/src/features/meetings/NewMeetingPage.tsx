@@ -113,11 +113,14 @@ export function NewMeetingPage() {
 
   const hasInput = source === 'pasted_text' ? text.trim().length > 0 : file !== null
   const canSubmit = isValid && hasInput && !upload.isPending
-  const accept = source === 'audio' ? '.mp3,.wav,.m4a,audio/mpeg,audio/wav,audio/mp4' : '.txt,text/plain'
+  const accept =
+    source === 'audio'
+      ? '.mp3,.wav,.m4a,audio/mpeg,audio/wav,audio/mp4'
+      : '.txt,.docx,.vtt,.srt,text/plain,text/vtt,application/vnd.openxmlformats-officedocument.wordprocessingml.document'
   const limitsText =
     source === 'audio'
       ? `MP3, WAV, M4A up to ${LIMITS.audioMb} MB and ${LIMITS.audioMin} minutes`
-      : `TXT up to ${LIMITS.transcriptMb} MB`
+      : `TXT, DOCX, VTT, SRT up to ${LIMITS.transcriptMb} MB`
   const serverError = upload.error instanceof ApiError ? upload.error.message : upload.error ? String(upload.error) : null
 
   return (
