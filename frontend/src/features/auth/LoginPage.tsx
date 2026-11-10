@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { z } from 'zod'
 import { Alert, Button, TextField } from '../../components/ui'
-import { message, SIGNUP_SUCCESS } from '../../lib/messages'
+import { ACCOUNT_DELETED, ACCOUNT_DELETED_KEY, message, SIGNUP_SUCCESS } from '../../lib/messages'
 import { SESSION_EXPIRED_KEY } from '../../lib/api'
 import { supabase } from '../../lib/supabase'
 import { AuthLayout } from './AuthLayout'
@@ -16,19 +16,23 @@ const schema = z.object({
 })
 type FormValues = z.infer<typeof schema>
 
+/** Read and clear a one-time flag left by the previous page (session expired, account deleted). */
+function takeFlag(key: string): boolean {
+  try {
+    const flag = sessionStorage.getItem(key) === '1'
+    sessionStorage.removeItem(key)
+    return flag
+  } catch {
+    return false
+  }
+}
+
 export function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const [error, setError] = useState<string | null>(null)
-  const [expired] = useState(() => {
-    try {
-      const flag = sessionStorage.getItem(SESSION_EXPIRED_KEY) === '1'
-      sessionStorage.removeItem(SESSION_EXPIRED_KEY)
-      return flag
-    } catch {
-      return false
-    }
-  })
+  const [expired] = useState(() => takeFlag(SESSION_EXPIRED_KEY))
+  const [deleted] = useState(() => takeFlag(ACCOUNT_DELETED_KEY))
   const [unverified, setUnverified] = useState<string | null>(null)
   const [resent, setResent] = useState(false)
   const {
@@ -69,6 +73,7 @@ export function LoginPage() {
   return (
     <AuthLayout title="Sign in">
       <form onSubmit={onSubmit} noValidate className="space-y-4">
+        {deleted && !error && <Alert kind="info">{ACCOUNT_DELETED}</Alert>}
         {expired && !error && <Alert kind="info">{message('E-AUTH-04')}</Alert>}
         {error && <Alert kind="error">{error}</Alert>}
         {unverified && !resent && (
