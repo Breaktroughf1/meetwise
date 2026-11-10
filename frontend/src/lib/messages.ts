@@ -33,3 +33,6 @@ export const PROVIDER_NOTICE =
 
 export const CONSENT_LABEL =
   'Everyone in this recording knows it is being processed by MeetWise and its AI providers'
+
+export const ACCOUNT_DELETED = 'Your account and all its meetings, notes and files have been deleted.'
+export const ACCOUNT_DELETED_KEY = 'meetwise.accountDeleted'
