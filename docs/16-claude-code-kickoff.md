@@ -58,17 +58,17 @@ Start with demo debt (DD-01…DD-07), then continue:
 | T-01 | Provider evaluation on 3 accented recordings: WER, latency, cost (spike report DL-02) | WBS 2.3 | 4 |
 | T-02 | CI hardening: coverage, pip-audit, npm audit, licence check | WBS 3.1 | 2 |
 | T-03 | Automated cross-user tests (API + supabase-js + storage) | AUTH-04, TC-02..04 | 4 |
-| T-04 | RLS-aware DB session via `set local role authenticated` (if the demo used supabase-py) | ADR-002 | 3 |
-| T-05 | Password reset UI; email confirmation on | AUTH-03 | 2 |
+| T-04 | RLS-aware DB session — **done** (as-built: `meetwise_app` login, `set local role meetwise_api`; docs/08 §3) | ADR-002 | 3 |
+| T-05 | Password reset UI; email confirmation on — **done 10 Nov** (confirmation switchable, off until the pilot) | AUTH-03 | 2 |
 | T-06 | Signed direct-to-storage upload with progress and cancel (DD-02) | ING-07, ADR-003 | 4 |
-| T-07 | ffprobe duration check; DOCX/VTT/SRT parsers (DD-04, DD-05) | ING-03, ING-05 | 4 |
+| T-07 | Duration check; DOCX/VTT/SRT parsers (DD-04, DD-05) — **done 10 Nov** (tinytag instead of ffprobe) | ING-03, ING-05 | 4 |
 | T-08 | Durable jobs table + worker loop + sweeper (DD-01) | ADR-006, OPS-01 | 4 |
 | T-09 | Word hints; provider fallback adapter (gpt-transcribe) | STT-05, ADR-004 | 3 |
-| T-10 | Sentry with PII scrubbing | OPS-03 | 2 |
+| T-10 | Sentry with PII scrubbing — **done 10 Nov** (off without a DSN) | OPS-03 | 2 |
 | T-11 | Deploy pipeline (Vercel + Render) with smoke test | WBS 3.5 | 3 |
 | T-12 | Production config guard test (TC-30) | PRV-05 | 1 |
 
-**Sprint 2 preview (30 Nov – 13 Dec):** T-13 chunking and merge (test-first) · T-14 regenerate logic (BR-14) · T-15 transcript editing with original kept · T-16 inline editing of overview/key points/decisions · T-17 My Tasks page and filters · T-18 meetings search and date filter · T-19 server-side PDF (ReportLab) and chat-text export · T-20 E2E suite for the R0 checklist · T-21 Gate 1 demo recording.
+**Sprint 2 preview (30 Nov – 13 Dec):** T-13 chunking and merge (test-first) · T-14 regenerate logic (BR-14) · T-15 transcript editing with original kept · T-16 inline editing of overview/key points/decisions · ~~T-17 My Tasks page and filters~~ (done 10 Nov) · ~~T-18 meetings search and date filter~~ (done 10 Nov) · T-19 server-side PDF (ReportLab) and chat-text export · T-20 E2E suite for the R0 checklist · T-21 Gate 1 demo recording.
 
 ## 5. Guardrails for working with Claude Code
 

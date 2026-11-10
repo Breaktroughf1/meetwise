@@ -37,3 +37,6 @@ supabase/.temp/
 !.vscode/extensions.json
 # claude code local overrides
 .claude/settings.local.json
+
+# optional local CA bundle for docker builds behind TLS-inspecting proxies
+docker/ca-bundle.local.crt

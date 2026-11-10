@@ -1,0 +1,104 @@
+// API types (mirror backend/app/schemas/meetings.py).
+export type MeetingStatusValue =
+  | 'draft'
+  | 'uploaded'
+  | 'transcribing'
+  | 'analyzing'
+  | 'completed'
+  | 'failed'
+
+export type SourceType = 'audio' | 'transcript_file' | 'pasted_text'
+export type TaskStatus = 'pending' | 'in_progress' | 'completed'
+
+export type MeetingCreated = { id: string; status: MeetingStatusValue }
+
+export type MeetingSummary = {
+  id: string
+  title: string
+  meeting_date: string
+  status: MeetingStatusValue
+  source_type: SourceType
+  duration_seconds: number | null
+  open_tasks: number
+  created_at: string
+}
+
+export type Topic = { topic: string; points: string[] }
+
+export type Analysis = {
+  overview: string
+  key_points: Topic[]
+  open_questions: string[]
+  provider: string
+  model: string
+  prompt_version: string
+  created_at: string
+}
+
+export type Decision = {
+  id: string
+  decision_text: string
+  evidence: string | null
+  segment_idx: number | null
+  start_ms: number | null
+  needs_review: boolean
+  confirmed: boolean
+  edited_by_user: boolean
+  source: string
+}
+
+export type ActionItem = {
+  id: string
+  task_text: string
+  owner: string | null
+  due_date: string | null
+  due_date_text: string | null
+  status: TaskStatus
+  evidence: string | null
+  segment_idx: number | null
+  start_ms: number | null
+  confidence: 'high' | 'medium' | 'low'
+  needs_review: boolean
+  confirmed: boolean
+  edited_by_user: boolean
+  source: string
+}
+
+export type MeetingDetail = {
+  id: string
+  title: string
+  meeting_date: string
+  participants: string[]
+  status: MeetingStatusValue
+  source_type: SourceType
+  original_filename: string | null
+  duration_seconds: number | null
+  error_stage: string | null
+  error_code: string | null
+  error_message: string | null
+  attempts: number
+  created_at: string
+  processed_at: string | null
+  analysis: Analysis | null
+  decisions: Decision[]
+  action_items: ActionItem[]
+}
+
+export type MeetingStatus = {
+  status: MeetingStatusValue
+  stage: string | null
+  error_code: string | null
+  error_message: string | null
+  progress: number
+  attempts: number
+}
+
+export type Segment = {
+  idx: number
+  start_ms: number | null
+  end_ms: number | null
+  speaker: string | null
+  text: string
+}
+
+export type Task = ActionItem & { meeting_id: string; meeting_title: string; meeting_date: string }

@@ -1,0 +1,30 @@
+# Local API gateway with the Supabase URL shape (http://127.0.0.1:54321/auth/v1).
+# Only Auth is public. Storage is internal (the API reaches it on the Docker network).
+_format_version: "2.1"
+_transform: true
+
+services:
+  - name: auth-v1
+    url: http://auth:9999/
+    routes:
+      - name: auth-v1-all
+        strip_path: true
+        paths: [/auth/v1/]
+      # The admin API needs the service-role key anyway; never expose it publicly.
+      - name: auth-v1-admin
+        strip_path: true
+        paths: [/auth/v1/admin]
+        plugins:
+          - name: request-termination
+            config: { status_code: 403, message: Forbidden }
+    plugins:
+      # Brute-force and email-flood protection for sign-in, sign-up and reset (per client IP).
+      - name: rate-limiting
+        config: { minute: 60, hour: 600, policy: local, limit_by: ip }
+      - name: cors
+        config:
+          origins: [http://localhost:5173]
+          methods: [GET, POST, PUT, DELETE, OPTIONS]
+          headers: [Authorization, Content-Type, apikey, x-client-info, x-supabase-api-version]
+          credentials: false
+          max_age: 3600

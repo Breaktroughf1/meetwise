@@ -1,0 +1,267 @@
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useRef, useState, type DragEvent } from 'react'
+import { Controller, useForm, useWatch } from 'react-hook-form'
+import { Link, useNavigate } from 'react-router'
+import { z } from 'zod'
+import { Alert, Button, Checkbox, TextField } from '../../components/ui'
+import { ApiError, createMeeting } from '../../lib/api'
+import { addDays, isoDate } from '../../lib/dates'
+import { CONSENT_LABEL, LIMITS, PROVIDER_NOTICE } from '../../lib/messages'
+import {
+  checkAudioFile,
+  checkDuration,
+  checkTranscriptFile,
+  readAudioDuration,
+} from './fileChecks'
+import { ParticipantsInput } from './ParticipantsInput'
+
+type Source = 'audio' | 'transcript_file' | 'pasted_text'
+
+const SOURCES: { value: Source; label: string }[] = [
+  { value: 'audio', label: 'Audio file' },
+  { value: 'transcript_file', label: 'Transcript file' },
+  { value: 'pasted_text', label: 'Paste text' },
+]
+
+const schema = z.object({
+  title: z.string().trim().min(1, 'Enter a title.').max(120, 'Use 120 characters or fewer.'),
+  meetingDate: z
+    .string()
+    .min(1, 'Choose the meeting date.')
+    .refine((d) => d <= isoDate(addDays(new Date(), 1)), 'The date can be at most tomorrow.'),
+  participants: z.array(z.string()).max(20),
+  consent: z.literal(true, { error: 'Please confirm before uploading.' }),
+  text: z.string().max(LIMITS.transcriptChars, 'This text is too long.').optional(),
+})
+type FormValues = z.input<typeof schema>
+
+export function NewMeetingPage() {
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const fileInput = useRef<HTMLInputElement>(null)
+  const [source, setSource] = useState<Source>('audio')
+  const [file, setFile] = useState<File | null>(null)
+  const [fileError, setFileError] = useState<string | null>(null)
+  const [dragging, setDragging] = useState(false)
+  const [progress, setProgress] = useState<number | null>(null)
+
+  const {
+    register,
+    control,
+    handleSubmit,
+    formState: { errors, isValid },
+  } = useForm<FormValues>({
+    resolver: zodResolver(schema),
+    mode: 'onChange',
+    defaultValues: { title: '', meetingDate: isoDate(new Date()), participants: [], text: '' },
+  })
+  const text = useWatch({ control, name: 'text' }) ?? ''
+
+  const upload = useMutation({
+    mutationFn: (values: FormValues) =>
+      createMeeting(
+        {
+          title: values.title.trim(),
+          meetingDate: values.meetingDate,
+          participants: values.participants,
+          sourceType: source,
+          consent: values.consent === true,
+          file,
+          text: values.text,
+        },
+        setProgress,
+      ),
+    onSuccess: (created) => {
+      void queryClient.invalidateQueries({ queryKey: ['meetings'] })
+      navigate(`/meetings/${created.id}`)
+    },
+    onSettled: () => setProgress(null),
+  })
+
+  async function chooseFile(next: File | null) {
+    setFile(null)
+    setFileError(null)
+    if (!next) return
+    const error = source === 'audio' ? checkAudioFile(next) : checkTranscriptFile(next)
+    if (error) {
+      setFileError(error)
+      return
+    }
+    if (source === 'audio') {
+      const tooLong = checkDuration(await readAudioDuration(next))
+      if (tooLong) {
+        setFileError(tooLong)
+        return
+      }
+    }
+    setFile(next)
+  }
+
+  function switchSource(next: Source) {
+    setSource(next)
+    setFile(null)
+    setFileError(null)
+    if (fileInput.current) fileInput.current.value = ''
+  }
+
+  function onDrop(e: DragEvent<HTMLDivElement>) {
+    e.preventDefault()
+    setDragging(false)
+    void chooseFile(e.dataTransfer.files[0] ?? null)
+  }
+
+  const hasInput = source === 'pasted_text' ? text.trim().length > 0 : file !== null
+  const canSubmit = isValid && hasInput && !upload.isPending
+  const accept =
+    source === 'audio'
+      ? '.mp3,.wav,.m4a,audio/mpeg,audio/wav,audio/mp4'
+      : '.txt,.docx,.vtt,.srt,text/plain,text/vtt,application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  const limitsText =
+    source === 'audio'
+      ? `MP3, WAV, M4A up to ${LIMITS.audioMb} MB and ${LIMITS.audioMin} minutes`
+      : `TXT, DOCX, VTT, SRT up to ${LIMITS.transcriptMb} MB`
+  const serverError = upload.error instanceof ApiError ? upload.error.message : upload.error ? String(upload.error) : null
+
+  return (
+    <section aria-labelledby="new-title" className="max-w-2xl">
+      <h1 id="new-title" className="text-2xl font-semibold">
+        New meeting
+      </h1>
+      <form onSubmit={handleSubmit((v) => upload.mutate(v))} noValidate className="mt-6 space-y-5">
+        {serverError && <Alert kind="error">{serverError}</Alert>}
+        <TextField
+          label="Title"
+          placeholder="Sprint planning – week 3"
+          maxLength={120}
+          error={errors.title?.message}
+          {...register('title')}
+        />
+        <TextField
+          label="Meeting date"
+          type="date"
+          max={isoDate(addDays(new Date(), 1))}
+          error={errors.meetingDate?.message}
+          {...register('meetingDate')}
+        />
+        <Controller
+          control={control}
+          name="participants"
+          render={({ field }) => <ParticipantsInput value={field.value} onChange={field.onChange} />}
+        />
+
+        <fieldset>
+          <legend className="text-sm font-medium text-slate-800">Input type</legend>
+          <div className="mt-1 inline-flex rounded-md border border-slate-300 bg-white p-1" role="radiogroup">
+            {SOURCES.map((s) => (
+              <label
+                key={s.value}
+                className={`cursor-pointer rounded px-3 py-1.5 text-sm has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-indigo-600 ${
+                  source === s.value ? 'bg-indigo-600 text-white' : 'text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="source"
+                  value={s.value}
+                  checked={source === s.value}
+                  onChange={() => switchSource(s.value)}
+                  className="sr-only"
+                />
+                {s.label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        {source === 'pasted_text' ? (
+          <div>
+            <label htmlFor="paste" className="block text-sm font-medium text-slate-800">
+              Transcript text
+            </label>
+            <textarea
+              id="paste"
+              rows={10}
+              aria-describedby="paste-hint"
+              aria-invalid={errors.text ? true : undefined}
+              placeholder={'Priya: Let’s start.\nRavi: I’ll send the API spec by Friday.'}
+              className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-sm"
+              {...register('text')}
+            />
+            <p id="paste-hint" className="mt-1 text-xs text-slate-500">
+              One line per speaker turn, optionally starting with “Name:”. Up to{' '}
+              {LIMITS.transcriptChars.toLocaleString('en-IN')} characters.
+            </p>
+            {errors.text && <p className="mt-1 text-sm text-red-700">⚠ {errors.text.message}</p>}
+          </div>
+        ) : (
+          <div>
+            <div
+              onDragOver={(e) => {
+                e.preventDefault()
+                setDragging(true)
+              }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={onDrop}
+              className={`rounded-xl border-2 border-dashed p-6 text-center ${
+                dragging ? 'border-indigo-500 bg-indigo-50' : 'border-slate-300 bg-white'
+              }`}
+            >
+              <p className="text-sm text-slate-700">Drag and drop a file here, or</p>
+              <label className="mt-2 inline-block cursor-pointer rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium hover:bg-slate-50 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-indigo-600">
+                Browse files
+                <input
+                  ref={fileInput}
+                  type="file"
+                  accept={accept}
+                  className="sr-only"
+                  aria-describedby="file-limits"
+                  onChange={(e) => void chooseFile(e.target.files?.[0] ?? null)}
+                />
+              </label>
+              <p id="file-limits" className="mt-2 text-xs text-slate-500">
+                {limitsText}
+              </p>
+              {file && (
+                <p className="mt-3 text-sm text-slate-800" role="status">
+                  <span aria-hidden="true">✓ </span>Selected: {file.name}
+                </p>
+              )}
+            </div>
+            {fileError && (
+              <p className="mt-2 text-sm text-red-700" role="alert">
+                <span aria-hidden="true">⚠ </span>
+                {fileError}
+              </p>
+            )}
+          </div>
+        )}
+
+        <Alert kind="info">
+          {PROVIDER_NOTICE}{' '}
+          <Link to="/privacy" target="_blank" rel="noopener noreferrer" className="underline">
+            Privacy Notice
+          </Link>
+        </Alert>
+
+        <Checkbox label={CONSENT_LABEL} error={errors.consent?.message} {...register('consent')} />
+
+        {progress !== null && (
+          <div>
+            <div className="flex justify-between text-sm text-slate-700">
+              <span>Uploading…</span>
+              <span>{progress}%</span>
+            </div>
+            <progress className="mt-1 h-2 w-full accent-indigo-600" value={progress} max={100} aria-label="Upload progress">
+              {progress}%
+            </progress>
+          </div>
+        )}
+
+        <Button type="submit" disabled={!canSubmit}>
+          {upload.isPending ? 'Uploading…' : 'Upload and process'}
+        </Button>
+      </form>
+    </section>
+  )
+}

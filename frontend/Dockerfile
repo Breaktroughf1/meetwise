@@ -1,0 +1,22 @@
+# syntax=docker/dockerfile:1.7
+# MeetWise web image: static production build served by unprivileged nginx.
+# Optional build secret `ca_bundle`: see backend/Dockerfile.
+FROM node:22-alpine AS build
+WORKDIR /web
+COPY frontend/package.json frontend/pnpm-lock.yaml ./
+RUN --mount=type=secret,id=ca_bundle,required=false \
+    if [ -s /run/secrets/ca_bundle ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca_bundle; fi; \
+    corepack enable && corepack prepare pnpm@10.28.0 --activate && pnpm install --frozen-lockfile
+COPY frontend/ ./
+# Public values only (the anon key is public by design; RLS and the API protect data).
+ARG VITE_API_BASE_URL
+ARG VITE_SUPABASE_URL
+ARG VITE_SUPABASE_ANON_KEY
+ARG VITE_SENTRY_DSN=""
+RUN pnpm build
+
+FROM nginxinc/nginx-unprivileged:1.27-alpine
+COPY frontend/nginx/default.conf.template /etc/nginx/templates/default.conf.template
+COPY --from=build /web/dist /usr/share/nginx/html
+EXPOSE 8080
+HEALTHCHECK --interval=5s --timeout=3s --retries=20 CMD wget -qO- http://127.0.0.1:8080/ >/dev/null || exit 1

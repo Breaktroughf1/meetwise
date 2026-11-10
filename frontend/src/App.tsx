@@ -1,0 +1,40 @@
+import { Route, Routes } from 'react-router'
+import { AppShell } from './components/AppShell'
+import { LoginPage } from './features/auth/LoginPage'
+import { ProtectedRoute, PublicOnlyRoute } from './features/auth/ProtectedRoute'
+import { RegisterPage } from './features/auth/RegisterPage'
+import { ResetPage } from './features/auth/ResetPage'
+import { UpdatePasswordPage } from './features/auth/UpdatePasswordPage'
+import { MeetingPage } from './features/meetings/MeetingPage'
+import { NewMeetingPage } from './features/meetings/NewMeetingPage'
+import { SettingsPage } from './features/settings/SettingsPage'
+import { TasksPage } from './features/tasks/TasksPage'
+import { DashboardPage } from './pages/DashboardPage'
+import { MeetingsPage } from './pages/MeetingsPage'
+import { NotFoundPage } from './pages/NotFoundPage'
+import { PrivacyPage } from './pages/PrivacyPage'
+
+export default function App() {
+  return (
+    <Routes>
+      <Route element={<PublicOnlyRoute />}>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+        <Route path="/reset" element={<ResetPage />} />
+      </Route>
+      <Route path="/reset/update" element={<UpdatePasswordPage />} />
+      <Route path="/privacy" element={<PrivacyPage />} />
+      <Route element={<ProtectedRoute />}>
+        <Route element={<AppShell />}>
+          <Route index element={<DashboardPage />} />
+          <Route path="/meetings" element={<MeetingsPage />} />
+          <Route path="/meetings/new" element={<NewMeetingPage />} />
+          <Route path="/meetings/:id" element={<MeetingPage />} />
+          <Route path="/tasks" element={<TasksPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+      </Route>
+    </Routes>
+  )
+}
