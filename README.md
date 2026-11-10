@@ -51,6 +51,9 @@ Checks: `cd backend && uv run ruff check . && uv run ruff format --check . && uv
 1. **Supabase project:** `supabase link --project-ref <ref> && supabase db push` (or run
    `supabase/migrations/*.sql` in the SQL editor). Auth → turn off "Confirm email" for the demo (DD-06),
    set the minimum password length to 10 (FSD S-01), and keep anonymous sign-ins disabled.
+   **Before any external user (pilot):** turn "Confirm email" on, configure SMTP, and add the
+   Vercel URL to the redirect allow list; the app already handles the check-inbox, E-AUTH-02 and
+   Resend-link flow (tested locally, see `docker/README.md`).
    Check the `meeting-audio` bucket exists and is private.
 2. **API on Render:** New → Blueprint → this repo (uses [`render.yaml`](render.yaml)). Fill the
    `sync: false` variables (Supabase URL/keys/JWT secret, pooled `DATABASE_URL`, AssemblyAI key,
