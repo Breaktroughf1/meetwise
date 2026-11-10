@@ -1,5 +1,6 @@
 """Markdown export (FSD §6, EXP-02). Pure function; all AI text is emitted as plain text."""
 
+import re
 from dataclasses import dataclass
 from datetime import date
 
@@ -50,13 +51,18 @@ def mmss(ms: int | None) -> str:
     return f"{s // 60:02d}:{s % 60:02d}"
 
 
+_MD_SPECIAL = re.compile(r"([\\`*_\[\]<>!|~])")
+
+
 def _line(text: str) -> str:
-    """Collapse newlines so AI text cannot inject headings or extra structure."""
-    return " ".join(str(text).split())
+    """AI and user text as inert Markdown: one line (no injected headings or structure) and
+    Markdown/HTML syntax escaped, so links, images (tracking pixels) and raw HTML in AI output
+    cannot render when the export is opened in a Markdown viewer."""
+    return _MD_SPECIAL.sub(r"\\\1", " ".join(str(text).split()))
 
 
 def _cell(text: str) -> str:
-    return _line(text).replace("|", "\\|")
+    return _line(text)  # '|' is already escaped
 
 
 def render_markdown(m: ExportMeeting, *, include_unconfirmed: bool = True) -> str:

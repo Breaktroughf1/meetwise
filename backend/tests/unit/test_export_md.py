@@ -75,3 +75,20 @@ def test_empty_sections_and_unknowns() -> None:
     )
     assert "**Duration:** — · **Participants:** Not listed" in md
     assert "None recorded." in md
+
+
+def test_ai_text_cannot_inject_links_images_or_html() -> None:  # audit v2
+    md = render_markdown(
+        meeting(
+            overview="See ![x](https://evil.example/pixel.png) and [docs](javascript:alert(1))"
+            " <img src=x>",
+            open_questions=["**bold** _it_ `code` ~~s~~"],
+        )
+    )
+    overview = md.split("## Overview\n", 1)[1].split("\n", 1)[0]
+    import re
+
+    for syntax in (r"!\[", r"\[docs\]\(", r"<img"):  # no *unescaped* link/image/HTML syntax
+        assert not re.search(r"(?<!\\)" + syntax, overview), syntax
+    assert "\\!\\[x\\]" in overview and "\\<img" in overview
+    assert "- \\*\\*bold\\*\\* \\_it\\_ \\`code\\` \\~\\~s\\~\\~" in md
