@@ -61,6 +61,16 @@ async function createMeeting(p, title, mode, payload) {
   if (!(await p.getByText('Transcribing', { exact: false }).count()) && false) {}
   const txtId = await createMeeting(p, 'TXT meeting', 'txt', fixture); ok('TXT transcript upload -> completed');
   const pasteId = await createMeeting(p, 'Capstone sprint planning', 'paste', fs.readFileSync(fixture, 'utf8')); ok('paste text -> completed');
+  if (!(await p.getByRole('note').innerText()).includes('Demo mode')) throw new Error('demo banner');
+  ok('demo-mode notice shown with simulated providers');
+  const vttId = await createMeeting(p, 'VTT call', 'txt', path.join(repo, 'e2e/files/sample-call.vtt'));
+  await p.getByRole('tab', { name: 'Transcript' }).click();
+  await p.getByText('00:05').first().waitFor();
+  await p.getByRole('tab', { name: 'Notes' }).click();
+  ok('VTT upload keeps cue timestamps in the transcript (TC-11)');
+  await createMeeting(p, 'DOCX design review', 'txt', path.join(repo, 'e2e/files/sample-notes.docx'));
+  ok('DOCX upload -> completed (TC-10)');
+  await p.goto(`http://localhost:5173/meetings/${pasteId}`); await p.getByRole('heading', { name: 'Action items' }).waitFor();
 
   // notes content
   const body = await p.locator('main').innerText();
@@ -113,7 +123,7 @@ async function createMeeting(p, title, mode, payload) {
   await p.getByRole('link', { name: 'Dashboard' }).click();
   await p.getByRole('heading', { name: 'Dashboard' }).waitFor(); await p.getByText('Recent meetings').waitFor();
   const cards = await p.locator('main').innerText();
-  if (!/Meetings\s*3/.test(cards)) throw new Error('dashboard count: ' + cards.slice(0, 120));
+  if (!/Meetings\s*5/.test(cards)) throw new Error('dashboard count: ' + cards.slice(0, 120));
   ok('dashboard stat cards and recent meetings');
   await p.keyboard.press('Tab'); await p.keyboard.press('Tab');
   const outline = await p.evaluate(() => getComputedStyle(document.activeElement).outlineStyle);
@@ -123,6 +133,31 @@ async function createMeeting(p, title, mode, payload) {
   const overflow = await p.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
   if (overflow) throw new Error('horizontal scroll at 360px'); ok('360 px: no horizontal page scroll (TC-32)');
   await p.setViewportSize({ width: 1280, height: 900 });
+
+  // search (T-18)
+  await p.goto('http://localhost:5173/meetings');
+  await p.getByLabel('Search by title').fill('design');
+  await p.waitForFunction(() => /1 meeting\b/.test(document.body.innerText));
+  if (!(await p.getByRole('link', { name: 'DOCX design review' }).count())) throw new Error('search');
+  ok('meetings search by title (debounced)');
+
+  // My Tasks (T-17)
+  await p.getByRole('link', { name: 'My Tasks' }).click();
+  await p.getByRole('heading', { name: 'My Tasks' }).waitFor();
+  await p.getByText(/\d+ tasks?/).waitFor();
+  const firstStatus = p.getByLabel(/^Status of /).first();
+  await firstStatus.selectOption('completed');
+  await p.waitForTimeout(800);
+  await p.getByLabel('Status', { exact: true }).selectOption('completed');
+  await p.getByText(/^[1-9]\d* tasks?$/).waitFor();
+  ok('My Tasks: list, inline status change, status filter');
+
+  // Settings
+  await p.getByRole('link', { name: 'Settings' }).click();
+  await p.getByLabel('Display name').fill('Priya Sharma');
+  await p.getByRole('button', { name: 'Save' }).click();
+  await p.getByText('Saved').waitFor();
+  ok('Settings: display name saved');
 
   // isolation
   const B = await newUser(browser, 'userb');
@@ -139,6 +174,23 @@ async function createMeeting(p, title, mode, payload) {
   if (left !== '0') throw new Error('storage object left: ' + left);
   if (psql(`select count(*) from deletion_log where meeting_id='${audioId}'`) !== '1') throw new Error('deletion_log');
   ok('delete meeting removes storage object and logs deletion');
+
+  // account deletion (AUTH-05)
+  await p.goto('http://localhost:5173/');
+  await createMeeting(p, 'Audio before account deletion', 'audio', mp3);
+  const aId = psql(`select id from auth.users where email = '${A.email}'`);
+  if (psql(`select count(*) from storage.objects where name like '${aId}/%'`) === '0') throw new Error('expected A to still have files');
+  await p.goto('http://localhost:5173/settings');
+  await p.getByLabel('Type DELETE to confirm').fill('DELETE');
+  await p.getByRole('button', { name: 'Delete my account' }).click();
+  await p.getByText('Your account and all its meetings').waitFor();
+  if (psql(`select count(*) from auth.users where email = '${A.email}'`) !== '0') throw new Error('auth user left');
+  if (psql(`select count(*) from storage.objects where name like '${aId}/%'`) !== '0') throw new Error('files left in deleted user folder');
+  if (psql(`select count(*) from meetings where user_id = '${aId}'`) !== '0') throw new Error('meetings left');
+  await p.getByLabel('Email').fill(A.email); await p.getByLabel('Password').fill('long-enough-pass');
+  await p.getByRole('button', { name: 'Sign in' }).click();
+  await p.getByText('Email or password is incorrect.').waitFor();
+  ok('account deletion removes the user; signing in again fails');
 
   await browser.close();
   console.log(results.join('\n'));

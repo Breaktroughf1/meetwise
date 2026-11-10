@@ -124,5 +124,9 @@ async def delete_me(
             text("delete from public.rate_limit_hits where key like :k"), {"k": f"%:{user.id}"}
         )
         # Cascades: auth sessions/identities, profile -> meetings -> all child rows.
-        await s.execute(text("delete from auth.users where id = :id"), {"id": user.id})
+        deleted = (
+            await s.execute(text("select public.delete_account(:id)"), {"id": user.id})
+        ).scalar_one()
+        if not deleted:  # never report success for an account that still exists
+            raise AppError("E-GEN-01", 500)
     log.info("account deleted", extra={"user_id": str(user.id)})

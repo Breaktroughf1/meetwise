@@ -60,7 +60,9 @@ async def test_stuck_meeting_becomes_retryable(api, two_users, auth_header) -> N
         "text": "Priya: hello",
     }
     mid = (await api.post("/api/meetings", data=data, headers=h)).json()["id"]
-    async with service_session() as s:  # simulate a task lost to a restart 40 minutes ago
+    from tests.integration.conftest import admin_session
+
+    async with admin_session() as s:  # simulate a task lost to a restart 40 minutes ago
         await s.execute(text("alter table meetings disable trigger meetings_updated_at"))
         await s.execute(
             update(Meeting)

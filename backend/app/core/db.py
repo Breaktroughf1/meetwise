@@ -26,6 +26,9 @@ from app.core.errors import AppError
 from app.core.security import CurrentUser, get_current_user
 
 API_ROLE = "meetwise_api"
+# Background work runs as the least-privilege login role. Switching to it explicitly means a
+# superuser login (local tooling, tests) still runs with exactly the production privileges.
+SERVICE_ROLE = "meetwise_app"
 
 
 @lru_cache
@@ -89,6 +92,7 @@ async def get_user_session(
 @asynccontextmanager
 async def service_session() -> AsyncIterator[AsyncSession]:
     async with get_sessionmaker()() as session, session.begin():
+        await session.execute(text(f"set local role {SERVICE_ROLE}"))
         yield session
 
 
