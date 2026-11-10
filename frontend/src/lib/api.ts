@@ -7,6 +7,7 @@ import type {
   MeetingStatus,
   MeetingSummary,
   Segment,
+  Task,
   TaskStatus,
 } from './types'
 
@@ -252,3 +253,7 @@ export const updateMe = (display_name: string | null) =>
   apiFetch<Profile>('/api/me', { method: 'PATCH', body: JSON.stringify({ display_name }) })
 export const deleteMe = () =>
   apiFetch<void>('/api/me', { method: 'DELETE', body: JSON.stringify({ confirm: 'DELETE' }) })
+
+export type TaskFilters = { status?: string; owner?: string; due?: string }
+export const listTasks = (filters: TaskFilters = {}) =>
+  apiFetch<{ items: Task[] }>(`/api/action-items${query(filters)}`)

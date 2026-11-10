@@ -57,6 +57,7 @@ export function ActionItemsSection({
     void queryClient.invalidateQueries({ queryKey: ['meeting', meeting.id] })
     void queryClient.invalidateQueries({ queryKey: ['meetings'] })
     void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+    void queryClient.invalidateQueries({ queryKey: ['tasks'] })
   }
 
   const patch = useMutation({

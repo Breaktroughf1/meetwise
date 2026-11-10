@@ -8,6 +8,7 @@ import { UpdatePasswordPage } from './features/auth/UpdatePasswordPage'
 import { MeetingPage } from './features/meetings/MeetingPage'
 import { NewMeetingPage } from './features/meetings/NewMeetingPage'
 import { SettingsPage } from './features/settings/SettingsPage'
+import { TasksPage } from './features/tasks/TasksPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { MeetingsPage } from './pages/MeetingsPage'
 import { NotFoundPage } from './pages/NotFoundPage'
@@ -29,6 +30,7 @@ export default function App() {
           <Route path="/meetings" element={<MeetingsPage />} />
           <Route path="/meetings/new" element={<NewMeetingPage />} />
           <Route path="/meetings/:id" element={<MeetingPage />} />
+          <Route path="/tasks" element={<TasksPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
