@@ -37,6 +37,10 @@ class Settings(BaseSettings):
     max_upload_mb: int = Field(default=25, gt=0)
     max_audio_min: int = Field(default=30, gt=0)
     max_transcript_chars: int = Field(default=120_000, gt=0)
+    # BR-06: at most this many meetings per user process at once (others wait their turn), and a
+    # global cap protecting the machine. In-process limits: one API instance (DD-01).
+    max_processing_per_user: int = Field(default=2, gt=0)
+    max_processing_total: int = Field(default=4, gt=0)
 
     sentry_dsn: SecretStr = SecretStr("")  # error reporting; off when empty (follow-up R-8)
 
