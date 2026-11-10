@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
+import { authStorage } from './authStorage'
 
 // supabase-js is used ONLY for auth (session/JWT). All data goes through our API.
 // An empty VITE_SUPABASE_URL means "same origin": the web server proxies /auth/v1 (Docker stack).
@@ -9,5 +10,6 @@ export const SUPABASE_URL =
 export const supabase = createClient(
   SUPABASE_URL,
   import.meta.env.VITE_SUPABASE_ANON_KEY ?? 'missing-anon-key',
-  { auth: { persistSession: true, autoRefreshToken: true } },
+  // Tab-scoped unless the user chose "Keep me signed in" (lib/authStorage.ts, RR-7).
+  { auth: { persistSession: true, autoRefreshToken: true, storage: authStorage } },
 )
