@@ -13,6 +13,7 @@ from app.core.config import Settings, get_settings
 from app.core.errors import install_error_handlers
 from app.core.limits import BodySizeLimitMiddleware
 from app.core.logging import configure_logging, install_request_middleware
+from app.core.observability import init_sentry
 
 
 @asynccontextmanager
@@ -34,6 +35,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()  # fails fast on invalid production config (TC-30)
     configure_logging()
+    init_sentry(settings.sentry_dsn, settings.app_env, __version__)
     production = settings.app_env == "production"
     app = FastAPI(
         title="MeetWise API",
