@@ -44,7 +44,7 @@ Then open **http://localhost:5173**, create an account and upload a meeting
 | `./meetwise up` | Build and start everything (first run creates random local secrets in git-ignored `.env` files) |
 | `./meetwise verify` | Security checks: RLS, storage lockdown, signup rules, DB deploy checks, HTTP headers and CORS |
 | `./meetwise seed you@example.com` | Add the processed demo meeting to an existing account (backup for the presentation) |
-| `./meetwise logs api` | Follow a service's logs |
+| `./meetwise logs api` | Follow a service's logs (`api`, `worker`, `web`, …) |
 | `./meetwise down` / `./meetwise reset` | Stop (keeps data) / stop and delete all local data |
 
 **AI providers.** By default the app uses offline fake providers (realistic demo notes, no keys

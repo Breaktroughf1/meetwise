@@ -33,6 +33,7 @@ insert into public.meetings (id, user_id, title, meeting_date, source_type, cons
 values ('10000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000a', 'A meeting',
         current_date, 'pasted_text', now(), 'uploaded');
 insert into public.action_items (meeting_id, task_text) values ('10000000-0000-0000-0000-00000000000a', 'A task');
+insert into public.jobs (meeting_id, type) values ('10000000-0000-0000-0000-00000000000a', 'analyze');
 insert into storage.objects (bucket_id, name, owner)
 values ('meeting-audio', '00000000-0000-0000-0000-00000000000a/10000000-0000-0000-0000-00000000000a/x.mp3',
         '00000000-0000-0000-0000-00000000000a');
@@ -89,11 +90,20 @@ do $$ begin
   if (select count(*) from public.profiles) <> 1 then raise exception 'FAIL: B sees other profiles'; end if;
   if (select count(*) from storage.objects) <> 0 then raise exception 'FAIL: B can see storage objects'; end if;
 end $$;
--- jobs/deletion_log are not readable even by the API role (service connection only).
+-- Job internals are not readable by the API role (it may only check meeting_id/state of its
+-- own meetings' jobs to enqueue idempotently), and B sees none of A's jobs.
 do $$ begin
   begin
-    perform 1 from public.jobs;
-    raise exception 'FAIL: jobs readable by the API role';
+    perform last_error from public.jobs;
+    raise exception 'FAIL: job internals readable by the API role';
+  exception when insufficient_privilege then null;
+  end;
+  if (select count(*) from (select meeting_id from public.jobs) j) <> 0 then
+    raise exception 'FAIL: B can see A''s jobs';
+  end if;
+  begin
+    perform 1 from public.deletion_log;
+    raise exception 'FAIL: deletion_log readable by the API role';
   exception when insufficient_privilege then null;
   end;
 end $$;

@@ -6,7 +6,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Query, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
 from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -28,6 +28,7 @@ from app.schemas.meetings import (
     SegmentOut,
     Transcript,
 )
+from app.services import jobs
 from app.services.document_parser import parse_transcript_file
 from app.services.export_md import ExportDecision, ExportMeeting, ExportTask, render_markdown
 from app.services.file_validation import (
@@ -37,7 +38,7 @@ from app.services.file_validation import (
     validate_audio,
     validate_text,
 )
-from app.services.processing import RUNNING, fail_stale_meetings, process_meeting
+from app.services.processing import RUNNING
 from app.services.storage import Storage, StorageError, get_storage, owned_path
 from app.services.transcript_text import parse_transcript_text
 
@@ -71,7 +72,6 @@ async def _read_limited(upload: UploadFile, limit_bytes: int) -> bytes:
     dependencies=[Depends(rate_limit("create_meeting", 20, 3600))],  # provider cost (SA-03)
 )
 async def create_meeting(
-    background: BackgroundTasks,
     title: Annotated[str, Form(min_length=1, max_length=120)],
     meeting_date: Annotated[date, Form()],
     source_type: Annotated[Literal["audio", "transcript_file", "pasted_text"], Form()],
@@ -159,8 +159,8 @@ async def create_meeting(
 
     status = "uploaded"
     await session.execute(update(Meeting).where(Meeting.id == meeting_id).values(status=status))
-    await session.commit()  # the background task must see the committed row
-    background.add_task(process_meeting, meeting_id)
+    # Durable queue (T-08): the job is committed atomically with the meeting.
+    await jobs.enqueue(session, meeting_id, jobs.TRANSCRIBE if audio else jobs.ANALYZE)
     return MeetingCreated(id=meeting_id, status=status)
 
 
@@ -367,8 +367,6 @@ async def get_status(
     settings: Settings = Depends(get_settings),
 ) -> MeetingStatus:
     m = await get_owned_meeting(session, user, meeting_id)
-    if m.status in RUNNING and await fail_stale_meetings(meeting_id=m.id):
-        await session.refresh(m)
     running = m.status in RUNNING
     return MeetingStatus(
         status=m.status,
@@ -412,7 +410,6 @@ async def get_transcript(
 )
 async def retry_meeting(
     meeting_id: uuid.UUID,
-    background: BackgroundTasks,
     user: CurrentUser = Depends(get_current_user),
     session: AsyncSession = Depends(get_user_session),
 ) -> MeetingStatus:
@@ -429,7 +426,11 @@ async def retry_meeting(
                 Meeting.attempts < MAX_USER_RETRIES,
             )
             .values(
-                status=restart, attempts=Meeting.attempts + 1, error_code=None, error_stage=None
+                status=restart,
+                attempts=Meeting.attempts + 1,
+                error_code=None,
+                error_stage=None,
+                stt_job_id=None,  # a fresh provider job after a failed transcription
             )
             .returning(Meeting.attempts)
             .execution_options(synchronize_session=False)
@@ -437,8 +438,7 @@ async def retry_meeting(
     ).scalar_one_or_none()
     if attempts is None:
         raise AppError("E-GEN-04", 409)
-    await session.commit()
-    background.add_task(process_meeting, meeting_id)
+    await jobs.enqueue(session, m.id, jobs.TRANSCRIBE if restart == "uploaded" else jobs.ANALYZE)
     return MeetingStatus(
         status=restart,
         stage=restart,
