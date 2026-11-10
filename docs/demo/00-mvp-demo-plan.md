@@ -2,6 +2,7 @@
 
 > **Status: ACTIVE PLAN.** This sprint overrides the Sprint 1 plan in `docs/11-project-management-plan.md` until the demo is done.
 > Change request **CR-001** (10 Nov 2026): a working MVP must be shown on **14 Nov 2026**, 4 days from now, instead of 13 Dec 2026.
+> **CR-002 (10 Nov 2026):** the owner extended the build to a complete local MVP: password reset, account deletion + Settings, DOCX/VTT/SRT, My Tasks and meetings search were moved from CUT to IN, and the whole app runs locally in Docker (`./meetwise up`). See `docs/decisions.md` and `docs/08-technical-design.md` §10.
 > After the demo, the 18-week plan resumes. Sprint 1 (16–29 Nov) becomes "harden the demo build" (see section 7).
 
 ## 1. Demo goal (one sentence)
