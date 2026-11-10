@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # MeetWise local stack: one command to run everything in Docker.
 #   ./meetwise up        build and start (first run creates local secrets)
+#   ./meetwise up --https   also serve https://localhost:5443 (remembered; --http turns it off)
+#   ./meetwise cert      (re)create the local TLS certificate used by --https
 #   ./meetwise status    show services
 #   ./meetwise logs [service]
 #   ./meetwise verify    security checks (RLS, storage, auth, headers, CORS)
@@ -9,7 +11,33 @@
 #   ./meetwise reset     stop and DELETE all local data (asks first)
 set -euo pipefail
 cd "$(dirname "$0")"
+HTTPS_FLAG=docker/.https-enabled
+if [ "${1:-}" = "up" ]; then
+  case "${2:-}" in
+    --https) touch "$HTTPS_FLAG" ;;
+    --http) rm -f "$HTTPS_FLAG" ;;
+  esac
+fi
 COMPOSE=(docker compose -f docker/docker-compose.yml)
+[ -f "$HTTPS_FLAG" ] && COMPOSE+=(-f docker/docker-compose.https.yml)
+WEB=http://localhost:5173
+[ -f "$HTTPS_FLAG" ] && WEB=https://localhost:5443
+
+make_cert() {
+  mkdir -p docker/certs
+  if command -v mkcert >/dev/null 2>&1; then
+    # Trusted by this machine's browsers once `mkcert -install` has been run.
+    mkcert -cert-file docker/certs/localhost.crt -key-file docker/certs/localhost.key localhost 127.0.0.1 ::1
+  else
+    need openssl
+    openssl req -x509 -newkey rsa:2048 -sha256 -days 397 -nodes -subj "/CN=localhost" \
+      -addext "subjectAltName=DNS:localhost,IP:127.0.0.1,IP:::1" \
+      -keyout docker/certs/localhost.key -out docker/certs/localhost.crt 2>/dev/null
+    echo "Self-signed certificate created; the browser will warn once (install mkcert for a trusted one)."
+  fi
+  # nginx runs as uid 101 in the web container and must read the key; it never leaves this folder.
+  chmod 644 docker/certs/localhost.key docker/certs/localhost.crt
+}
 
 need() { command -v "$1" >/dev/null 2>&1 || { echo "Missing requirement: $1" >&2; exit 1; }; }
 
@@ -17,8 +45,8 @@ urls() {
   cat <<TXT
 
 MeetWise is running:
-  App            http://localhost:5173
-  API health     http://localhost:8000/api/health
+  App            $WEB
+  API health     $WEB/api/health
   Emails (reset/confirm links)  http://127.0.0.1:54324
 
 AI providers: backend/.env (default: offline fake providers). For real transcription and notes set
@@ -32,6 +60,7 @@ case "${1:-help}" in
     need docker; need python3
     docker compose version >/dev/null 2>&1 || { echo "Docker Compose v2 is required" >&2; exit 1; }
     python3 docker/gen_env.py
+    if [ -f "$HTTPS_FLAG" ] && [ ! -s docker/certs/localhost.crt ]; then make_cert; fi
     if ! "${COMPOSE[@]}" up -d --build --wait --remove-orphans; then
       echo >&2
       echo "Some services did not become healthy. Status:" >&2
@@ -47,6 +76,7 @@ case "${1:-help}" in
     fi
     urls
     ;;
+  cert) make_cert ;;
   down) "${COMPOSE[@]}" down ;;
   status) "${COMPOSE[@]}" ps ;;
   logs) shift; "${COMPOSE[@]}" logs -f --tail 100 "$@" ;;
@@ -55,6 +85,8 @@ case "${1:-help}" in
     echo "-- database deploy checks (no rows = pass)"
     problems=$("${COMPOSE[@]}" exec -T db psql -q -t -A -U postgres -d postgres < supabase/checks/deploy_checks.sql)
     if [ -n "$problems" ]; then echo "$problems"; exit 1; else echo "Database checks passed"; fi
+    # Through the single origin (the browser's path) and directly against the API.
+    python3 scripts/check_deploy.py --api http://localhost:5173 --web http://localhost:5173 --dev
     python3 scripts/check_deploy.py --api http://localhost:8000 --web http://localhost:5173 --dev
     ;;
   seed)
@@ -66,5 +98,5 @@ case "${1:-help}" in
     [ "$answer" = "RESET" ] || { echo "Cancelled."; exit 1; }
     "${COMPOSE[@]}" down -v --remove-orphans
     ;;
-  *) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//' ;;
 esac

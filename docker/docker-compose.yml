@@ -42,7 +42,8 @@ services:
     environment:
       GOTRUE_API_HOST: 0.0.0.0
       PORT: "9999"
-      API_EXTERNAL_URL: http://127.0.0.1:54321/auth/v1
+      # Links in auth emails go through the app's single origin (web nginx -> gateway -> auth).
+      API_EXTERNAL_URL: ${SITE_URL:-http://localhost:5173}/auth/v1
       GOTRUE_DB_DRIVER: postgres
       GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${POSTGRES_PASSWORD}@db:5432/postgres?search_path=auth
       DB_NAMESPACE: auth
@@ -146,6 +147,17 @@ services:
       KONG_PLUGINS: cors,rate-limiting,request-termination
       KONG_NGINX_PROXY_PROXY_BUFFER_SIZE: 160k
       KONG_NGINX_PROXY_PROXY_BUFFERS: 64 160k
+      # Browser traffic arrives via the web nginx, which overwrites X-Forwarded-For with the real
+      # client address; trust it only from the private Docker network so per-IP limits still work.
+      KONG_TRUSTED_IPS: 172.16.0.0/12,10.0.0.0/8,192.168.0.0/16
+      KONG_REAL_IP_HEADER: X-Forwarded-For
+      KONG_REAL_IP_RECURSIVE: "off"
+    healthcheck:
+      test: ["CMD", "kong", "health"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
     volumes:
       - ./gateway/kong.yml:/kong/kong.yml:ro
 
@@ -206,18 +218,18 @@ services:
       network: ${BUILD_NETWORK:-default}
       secrets: [ca_bundle]
       args:
-        VITE_API_BASE_URL: http://localhost:8000
-        VITE_SUPABASE_URL: http://127.0.0.1:54321
+        VITE_API_BASE_URL: ""     # same origin (/api via the web nginx)
+        VITE_SUPABASE_URL: ""     # same origin (/auth/v1 via the web nginx)
         VITE_SUPABASE_ANON_KEY: ${ANON_KEY}
         VITE_SENTRY_DSN: ${VITE_SENTRY_DSN:-}
     image: meetwise-web:local
     restart: unless-stopped
     depends_on:
       api: { condition: service_healthy }
+      gateway: { condition: service_healthy }
     environment:
-      API_ORIGIN: http://localhost:8000
-      AUTH_ORIGIN: http://127.0.0.1:54321
       SENTRY_ORIGIN: ${SENTRY_ORIGIN:-}
+      HSTS_VALUE: ""              # set by docker-compose.https.yml only for real hostnames
     ports: ["127.0.0.1:5173:8080"]
     read_only: true
     tmpfs: ["/tmp:uid=101,gid=101", "/var/cache/nginx:uid=101,gid=101", "/etc/nginx/conf.d:uid=101,gid=101"]
