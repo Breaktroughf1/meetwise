@@ -14,6 +14,7 @@ def test_health_is_public_and_reports_dependencies() -> None:
         "status": "ok",
         "version": __version__,
         "dependencies": {"database": "ok"},
+        "mode": "demo",  # tests run with the fake providers
     }
 
 

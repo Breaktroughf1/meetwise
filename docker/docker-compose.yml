@@ -106,6 +106,7 @@ services:
       storage: { condition: service_healthy }
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?run docker/gen_env.py first}
     volumes:
       - ../supabase/migrations:/migrations:ro
       - ./scripts/migrate.sh:/migrate.sh:ro
@@ -151,7 +152,8 @@ services:
       APP_ENV: development
       API_DOCS: "false"
       FRONTEND_ORIGIN: http://localhost:5173
-      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/postgres
+      # Least-privilege login (no superuser, no RLS bypass): migration 20261110000005.
+      DATABASE_URL: postgresql://meetwise_app:${APP_DB_PASSWORD}@db:5432/postgres
       SUPABASE_URL: http://127.0.0.1:54321
       SUPABASE_ANON_KEY: ${ANON_KEY}
       SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}

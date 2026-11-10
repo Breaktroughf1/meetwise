@@ -76,3 +76,5 @@ rules and the release-gate checklist in `docs/15-security-privacy-rai.md` §3.
 | R-7 | Partly done | Gemini provider contract tests with real SDK types; live runs need the owner's keys (`provider-readiness.md`) |
 | R-8 | Done / pending CI | Sentry with strict scrubbing (off without DSN); ZAP baseline + API scan in CI (image unavailable in the dev container); headers ZAP would flag fixed |
 | R-9 | Done (checks) | `cloud-deploy-checklist.md`, `supabase/checks/deploy_checks.sql`, `scripts/check_deploy.py` |
+
+See the follow-up audit: [`2026-11-10-security-audit-v2.md`](2026-11-10-security-audit-v2.md).

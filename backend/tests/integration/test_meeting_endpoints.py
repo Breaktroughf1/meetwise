@@ -216,3 +216,28 @@ async def test_search_by_title_and_date_range(api, two_users, auth_header) -> No
     assert sorted(got) == ["Retro 100% done", "Sprint planning"]
     assert (await api.get("/api/meetings?q=" + "x" * 101, headers=h)).status_code == 422
     assert titles(await api.get("/api/meetings?q=Sprint", headers=auth_header(b))) == []
+
+
+async def test_concurrent_retries_start_processing_once(api, two_users, auth_header) -> None:
+    import asyncio
+
+    a, _ = two_users
+    h = auth_header(a)
+    mid = await create(api, h)
+    async with service_session() as s:
+        await s.execute(
+            update(Meeting)
+            .where(Meeting.id == uuid.UUID(mid))
+            .values(status="failed", error_stage="analyzing", error_code="E-AI-02")
+        )
+    results = await asyncio.gather(
+        *[api.post(f"/api/meetings/{mid}/retry", headers=h) for _ in range(5)]
+    )
+    codes = sorted(r.status_code for r in results)
+    assert codes == [202, 409, 409, 409, 409]
+    assert api.scheduled.count(uuid.UUID(mid)) == 2  # once at upload + exactly one retry
+    async with service_session() as s:
+        attempts = (
+            await s.execute(select(Meeting.attempts).where(Meeting.id == uuid.UUID(mid)))
+        ).scalar_one()
+    assert attempts == 1

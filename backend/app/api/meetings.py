@@ -417,16 +417,26 @@ async def retry_meeting(
     session: AsyncSession = Depends(get_user_session),
 ) -> MeetingStatus:
     m = await get_owned_meeting(session, user, meeting_id)
-    if m.status != "failed" or m.attempts >= MAX_USER_RETRIES:
-        raise AppError("E-GEN-04", 409)
     # Resume at the stage that failed (FSD §3): audio that failed in transcription restarts there.
     restart = "uploaded" if m.error_stage == "transcribing" else "analyzing"
-    attempts = m.attempts + 1
-    await session.execute(
-        update(Meeting)
-        .where(Meeting.id == m.id)
-        .values(status=restart, attempts=attempts, error_code=None, error_stage=None)
-    )
+    # Atomic check-and-set: two concurrent Retry clicks cannot both start processing.
+    attempts = (
+        await session.execute(
+            update(Meeting)
+            .where(
+                Meeting.id == m.id,
+                Meeting.status == "failed",
+                Meeting.attempts < MAX_USER_RETRIES,
+            )
+            .values(
+                status=restart, attempts=Meeting.attempts + 1, error_code=None, error_stage=None
+            )
+            .returning(Meeting.attempts)
+            .execution_options(synchronize_session=False)
+        )
+    ).scalar_one_or_none()
+    if attempts is None:
+        raise AppError("E-GEN-04", 409)
     await session.commit()
     background.add_task(process_meeting, meeting_id)
     return MeetingStatus(
@@ -460,7 +470,10 @@ async def delete_meeting(
         s.add(DeletionLog(user_id=user.id, meeting_id=meeting_id, reason="user_delete"))
 
 
-@router.get("/{meeting_id}/export")
+@router.get(
+    "/{meeting_id}/export",
+    dependencies=[Depends(rate_limit("export", 120, 3600))],
+)
 async def export_meeting(
     meeting_id: uuid.UUID,
     format: Annotated[Literal["md"], Query()] = "md",

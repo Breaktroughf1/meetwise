@@ -6,15 +6,15 @@ from datetime import date
 import pytest
 from sqlalchemy import text
 
-from app.core.db import service_session
 from app.services.processing import process_meeting
+from tests.integration.conftest import admin_session
 
 pytestmark = pytest.mark.asyncio
 MP3 = b"ID3\x04\x00\x00\x00\x00\x00\x00" + b"\x00" * 200
 
 
 async def count(sql: str, **params) -> int:
-    async with service_session() as s:
+    async with admin_session() as s:
         return (await s.execute(text(sql), params)).scalar_one()
 
 
@@ -55,7 +55,7 @@ async def test_delete_account_removes_everything(api, storage, two_users, auth_h
     # The local storage fake has no storage.objects table rows; mirror A's object there so the
     # folder sweep (which reads storage.objects) finds it, as it would in the real stack.
     a_path = next(p for p in storage.objects if p.startswith(f"{a}/"))
-    async with service_session() as s:
+    async with admin_session() as s:
         await s.execute(
             text("insert into storage.objects (bucket_id, name) values ('meeting-audio', :n)"),
             {"n": a_path},
