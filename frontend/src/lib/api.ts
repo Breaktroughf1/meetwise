@@ -166,7 +166,17 @@ export const getTranscript = (id: string) =>
   apiFetch<{ segments: Segment[] }>(`/api/meetings/${id}/transcript`)
 export const retryMeeting = (id: string) =>
   apiFetch<MeetingStatus>(`/api/meetings/${id}/retry`, { method: 'POST' })
-export const listMeetings = () => apiFetch<{ items: MeetingSummary[] }>('/api/meetings')
+export type MeetingFilters = { q?: string; from?: string; to?: string }
+
+function query(params: Record<string, string | undefined>): string {
+  const usp = new URLSearchParams()
+  for (const [k, v] of Object.entries(params)) if (v) usp.set(k, v)
+  const qs = usp.toString()
+  return qs ? `?${qs}` : ''
+}
+
+export const listMeetings = (filters: MeetingFilters = {}) =>
+  apiFetch<{ items: MeetingSummary[] }>(`/api/meetings${query(filters)}`)
 
 export type ActionItemPatch = Partial<{
   task_text: string
