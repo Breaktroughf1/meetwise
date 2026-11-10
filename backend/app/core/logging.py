@@ -66,6 +66,8 @@ def install_request_middleware(app: FastAPI, *, production: bool = False) -> Non
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         response.headers["X-Frame-Options"] = "DENY"
+        # CORS fetches are unaffected; blocks no-cors embedding of API responses elsewhere.
+        response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
         if not request.url.path.startswith(DOCS_PATHS):
             # JSON API: nothing may load or frame it; meeting data must not be cached.
             response.headers["Content-Security-Policy"] = (
