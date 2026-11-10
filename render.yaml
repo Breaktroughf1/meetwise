@@ -45,3 +45,5 @@ services:
         value: "25"
       - key: MAX_AUDIO_MIN
         value: "30"
+      - key: SENTRY_DSN
+        sync: false                # optional; scrubbed error reports
