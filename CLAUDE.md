@@ -29,7 +29,8 @@ Read the relevant spec sections BEFORE writing code. If specs are unclear or con
 - `backend/`: Python 3.12 + FastAPI + Pydantic v2, managed with uv. DB access either via
   SQLAlchemy 2 async + asyncpg, logging in as the least-privilege role `meetwise_app`, with
   per-request `set local role meetwise_api` + `request.jwt.claims` so RLS applies; background
-  work runs as `meetwise_app` (service policies). Browser roles have no direct table access.
+  work runs as `meetwise_app` (service policies) in the durable job worker (`app/worker`,
+  `python -m app.worker`). Browser roles have no direct table access.
   The service-role key is used only for storage admin.
 - `supabase/migrations/`: all schema changes as SQL migrations. Never change schema any other way.
 - Providers: speech-to-text (AssemblyAI) and LLM (Gemini 2.5 Flash, paid tier) ONLY via

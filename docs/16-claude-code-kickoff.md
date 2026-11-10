@@ -62,7 +62,7 @@ Start with demo debt (DD-01…DD-07), then continue:
 | T-05 | Password reset UI; email confirmation on — **done 10 Nov** (confirmation switchable, off until the pilot) | AUTH-03 | 2 |
 | T-06 | Signed direct-to-storage upload with progress and cancel (DD-02) | ING-07, ADR-003 | 4 |
 | T-07 | Duration check; DOCX/VTT/SRT parsers (DD-04, DD-05) — **done 10 Nov** (tinytag instead of ffprobe) | ING-03, ING-05 | 4 |
-| T-08 | Durable jobs table + worker loop + sweeper (DD-01) | ADR-006, OPS-01 | 4 |
+| T-08 | Durable jobs table + worker loop + sweeper (DD-01) — **done 10 Nov** | ADR-006, OPS-01 | 4 |
 | T-09 | Word hints; provider fallback adapter (gpt-transcribe) | STT-05, ADR-004 | 3 |
 | T-10 | Sentry with PII scrubbing — **done 10 Nov** (off without a DSN) | OPS-03 | 2 |
 | T-11 | Deploy pipeline (Vercel + Render) with smoke test | WBS 3.5 | 3 |

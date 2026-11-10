@@ -61,8 +61,8 @@ risks are listed at the end; none blocks the presentation.
 
 | # | Risk | Mitigation / plan |
 | --- | --- | --- |
-| RR-1 | Background processing is in-process (DD-01, R-2 deferred by owner): a restart drops running jobs. | Stale meetings become retryable automatically; jobs table + worker in Sprint 1. |
-| RR-2 | Processing limits are per API instance. | One instance locally and on Render; move with the jobs table. |
+| RR-1 | ~~Background processing is in-process (DD-01): a restart drops running jobs.~~ **Resolved 10 Nov (T-08):** durable jobs queue + worker with leases and crash recovery. | — |
+| RR-2 | ~~Processing limits are per API instance.~~ **Resolved (T-08):** BR-06 per-user limit is enforced in the queue's claim query (shared by all workers); the global limit is per worker. | — |
 | RR-3 | Local stack is plain HTTP on `localhost`. | Ports bound to `127.0.0.1`; cloud deploy uses HTTPS + HSTS. |
 | RR-4 | Base images pinned by tag, not digest. | Pin digests before a public deployment. |
 | RR-5 | No malware scanning of uploads; no MFA; no breached-password check. | Uploads are never executed or served back; plan for the pilot. |
