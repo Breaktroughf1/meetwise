@@ -1,7 +1,6 @@
-# Local Supabase-compatible stack for development and tests (replaces `supabase start` for now).
-# Postgres + GoTrue (auth) + Storage API + Kong gateway on http://127.0.0.1:54321.
-# Usage: python3 docker/gen_env.py   (once)  ->  docker compose -f docker/docker-compose.yml up -d
-# Production uses a real Supabase project; only the .env values change.
+# MeetWise, fully local: Postgres + Auth (GoTrue) + Storage + gateway + mail catcher + API + web.
+# One command: ./meetwise up   (see docker/README.md). Every port is bound to 127.0.0.1 only.
+# The open-source Supabase components keep a later move to a Supabase project a config change.
 name: meetwise
 
 services:
@@ -39,11 +38,12 @@ services:
       GOTRUE_JWT_SECRET: ${JWT_SECRET}
       GOTRUE_JWT_AUD: authenticated
       GOTRUE_JWT_EXP: "3600"
+      GOTRUE_JWT_ISSUER: http://127.0.0.1:54321/auth/v1
       GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
       GOTRUE_JWT_ADMIN_ROLES: service_role
       GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
-      # Demo: confirmation OFF (DD-06). Set MAILER_AUTOCONFIRM=false in docker/.env and start with
-      # `--profile email` to test the confirmation flow locally (mail at http://127.0.0.1:54324).
+      # Demo: confirmation OFF (DD-06). Set MAILER_AUTOCONFIRM=false in docker/.env to require it.
+      # All auth emails (confirmation, password reset) land in Mailpit: http://127.0.0.1:54324
       GOTRUE_MAILER_AUTOCONFIRM: ${MAILER_AUTOCONFIRM:-true}
       GOTRUE_SMTP_HOST: mailpit
       GOTRUE_SMTP_PORT: "1025"
@@ -51,6 +51,11 @@ services:
       GOTRUE_SMTP_SENDER_NAME: MeetWise
       GOTRUE_MAILER_URLPATHS_CONFIRMATION: /auth/v1/verify
       GOTRUE_MAILER_SUBJECTS_CONFIRMATION: Confirm your MeetWise account
+      GOTRUE_MAILER_URLPATHS_RECOVERY: /auth/v1/verify
+      GOTRUE_MAILER_SUBJECTS_RECOVERY: Reset your MeetWise password
+      GOTRUE_MAILER_OTP_EXP: "3600"          # email links valid for 1 hour (AUTH-03)
+      GOTRUE_SECURITY_REFRESH_TOKEN_ROTATION_ENABLED: "true"
+      GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: "false"
       GOTRUE_PASSWORD_MIN_LENGTH: "10"    # FSD S-01
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:9999/health"]
@@ -78,6 +83,9 @@ services:
       REGION: local
       GLOBAL_S3_BUCKET: stub
       ENABLE_IMAGE_TRANSFORMATION: "false"
+    # Not routed through the public gateway: only the API (service role) reads and writes files.
+    # Published on localhost for running the API outside Docker during development.
+    ports: ["127.0.0.1:54323:5000"]
     volumes:
       - storage-data:/var/lib/storage
     healthcheck:
@@ -86,9 +94,9 @@ services:
       timeout: 3s
       retries: 40
 
-  mailpit:  # local mail catcher for the confirmation flow (follow-up R-4); MIT licence
+  mailpit:  # local mail catcher for confirmation and password-reset emails; MIT licence
     image: axllent/mailpit:v1.27
-    profiles: ["email"]
+    restart: unless-stopped
     ports: ["127.0.0.1:54324:8025"]
 
   migrate:
@@ -116,11 +124,75 @@ services:
       KONG_DNS_VALID_TTL: "5"  # re-resolve auth/storage quickly after they are recreated
       KONG_DNS_ORDER: LAST,A,CNAME
       KONG_DECLARATIVE_CONFIG: /kong/kong.yml
-      KONG_PLUGINS: cors
+      KONG_PLUGINS: cors,rate-limiting,request-termination
       KONG_NGINX_PROXY_PROXY_BUFFER_SIZE: 160k
       KONG_NGINX_PROXY_PROXY_BUFFERS: 64 160k
     volumes:
       - ./gateway/kong.yml:/kong/kong.yml:ro
+
+  api:
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+      network: ${BUILD_NETWORK:-default}   # "host" only when a local proxy must be reached
+      secrets: [ca_bundle]
+    image: meetwise-api:local
+    restart: unless-stopped
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      storage: { condition: service_healthy }
+      auth: { condition: service_healthy }
+    # Provider keys and choices (STT_PROVIDER, LLM_PROVIDER, ASSEMBLYAI_API_KEY, GEMINI_API_KEY,
+    # GEMINI_TIER, SENTRY_DSN) come from backend/.env; connection settings below take precedence.
+    env_file:
+      - path: ../backend/.env
+        required: false
+    environment:
+      APP_ENV: development
+      API_DOCS: "false"
+      FRONTEND_ORIGIN: http://localhost:5173
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/postgres
+      SUPABASE_URL: http://127.0.0.1:54321
+      SUPABASE_ANON_KEY: ${ANON_KEY}
+      SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
+      SUPABASE_JWT_SECRET: ${JWT_SECRET}
+      SUPABASE_JWT_ISSUER: http://127.0.0.1:54321/auth/v1
+      STORAGE_URL: http://storage:5000
+    ports: ["127.0.0.1:8000:8000"]
+    read_only: true
+    tmpfs: ["/tmp"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+
+  web:
+    build:
+      context: ..
+      dockerfile: frontend/Dockerfile
+      network: ${BUILD_NETWORK:-default}
+      secrets: [ca_bundle]
+      args:
+        VITE_API_BASE_URL: http://localhost:8000
+        VITE_SUPABASE_URL: http://127.0.0.1:54321
+        VITE_SUPABASE_ANON_KEY: ${ANON_KEY}
+        VITE_SENTRY_DSN: ${VITE_SENTRY_DSN:-}
+    image: meetwise-web:local
+    restart: unless-stopped
+    depends_on:
+      api: { condition: service_healthy }
+    environment:
+      API_ORIGIN: http://localhost:8000
+      AUTH_ORIGIN: http://127.0.0.1:54321
+      SENTRY_ORIGIN: ${SENTRY_ORIGIN:-}
+    ports: ["127.0.0.1:5173:8080"]
+    read_only: true
+    tmpfs: ["/tmp:uid=101,gid=101", "/var/cache/nginx:uid=101,gid=101", "/etc/nginx/conf.d:uid=101,gid=101"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+
+secrets:
+  # Optional extra CA certificates for TLS-inspecting proxies (empty file by default).
+  ca_bundle:
+    file: ${CA_BUNDLE:-./ca-bundle.empty}
 
 volumes:
   db-data:

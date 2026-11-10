@@ -1,24 +1,29 @@
-# Local Supabase-compatible stack (Docker)
+# Local stack (Docker)
 
-For development and tests we run our own small Supabase-shaped stack instead of `supabase start`.
-Production and pre-production testing use a real Supabase project: only the `.env` values change.
+Everything runs locally: `./meetwise up` from the repository root builds and starts all services.
+Auth and storage use the open-source Supabase components, so a hosted Supabase project can replace
+them later by changing `.env` values only.
 
 | Service | Image | Purpose | Host port |
 | --- | --- | --- | --- |
 | `db` | `postgres:16-alpine` | Postgres with Supabase roles (`anon`, `authenticated`, `service_role`, …) | `127.0.0.1:54322` |
 | `auth` | `supabase/gotrue` | Supabase Auth (email/password; email confirmation **off**, DD-06) | via gateway |
-| `storage` | `supabase/storage-api` | Supabase Storage (file backend in a Docker volume) | via gateway |
-| `gateway` | `kong:2.8.1` | Same URL shape as Supabase: `/auth/v1`, `/storage/v1` | `127.0.0.1:54321` |
+| `storage` | `supabase/storage-api` | File storage (Docker volume). Not public: only the API reaches it | `127.0.0.1:54323` (dev) |
+| `gateway` | `kong:2.8.1` | Public entry for Auth only (`/auth/v1`), rate-limited, CORS locked to the app, admin API blocked | `127.0.0.1:54321` |
+| `api` | `meetwise-api:local` (built) | FastAPI, non-root, read-only filesystem, no capabilities | `127.0.0.1:8000` |
+| `web` | `meetwise-web:local` (built) | Production build on unprivileged nginx with CSP + Trusted Types | `127.0.0.1:5173` |
 | `migrate` | `postgres:16-alpine` | Applies `supabase/migrations/*.sql` once each, then exits | — |
-| `mailpit` (profile `email`) | `axllent/mailpit` (MIT) | Catches confirmation emails | `127.0.0.1:54324` |
+| `mailpit` | `axllent/mailpit` (MIT) | Catches confirmation and password-reset emails | `127.0.0.1:54324` |
 
 ## First run
 
 ```bash
-python3 docker/gen_env.py                       # creates docker/.env, backend/.env, frontend/.env (never overwrites)
-docker compose -f docker/docker-compose.yml up -d
-docker/scripts/verify.sh                         # RLS + signup checks
+./meetwise up       # runs docker/gen_env.py once, then builds and starts everything
+./meetwise verify
 ```
+
+Behind a TLS-inspecting corporate proxy, put its CA certificates in `docker/ca-bundle.local.crt`
+(git-ignored) and run `CA_BUNDLE=./ca-bundle.local.crt ./meetwise up`.
 
 `gen_env.py` generates a random JWT secret, the anon/service-role keys signed with it and a
 Postgres password. It never prints them. The `.env` files are git-ignored.
@@ -38,7 +43,7 @@ Confirmation is **off** for the demo (DD-06). To test the real flow locally:
 
 ```bash
 echo "MAILER_AUTOCONFIRM=false" >> docker/.env
-docker compose -f docker/docker-compose.yml --profile email up -d --force-recreate auth mailpit
+docker compose -f docker/docker-compose.yml up -d --force-recreate auth
 ```
 
 Sign up in the app, open http://127.0.0.1:54324 (Mailpit) and click the link; it signs you in.

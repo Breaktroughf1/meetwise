@@ -1,6 +1,7 @@
 """Fake providers for tests and offline demos (no network). Selected with *_PROVIDER=fake."""
 
 import json
+import os
 from pathlib import Path
 
 from pydantic import BaseModel
@@ -9,7 +10,7 @@ from app.services.providers.base import LLMResult, TranscriptionResult, Utteranc
 from app.services.providers.fake_notes import demo_notes
 from app.services.transcript_text import parse_transcript_text
 
-FIXTURES = Path(__file__).resolve().parents[4] / "fixtures"
+FIXTURES = Path(os.environ.get("FIXTURES_DIR") or Path(__file__).resolve().parents[4] / "fixtures")
 DEMO_TRANSCRIPT = FIXTURES / "transcripts" / "demo-sprint-planning.txt"
 
 

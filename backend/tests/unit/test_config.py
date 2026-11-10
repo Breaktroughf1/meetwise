@@ -74,3 +74,37 @@ def test_startup_error_never_includes_secret_values(monkeypatch) -> None:  # CLA
 def test_production_requires_https_origins(override) -> None:  # audit SA-05
     with pytest.raises(ValidationError):
         Settings(**(PROD | override))
+
+
+def test_storage_url_and_docs_flags() -> None:
+    s = Settings(supabase_url="https://ref.supabase.co/", _env_file=None)
+    assert s.storage_base_url == "https://ref.supabase.co/storage/v1"  # cloud default
+    assert Settings(storage_url="http://storage:5000/", _env_file=None).storage_base_url == (
+        "http://storage:5000"
+    )
+    assert Settings(app_env="development", _env_file=None).docs_enabled is True
+    assert Settings(app_env="development", api_docs=False, _env_file=None).docs_enabled is False
+    assert Settings(app_env="test", api_docs=None, _env_file=None).docs_enabled is False
+
+
+def test_secrets_never_appear_in_repr() -> None:  # audit v2
+    s = Settings(
+        database_url="postgresql://u:db-pass-123@h/db",
+        gemini_api_key="gem-key-456",
+        supabase_jwt_secret="jwt-secret-789",
+        supabase_service_role_key="svc-key-0",
+        assemblyai_api_key="aai-key-1",
+        sentry_dsn="https://k@o.ingest.sentry.io/1",
+        _env_file=None,
+    )
+    text = repr(s) + str(s.model_dump())
+    for secret in (
+        "db-pass-123",
+        "gem-key-456",
+        "jwt-secret-789",
+        "svc-key-0",
+        "aai-key-1",
+        "k@o.ingest",
+    ):
+        assert secret not in text
+    assert s.async_database_url == "postgresql+asyncpg://u:db-pass-123@h/db"
