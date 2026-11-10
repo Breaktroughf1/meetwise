@@ -27,9 +27,10 @@ Read the relevant spec sections BEFORE writing code. If specs are unclear or con
   React Router + React Hook Form + Zod. supabase-js is used ONLY for auth (session/JWT).
   All data goes through our API.
 - `backend/`: Python 3.12 + FastAPI + Pydantic v2, managed with uv. DB access either via
-  SQLAlchemy 2 async + asyncpg with per-request `set local role authenticated` +
-  `request.jwt.claims` (preferred), or via supabase-py using the user's JWT so RLS applies.
-  The service-role key is used only for background processing and storage admin.
+  SQLAlchemy 2 async + asyncpg, logging in as the least-privilege role `meetwise_app`, with
+  per-request `set local role meetwise_api` + `request.jwt.claims` so RLS applies; background
+  work runs as `meetwise_app` (service policies). Browser roles have no direct table access.
+  The service-role key is used only for storage admin.
 - `supabase/migrations/`: all schema changes as SQL migrations. Never change schema any other way.
 - Providers: speech-to-text (AssemblyAI) and LLM (Gemini 2.5 Flash, paid tier) ONLY via
   `backend/app/services/providers/`. `FakeProvider` for tests and offline demos.
@@ -39,9 +40,9 @@ Read the relevant spec sections BEFORE writing code. If specs are unclear or con
 - Backend: `cd backend && uv run uvicorn app.main:app --reload` · `uv run pytest` ·
   `uv run ruff check . && uv run ruff format --check .`
 - Frontend: `cd frontend && pnpm dev` · `pnpm test` · `pnpm lint` · `pnpm typecheck` · `pnpm build`
-- Local DB (Docker, see `docker/README.md`): `python3 docker/gen_env.py` (once) ·
-  `docker compose -f docker/docker-compose.yml up -d` · `docker/scripts/verify.sh` · reset: `down -v` ·
-  cloud: `supabase db push`
+- Whole app locally (Docker, see `docker/README.md`): `./meetwise up` · `./meetwise verify` ·
+  `./meetwise logs api` · `./meetwise down` / `reset` · browser tests: `e2e/full-flow.cjs`, `e2e/auth-flows.cjs` ·
+  cloud later: `supabase db push` + `docs/security/cloud-deploy-checklist.md`
 - Smoke test of providers: `cd spike && uv run smoke.py ../fixtures/transcripts/demo-sprint-planning.txt`
 Run the relevant lint/type/test commands before saying a task is done.
 

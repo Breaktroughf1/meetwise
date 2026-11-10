@@ -126,7 +126,7 @@ stateDiagram-v2
 | BR-03 | Files are stored as `{user_id}/{meeting_id}/{uuid}.{ext}` in a private bucket; the original name is kept only as metadata |
 | BR-04 | Empty or silent audio (transcript < 20 words) → `failed` with E-STT-03 |
 | BR-05 | The consent checkbox is required; its UTC timestamp and the notice version are stored |
-| BR-06 | A user can have at most 2 meetings processing at once (R0); others queue |
+| BR-06 | A user can have at most 2 meetings processing at once (R0); others queue (MVP: in-process queue, plus a global limit of 4) |
 | BR-07 | Meeting date ≤ today + 1 day; used as the anchor for resolving relative dates |
 | BR-08 | Relative due dates ("Friday", "next week") become an ISO date only if exactly one calendar date fits after the meeting date; otherwise due_date=null, due_date_text keeps the words, needs_review=true |
 | BR-09 | Owner is set only when a person is explicitly assigned or volunteers ("Ravi will…", "I'll do it" with a known speaker); otherwise null plus needs_review |
@@ -174,6 +174,8 @@ stateDiagram-v2
 | E-GEN-04 | Action not allowed in the current state (e.g. Retry when not failed, retry limit reached) | "This can't be done right now." | — |
 | E-GEN-05 | Rate limit on cost-bearing actions (API 429; uploads 20/h, retries 10/h per user) | "Too many requests. Try again in a few minutes." | Wait (Retry-After) |
 
+**MVP informational messages** (not errors; shown as notices): sign-up pending verification "Check your inbox to verify your email."; password-reset request "If an account exists for that email, we've sent a link to reset your password. It expires in 1 hour."; invalid reset link "This reset link is invalid or has expired. Request a new one."; after a reset "Your password has been changed. Sign in with your new password."; after account deletion "Your account and all its meetings, notes and files have been deleted."; demo mode "Demo mode: transcription and notes are simulated with sample data. Add AssemblyAI and Gemini keys in backend/.env for real results."
+
 ## 6. Export format (PDF and Markdown)
 
 ```markdown
@@ -194,6 +196,8 @@ stateDiagram-v2
 | Task | Owner | Due | Status |
 |---|---|---|---|
 | {task} | {owner or "Not specified"} | {date or original words or "Not specified"} | {status} |
+
+All AI and user text in the export is flattened to one line and Markdown/HTML syntax is escaped (no live links, images or HTML).
 
 ## Open questions
 - {question}
