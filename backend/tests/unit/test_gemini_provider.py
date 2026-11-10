@@ -88,3 +88,55 @@ async def test_empty_response_text_becomes_invalid_json_for_repair() -> None:
     empty = types.GenerateContentResponse(candidates=[])
     p, _ = provider([empty])
     assert (await p.generate_json("s", "u", MeetingAnalysis)).text == ""
+
+
+# ---------- diagnostics logging (content-free) ----------
+
+
+async def test_response_is_logged_with_finish_reason_and_sizes_only(caplog) -> None:
+    secret = "PRIYA SAID THE SECRET PLAN"
+    res = response(json.dumps({"overview": secret}))
+    res.candidates[0].finish_reason = types.FinishReason.MAX_TOKENS
+    p, _ = provider([res])
+    with caplog.at_level("INFO", logger="meetwise.providers.gemini"):
+        result = await p.generate_json(
+            "SYSTEM", f"<transcript>{secret}</transcript>", MeetingAnalysis
+        )
+    assert result.finish_reason == "MAX_TOKENS"
+    record = next(r for r in caplog.records if r.getMessage() == "gemini response")
+    assert record.finish_reason == "MAX_TOKENS" and record.output_chars == len(result.text)
+    assert secret not in caplog.text
+
+
+async def test_api_errors_are_logged_with_status_and_message(caplog) -> None:
+    err = errors.APIError(
+        400,
+        {"error": {"code": 400, "status": "INVALID_ARGUMENT", "message": "API key not valid."}},
+    )
+    p, _ = provider([err])
+    with (
+        caplog.at_level("WARNING", logger="meetwise.providers.gemini"),
+        pytest.raises(ProviderError) as exc,
+    ):
+        await p.generate_json("S", "U", MeetingAnalysis)
+    assert "400 INVALID_ARGUMENT: API key not valid." in str(exc.value)
+    record = next(r for r in caplog.records if r.getMessage() == "gemini api error")
+    assert record.status_code == 400 and "API key not valid" in record.error_detail
+
+
+async def test_long_quoted_text_in_api_errors_is_redacted() -> None:
+    from app.services.providers.gemini import safe_api_error
+
+    echoed = "x" * 60
+    err = errors.APIError(
+        400,
+        {
+            "error": {
+                "code": 400,
+                "status": "INVALID_ARGUMENT",
+                "message": f"Bad value '{echoed}' at 'contents'",
+            }
+        },
+    )
+    detail = safe_api_error(err)
+    assert echoed not in detail and "<redacted>" in detail and "'contents'" in detail

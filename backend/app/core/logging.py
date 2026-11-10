@@ -22,6 +22,13 @@ _SAFE_EXTRA = (
     "provider",
     "input_tokens",
     "output_tokens",
+    # AI diagnostics (metadata only: schema paths, error types, sizes; never content)
+    "attempt",
+    "finish_reason",
+    "output_chars",
+    "error_detail",
+    "model",
+    "prompt_version",
 )
 
 
