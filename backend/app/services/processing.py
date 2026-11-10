@@ -9,6 +9,7 @@ import asyncio
 import logging
 import time
 import uuid
+import weakref
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 
@@ -238,7 +239,43 @@ async def persist_analysis(meeting_id: uuid.UUID, outcome: AnalysisOutcome, *, p
         )
 
 
+# Semaphores belong to one event loop, so keep a set per loop (one loop in production).
+_slots_by_loop: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, dict[str, asyncio.Semaphore]]"
+_slots_by_loop = weakref.WeakKeyDictionary()
+
+
+def _slots() -> dict[str, asyncio.Semaphore]:
+    return _slots_by_loop.setdefault(asyncio.get_running_loop(), {})
+
+
+def _slot(key: str, size: int) -> asyncio.Semaphore:
+    slots = _slots()
+    sem = slots.get(key)
+    if sem is None:
+        sem = slots[key] = asyncio.Semaphore(size)
+    return sem
+
+
 async def process_meeting(
+    meeting_id: uuid.UUID,
+    **kwargs: object,
+) -> None:
+    """BR-06: queue behind the per-user and global processing limits, then process."""
+    settings = get_settings()
+    async with service_session() as s:
+        user_id = (
+            await s.execute(select(Meeting.user_id).where(Meeting.id == meeting_id))
+        ).scalar_one_or_none()
+    if user_id is None:
+        return
+    user_slot = _slot(f"user:{user_id}", settings.max_processing_per_user)
+    async with user_slot, _slot("global", settings.max_processing_total):
+        await _process_meeting(meeting_id, **kwargs)  # type: ignore[arg-type]
+    if not user_slot.locked() and getattr(user_slot, "_waiters", None) in (None, []):
+        _slots().pop(f"user:{user_id}", None)  # forget idle users
+
+
+async def _process_meeting(
     meeting_id: uuid.UUID,
     *,
     stt: TranscriptionProvider | None = None,

@@ -8,6 +8,7 @@ export const authMock = {
   signInWithPassword: vi.fn(),
   signOut: vi.fn(),
   resend: vi.fn(),
+  refreshSession: vi.fn(),
 }
 
 export function setSession(session: unknown) {
