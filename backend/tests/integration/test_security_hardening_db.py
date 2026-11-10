@@ -85,3 +85,30 @@ async def test_recent_running_meeting_is_left_alone(api, two_users, auth_header)
     }
     mid = (await api.post("/api/meetings", data=data, headers=h)).json()["id"]
     assert (await api.get(f"/api/meetings/{mid}/status", headers=h)).json()["status"] == "uploaded"
+
+
+async def test_postgres_rate_limit_is_shared_and_atomic(two_users) -> None:  # R-1
+    import asyncio
+
+    from app.core.errors import AppError
+    from app.core.limits import PostgresRateLimiter
+
+    a, _ = two_users
+    key = f"test:{a}"
+    first, second = PostgresRateLimiter(), PostgresRateLimiter()  # e.g. two API instances
+
+    async def attempt(rl) -> bool:
+        try:
+            await rl.acheck(key, 5, 60)
+            return True
+        except AppError:
+            return False
+
+    results = await asyncio.gather(*[attempt(first if i % 2 else second) for i in range(12)])
+    assert sum(results) == 5  # exactly the limit, even with concurrent callers
+    try:
+        await first.acheck(key, 5, 60)
+    except AppError as exc:
+        assert exc.code == "E-GEN-05" and 1 <= int(exc.headers["Retry-After"]) <= 60
+    async with service_session() as s:
+        await s.execute(text("delete from rate_limit_hits where key = :k"), {"k": key})

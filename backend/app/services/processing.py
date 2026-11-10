@@ -13,7 +13,7 @@ from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 
 from rapidfuzz import fuzz
-from sqlalchemy import delete, insert, select, update
+from sqlalchemy import delete, insert, select, text, update
 
 from app.core.config import get_settings
 from app.core.db import service_session
@@ -304,3 +304,12 @@ async def fail_stale_meetings(
     if changed:
         log.warning("stale meetings failed", extra={"stage": "sweep", "status_code": changed})
     return changed
+
+
+async def prune_rate_limits(older_than: timedelta = timedelta(days=1)) -> None:
+    """Drop rate-limit rows of inactive keys (active keys are pruned on every check)."""
+    async with service_session() as s:
+        await s.execute(
+            text("delete from public.rate_limit_hits where hit_at < :cutoff"),
+            {"cutoff": datetime.now(UTC) - older_than},
+        )
