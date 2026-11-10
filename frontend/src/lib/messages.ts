@@ -41,3 +41,5 @@ export const RESET_SENT =
 export const RESET_LINK_INVALID = 'This reset link is invalid or has expired. Request a new one.'
 export const PASSWORD_CHANGED = 'Your password has been changed. Sign in with your new password.'
 export const PASSWORD_CHANGED_KEY = 'meetwise.passwordChanged'
+export const DEMO_MODE =
+  'Demo mode: transcription and notes are simulated with sample data. Add AssemblyAI and Gemini keys in backend/.env for real results.'
