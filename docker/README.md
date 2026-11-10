@@ -10,6 +10,7 @@ Production and pre-production testing use a real Supabase project: only the `.en
 | `storage` | `supabase/storage-api` | Supabase Storage (file backend in a Docker volume) | via gateway |
 | `gateway` | `kong:2.8.1` | Same URL shape as Supabase: `/auth/v1`, `/storage/v1` | `127.0.0.1:54321` |
 | `migrate` | `postgres:16-alpine` | Applies `supabase/migrations/*.sql` once each, then exits | — |
+| `mailpit` (profile `email`) | `axllent/mailpit` (MIT) | Catches confirmation emails | `127.0.0.1:54324` |
 
 ## First run
 
@@ -30,6 +31,19 @@ docker compose -f docker/docker-compose.yml up migrate     # apply new migration
 docker compose -f docker/docker-compose.yml down           # stop (keeps data)
 docker compose -f docker/docker-compose.yml down -v        # reset: wipes DB and storage volumes
 ```
+
+## Testing email confirmation (follow-up R-4)
+
+Confirmation is **off** for the demo (DD-06). To test the real flow locally:
+
+```bash
+echo "MAILER_AUTOCONFIRM=false" >> docker/.env
+docker compose -f docker/docker-compose.yml --profile email up -d --force-recreate auth mailpit
+```
+
+Sign up in the app, open http://127.0.0.1:54324 (Mailpit) and click the link; it signs you in.
+Signing in before confirming shows E-AUTH-02 with **Resend link**. Remove the line from
+`docker/.env` and recreate `auth` to switch back.
 
 ## Moving to a real Supabase project
 
