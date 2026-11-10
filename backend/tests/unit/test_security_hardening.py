@@ -91,6 +91,7 @@ def test_api_security_headers(client: TestClient) -> None:  # SA-04
     assert res.headers["cache-control"] == "no-store"
     assert res.headers["x-frame-options"] == "DENY"
     assert res.headers["x-content-type-options"] == "nosniff"
+    assert res.headers["cross-origin-resource-policy"] == "same-origin"
     assert "strict-transport-security" not in res.headers  # only in production
 
 
