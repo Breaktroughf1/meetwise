@@ -309,3 +309,12 @@ async def test_previous_prompt_version_still_loads() -> None:
         old, title="T", meeting_date=TUE, participants=[], segments=segs("A: b")
     )
     assert "Meeting title: T" in system
+
+
+async def test_oversized_model_output_is_repaired_not_stored() -> None:  # audit v2
+    huge = notes(overview="x" * 5000)
+    llm = FakeLLMProvider([huge, notes(overview="Short and valid.")])
+    out = await run(llm, segs("Priya: hello there."))
+    assert out.overview == "Short and valid." and out.llm_calls == 2
+    _, repair = llm.calls[1]
+    assert "overview: string_too_long" in repair

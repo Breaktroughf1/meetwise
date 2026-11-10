@@ -70,7 +70,7 @@ def _cues(text: str) -> list[Segment]:
             i += 1
         raw = " ".join(body)
         voice = _VOICE.search(raw)
-        speaker = voice.group(1).strip() if voice else None
+        speaker = voice.group(1).strip()[:60] if voice else None
         clean = " ".join(_TAG.sub("", raw).split())
         if not speaker and (sp := _SPEAKER.match(clean)):
             speaker, clean = sp.group(1), sp.group(2)
