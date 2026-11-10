@@ -33,7 +33,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 HERE = Path(__file__).resolve().parent
-PROMPT_FILE = HERE.parent / "backend" / "app" / "prompts" / "analysis-v1.0.md"
+PROMPT_FILE = HERE.parent / "backend" / "app" / "prompts" / "analysis-v1.1.md"
 AUDIO_EXT = {".mp3", ".wav", ".m4a"}
 ASSEMBLYAI = "https://api.assemblyai.com/v2"
 
@@ -136,23 +136,35 @@ def mmss(ms: int | None) -> str:
     return f"{s // 60:02d}:{s % 60:02d}"
 
 
+def _fill(template: str, values: dict[str, str]) -> str:
+    """Single-pass {placeholder} substitution (inserted text is never re-scanned)."""
+    return re.sub(r"\{(\w+)\}", lambda m: values.get(m[1], m[0]), template)
+
+
 def build_prompts(segments: list[Segment], title: str, meeting_date: date) -> tuple[str, str]:
+    """Same layout as the backend (prompt v1.1): only rules + date in the system prompt;
+    title, participants and transcript in the user message."""
     text = PROMPT_FILE.read_text(encoding="utf-8")
     system_part, _, user_part = text.partition("<!-- USER MESSAGE template -->")
     system = system_part.split("SYSTEM PROMPT starts below this line.", 1)[1]
     system = system.split("-->", 1)[1].strip()
-    speakers = sorted({s for _, s, _ in segments if s})
-    system = system.format(
-        title=title,
-        meeting_date=meeting_date.isoformat(),
-        meeting_weekday=meeting_date.strftime("%A"),
-        participants=", ".join(speakers) or "Not listed",
+    system = _fill(
+        system,
+        {"meeting_date": meeting_date.isoformat(), "meeting_weekday": meeting_date.strftime("%A")},
     )
+    speakers = sorted({s for _, s, _ in segments if s})
     numbered = "\n".join(
         f"[{i}] [{mmss(start)}] {speaker or 'Unknown'}: {line}"
         for i, (start, speaker, line) in enumerate(segments)
     )
-    user = user_part.strip().replace("{numbered_segments}", numbered)
+    user = _fill(
+        user_part.strip(),
+        {
+            "title": title,
+            "participants": ", ".join(speakers) or "Not listed",
+            "numbered_segments": numbered,
+        },
+    )
     return system, user
 
 
