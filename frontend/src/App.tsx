@@ -13,6 +13,7 @@ import { DashboardPage } from './pages/DashboardPage'
 import { MeetingsPage } from './pages/MeetingsPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { PrivacyPage } from './pages/PrivacyPage'
+import { MfaPage } from './features/auth/MfaPage'
 
 export default function App() {
   return (
@@ -23,6 +24,7 @@ export default function App() {
         <Route path="/reset" element={<ResetPage />} />
       </Route>
       <Route path="/reset/update" element={<UpdatePasswordPage />} />
+      <Route path="/mfa" element={<MfaPage />} />
       <Route path="/privacy" element={<PrivacyPage />} />
       <Route element={<ProtectedRoute />}>
         <Route element={<AppShell />}>

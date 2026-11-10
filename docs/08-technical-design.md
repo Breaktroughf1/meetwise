@@ -235,6 +235,8 @@ What the MVP on `develop`/`main` actually runs, where it differs from or extends
 
 **Supply chain (RR-4).** Every container image is pinned by tag and digest; Dependabot proposes weekly grouped updates (Docker, Compose, uv, npm, GitHub Actions). CI runs workflow lint, gitleaks (full history), pip-audit/pnpm audit, backend/frontend/database tests, the container stack with `verify`, and a ZAP baseline.
 
+**Account protection (RR-5).** Optional TOTP two-step verification (GoTrue MFA); the API checks `aal` on every request through `public.current_user_requires_aal2()` (SECURITY DEFINER, current user only). Breached passwords are refused (GoTrue HIBP, fail open). Optional ClamAV scanning of uploads (`./meetwise up --scan`, clamd INSTREAM in `services/malware_scan.py`, fail closed).
+
 **Sessions (RR-7).** Session tokens in `sessionStorage` (tab-scoped) unless "Keep me signed in"; 30-minute idle sign-out; 15-minute access tokens with rotating refresh tokens (10 s reuse window); GoTrue ends sessions after 7 days unused or 30 days.
 
 **Web security.** CSP with Trusted Types, COOP/CORP, frame-ancestors none, no inline script/style; all AI text rendered as plain text and escaped in Markdown exports; expired sessions refresh once, then sign out.

@@ -81,11 +81,20 @@ async def get_user_session(
 ) -> AsyncIterator[AsyncSession]:
     async with user_session(user) as session:
         # A valid token for a deleted account (AUTH-05) must not keep working until it expires.
-        exists = (
-            await session.execute(text("select 1 from profiles where id = :id"), {"id": user.id})
-        ).first()
-        if exists is None:
+        # RR-5: once the user has a verified TOTP factor, only second-factor (aal2) tokens work.
+        row = (
+            await session.execute(
+                text(
+                    "select exists(select 1 from profiles where id = :id),"
+                    " public.current_user_requires_aal2()"
+                ),
+                {"id": user.id},
+            )
+        ).one()
+        if not row[0]:
             raise AppError("E-AUTH-04", 401)
+        if row[1] and user.claims.get("aal") != "aal2":
+            raise AppError("E-AUTH-05", 403)
         yield session
 
 

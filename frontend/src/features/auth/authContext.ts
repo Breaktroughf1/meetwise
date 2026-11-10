@@ -4,6 +4,8 @@ import { createContext, useContext } from 'react'
 export type AuthState = {
   session: Session | null
   loading: boolean
+  /** Signed in with a password but two-step verification is still pending (RR-5). */
+  needsMfa: boolean
   signOut: () => Promise<void>
 }
 

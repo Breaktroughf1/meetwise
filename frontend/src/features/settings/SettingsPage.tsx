@@ -7,6 +7,7 @@ import { deleteMe, getMe, updateMe } from '../../lib/api'
 import { formatDate } from '../../lib/dates'
 import { ACCOUNT_DELETED_KEY } from '../../lib/messages'
 import { supabase } from '../../lib/supabase'
+import { TwoStepSection } from './TwoStepSection'
 
 export function SettingsPage() {
   const navigate = useNavigate()
@@ -89,6 +90,8 @@ export function SettingsPage() {
         )}
         {save.error && <Alert kind="error">{(save.error as Error).message}</Alert>}
       </section>
+
+      <TwoStepSection />
 
       <section aria-labelledby="delete-title" className="rounded-xl border border-red-200 bg-white p-5">
         <h2 id="delete-title" className="text-lg font-semibold text-red-800">

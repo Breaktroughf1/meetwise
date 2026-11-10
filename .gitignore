@@ -43,3 +43,4 @@ docker/ca-bundle.local.crt
 # local TLS certificates (./meetwise cert)
 docker/certs/
 docker/.https-enabled
+docker/.scan-enabled
