@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.core.db import get_user_session, service_session
 from app.core.errors import AppError
+from app.core.limits import rate_limit
 from app.core.security import CurrentUser, get_current_user
 from app.models import DeletionLog, Meeting
 from app.services.storage import Storage, StorageError, get_storage
@@ -62,7 +63,7 @@ async def get_me(
     return await _profile(session, user)
 
 
-@router.patch("", response_model=Profile)
+@router.patch("", response_model=Profile, dependencies=[Depends(rate_limit("profile", 30, 3600))])
 async def update_me(
     body: ProfilePatch,
     user: CurrentUser = Depends(get_current_user),
@@ -75,7 +76,7 @@ async def update_me(
     return await _profile(session, user)
 
 
-@router.delete("", status_code=204)
+@router.delete("", status_code=204, dependencies=[Depends(rate_limit("delete_account", 5, 3600))])
 async def delete_me(
     body: DeleteAccount,
     user: CurrentUser = Depends(get_current_user),
