@@ -1,6 +1,8 @@
 """Gemini 2.5 Flash (paid tier) with JSON-schema output (ADR-005, docs/08 §5)."""
 
 import asyncio
+import logging
+import re
 from decimal import Decimal
 
 from google import genai
@@ -15,6 +17,25 @@ PRICING: dict[str, tuple[Decimal, Decimal]] = {
     "gemini-2.5-flash": (Decimal("0.30"), Decimal("2.50")),
 }
 RETRYABLE = {408, 429, 500, 502, 503, 504}
+log = logging.getLogger("meetwise.providers.gemini")
+_LONG_QUOTED = re.compile(r"(['\"])[^'\"]{40,}\1")
+
+
+def safe_api_error(exc: genai_errors.APIError) -> str:
+    """Status and a short message for logs. Google's messages describe the request structure
+    (field paths, key problems); long quoted strings are dropped in case one echoes content."""
+    message = _LONG_QUOTED.sub("<redacted>", str(getattr(exc, "message", "") or ""))
+    return f"{exc.code} {getattr(exc, 'status', '') or ''}: {message}"[:300]
+
+
+def finish_reason(res: object) -> str | None:
+    candidates = getattr(res, "candidates", None) or []
+    reason = getattr(candidates[0], "finish_reason", None) if candidates else None
+    if reason is None:
+        feedback = getattr(res, "prompt_feedback", None)
+        blocked = getattr(feedback, "block_reason", None) if feedback else None
+        return f"PROMPT_BLOCKED:{getattr(blocked, 'name', blocked)}" if blocked else None
+    return str(getattr(reason, "name", reason))
 
 
 def estimate_cost(model: str, input_tokens: int, output_tokens: int) -> Decimal | None:
@@ -55,8 +76,26 @@ class GeminiProvider:
                     model=self.model, contents=user, config=config
                 )
                 usage = res.usage_metadata
+                text = res.text or ""
+                reason = finish_reason(res)
+                log.info(
+                    "gemini response",
+                    extra={
+                        "provider": self.name,
+                        "model": self.model,
+                        "attempt": attempt + 1,
+                        "finish_reason": reason,
+                        "output_chars": len(text),
+                        "input_tokens": usage.prompt_token_count if usage else None,
+                        "output_tokens": usage.candidates_token_count if usage else None,
+                        "error_detail": (
+                            f"thoughts_tokens={usage.thoughts_token_count}" if usage else None
+                        ),
+                    },
+                )
                 return LLMResult(
-                    text=res.text or "",
+                    text=text,
+                    finish_reason=reason,
                     model=self.model,
                     input_tokens=usage.prompt_token_count if usage else None,
                     output_tokens=(
@@ -66,10 +105,28 @@ class GeminiProvider:
                     ),
                 )
             except genai_errors.APIError as exc:
+                detail = safe_api_error(exc)
+                log.warning(
+                    "gemini api error",
+                    extra={
+                        "provider": self.name,
+                        "model": self.model,
+                        "attempt": attempt + 1,
+                        "status_code": exc.code,
+                        "error_detail": detail,
+                    },
+                )
                 if exc.code not in RETRYABLE:
-                    raise ProviderError("E-AI-01", f"gemini rejected request: {exc.code}") from exc
-            except (TimeoutError, OSError):
-                pass
+                    raise ProviderError("E-AI-01", f"gemini rejected request: {detail}") from exc
+            except (TimeoutError, OSError) as exc:
+                log.warning(
+                    "gemini network error",
+                    extra={
+                        "provider": self.name,
+                        "attempt": attempt + 1,
+                        "error_type": type(exc).__name__,
+                    },
+                )
             if attempt < self._retries - 1:
                 await asyncio.sleep(self._backoff * 2**attempt)
         raise ProviderError("E-AI-02", "gemini unavailable after retries")

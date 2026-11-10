@@ -50,6 +50,7 @@ class LLMResult:
     model: str
     input_tokens: int | None = None
     output_tokens: int | None = None
+    finish_reason: str | None = None  # e.g. STOP, MAX_TOKENS, SAFETY (diagnostics only)
     extra: dict[str, object] = field(default_factory=dict)
 
 

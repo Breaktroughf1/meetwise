@@ -8,6 +8,7 @@
 #   ./meetwise logs [service]
 #   ./meetwise verify    security checks (RLS, storage, auth, headers, CORS)
 #   ./meetwise seed <email> [YYYY-MM-DD]   add the processed demo meeting to an account
+#   ./meetwise check-ai [--show-output]    test the configured AI provider and explain failures
 #   ./meetwise down      stop (keeps data)
 #   ./meetwise reset     stop and DELETE all local data (asks first)
 set -euo pipefail
@@ -101,10 +102,14 @@ case "${1:-help}" in
     [ $# -ge 2 ] || { echo "usage: ./meetwise seed <email> [YYYY-MM-DD]" >&2; exit 1; }
     "${COMPOSE[@]}" exec -T api python -m scripts.seed_demo --email "$2" ${3:+--date "$3"}
     ;;
+  check-ai)
+    # Runs the real AI pipeline on the bundled demo script and explains any failure.
+    shift; "${COMPOSE[@]}" exec -T api python -m scripts.check_ai "$@"
+    ;;
   reset)
     read -r -p "This deletes ALL local users, meetings and files. Type RESET to continue: " answer
     [ "$answer" = "RESET" ] || { echo "Cancelled."; exit 1; }
     "${COMPOSE[@]}" down -v --remove-orphans
     ;;
-  *) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//' ;;
 esac
