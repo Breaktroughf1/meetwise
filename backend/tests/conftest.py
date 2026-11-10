@@ -39,8 +39,5 @@ def auth_header():
 
 @pytest.fixture(autouse=True)
 def _reset_rate_limits():
-    from app.core.limits import limiter
-
-    limiter.reset()
+    # Shared limits live in Postgres keyed by user id; each test uses fresh users.
     yield
-    limiter.reset()

@@ -110,8 +110,7 @@ class BodySizeLimitMiddleware:
 
 
 class RateLimiter:
-    """In-memory sliding window per key. One API instance for the demo (render.yaml);
-    move to Postgres or Redis before running several instances."""
+    """In-memory sliding window (tests and single-process tools)."""
 
     def __init__(self) -> None:
         self._hits: dict[str, deque[float]] = defaultdict(deque)
@@ -126,17 +125,40 @@ class RateLimiter:
             raise AppError("E-GEN-05", 429, headers={"Retry-After": str(retry_after)})
         hits.append(now)
 
+    async def acheck(self, key: str, limit: int, window_s: int) -> None:
+        self.check(key, limit, window_s)
+
     def reset(self) -> None:
         self._hits.clear()
 
 
-limiter = RateLimiter()
+class PostgresRateLimiter:
+    """Shared limits in Postgres (follow-up R-1): correct across API instances and restarts.
+    Uses the service connection and the take_rate_limit() function (atomic per key)."""
+
+    async def acheck(self, key: str, limit: int, window_s: int) -> None:
+        from sqlalchemy import text
+
+        from app.core.db import service_session
+
+        async with service_session() as s:
+            wait = (
+                await s.execute(
+                    text("select public.take_rate_limit(:k, :n, :w)"),
+                    {"k": key, "n": limit, "w": window_s},
+                )
+            ).scalar_one()
+        if wait:
+            raise AppError("E-GEN-05", 429, headers={"Retry-After": str(wait)})
 
 
-def rate_limit(action: str, limit: int, window_s: float) -> Callable[..., Awaitable[None]]:
+limiter: PostgresRateLimiter | RateLimiter = PostgresRateLimiter()
+
+
+def rate_limit(action: str, limit: int, window_s: int) -> Callable[..., Awaitable[None]]:
     """FastAPI dependency: at most `limit` calls of `action` per user per window."""
 
     async def dependency(user: CurrentUser = Depends(get_current_user)) -> None:
-        limiter.check(f"{action}:{user.id}", limit, window_s)
+        await limiter.acheck(f"{action}:{user.id}", limit, window_s)
 
     return dependency

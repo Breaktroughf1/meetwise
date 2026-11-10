@@ -19,10 +19,11 @@ from app.core.logging import configure_logging, install_request_middleware
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     """On start-up, fail meetings whose background task died with a previous process (DD-01),
     so the user sees an error and can Retry instead of waiting forever (audit SA-07)."""
-    from app.services.processing import fail_stale_meetings
+    from app.services.processing import fail_stale_meetings, prune_rate_limits
 
     try:
         await fail_stale_meetings()
+        await prune_rate_limits()
     except Exception as exc:  # the API must still start if the DB is briefly unavailable
         logging.getLogger("meetwise").warning(
             "stale sweep skipped", extra={"error_type": type(exc).__name__}
