@@ -51,7 +51,7 @@ async def test_full_flow_list_detail_status_transcript(api, two_users, auth_head
     assert listing[0]["open_tasks"] == 4
 
     detail = (await api.get(f"/api/meetings/{mid}", headers=h)).json()
-    assert detail["analysis"]["prompt_version"] == "analysis-v1.0"
+    assert detail["analysis"]["prompt_version"] == "analysis-v1.1"
     assert len(detail["decisions"]) == 4 and len(detail["action_items"]) == 4
     spec = next(i for i in detail["action_items"] if i["owner"] == "Ravi" and i["due_date"])
     assert spec["evidence"] and spec["segment_idx"] is not None
