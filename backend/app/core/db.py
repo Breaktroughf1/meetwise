@@ -1,7 +1,8 @@
 """Database access.
 
-* `get_user_session` — per-request transaction that runs as the `authenticated` role with the
-  caller's JWT claims, so Postgres RLS applies to every query (docs/08 §3).
+* `get_user_session` — per-request transaction that runs as the `meetwise_api` role (a member of
+  `authenticated`, so the owner RLS policies apply) with the caller's JWT claims (docs/08 §3).
+  Browser roles have no direct table access (migration 20261110000002, follow-up R-3).
 * `service_session` — for background processing only (service role / owner connection); always
   scoped by an explicit meeting_id in the calling code.
 """
@@ -22,6 +23,8 @@ from sqlalchemy.ext.asyncio import (
 
 from app.core.config import get_settings
 from app.core.security import CurrentUser, get_current_user
+
+API_ROLE = "meetwise_api"
 
 
 @lru_cache
@@ -44,7 +47,7 @@ def get_sessionmaker() -> async_sessionmaker[AsyncSession]:
 
 @asynccontextmanager
 async def user_session(user: CurrentUser) -> AsyncIterator[AsyncSession]:
-    """Session whose every transaction runs as `authenticated` with the user's claims.
+    """Session whose every transaction runs as `meetwise_api` (RLS applies) with the user's claims.
 
     The role is applied in an `after_begin` hook, so it also holds for transactions started
     after an explicit `commit()` (e.g. before scheduling background work).
@@ -54,7 +57,7 @@ async def user_session(user: CurrentUser) -> AsyncIterator[AsyncSession]:
 
         @event.listens_for(session.sync_session, "after_begin")
         def _apply_rls(_sess, _trans, connection) -> None:  # type: ignore[no-untyped-def]
-            connection.exec_driver_sql("set local role authenticated")
+            connection.exec_driver_sql(f"set local role {API_ROLE}")
             connection.execute(
                 text("select set_config('request.jwt.claims', :claims, true)"), {"claims": claims}
             )

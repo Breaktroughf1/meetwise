@@ -24,7 +24,7 @@ async def test_user_session_applies_rls(two_users) -> None:  # TC-03 via the API
     a, b = two_users
     async with user_session(as_user(a)) as s:
         meeting_id = (await s.execute(INSERT, {"uid": a})).scalar_one()
-        assert (await s.execute(text("select current_user"))).scalar_one() == "authenticated"
+        assert (await s.execute(text("select current_user"))).scalar_one() == "meetwise_api"
 
     async with user_session(as_user(b)) as s:
         rows = (await s.execute(text("select id from meetings"))).all()
@@ -50,5 +50,20 @@ async def test_rls_still_applies_after_explicit_commit(two_users) -> None:
         await s.execute(INSERT, {"uid": a})
     async with user_session(as_user(b)) as s:
         await s.commit()  # ends the first transaction; the next one must be RLS-scoped too
-        assert (await s.execute(text("select current_user"))).scalar_one() == "authenticated"
+        assert (await s.execute(text("select current_user"))).scalar_one() == "meetwise_api"
         assert (await s.execute(text("select count(*) from meetings"))).scalar_one() == 0
+
+
+async def test_browser_roles_have_no_direct_table_access(two_users) -> None:  # R-3
+    from app.core.db import service_session
+
+    a, _ = two_users
+    claims = f'{{"sub":"{a}","role":"authenticated"}}'
+    for role in ("authenticated", "anon"):
+        with pytest.raises(DBAPIError, match="permission denied"):
+            async with service_session() as s:
+                await s.execute(text(f"set local role {role}"))
+                await s.execute(
+                    text("select set_config('request.jwt.claims', :c, true)"), {"c": claims}
+                )
+                await s.execute(text("update meetings set attempts = 0"))
