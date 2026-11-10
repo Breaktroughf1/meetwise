@@ -18,7 +18,7 @@ x-app-env: &app-env
 
 services:
   db:
-    image: postgres:16-alpine
+    image: postgres:16-alpine@sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139
     restart: unless-stopped
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run docker/gen_env.py first}
@@ -35,7 +35,7 @@ services:
       start_period: 20s
 
   auth:
-    image: supabase/gotrue:v2.180.0
+    image: supabase/gotrue:v2.180.0@sha256:1f378d415f670d59c7c2e52e244da6f0d486321998c6a6485e109efaeaba51ac
     restart: unless-stopped
     depends_on:
       db: { condition: service_healthy }
@@ -81,7 +81,7 @@ services:
       start_period: 30s
 
   storage:
-    image: supabase/storage-api:v1.28.0
+    image: supabase/storage-api:v1.28.0@sha256:2c46eca5d81840cc48dc430971571d18001d85321cdfb7311d895c97212d922d
     restart: unless-stopped
     depends_on:
       db: { condition: service_healthy }
@@ -113,12 +113,12 @@ services:
       start_period: 60s   # first start runs the storage schema migrations
 
   mailpit:  # local mail catcher for confirmation and password-reset emails; MIT licence
-    image: axllent/mailpit:v1.27
+    image: axllent/mailpit:v1.27@sha256:e22dce5b36f93c77082e204a3942fb6b283b7896e057458400a4c88344c3df68
     restart: unless-stopped
     ports: ["127.0.0.1:54324:8025"]
 
   migrate:
-    image: postgres:16-alpine
+    image: postgres:16-alpine@sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139
     depends_on:
       auth: { condition: service_healthy }
       storage: { condition: service_healthy }
@@ -132,7 +132,7 @@ services:
     restart: "no"
 
   gateway:
-    image: kong:2.8.1
+    image: kong:2.8.1@sha256:1b53405d8680a09d6f44494b7990bf7da2ea43f84a258c59717d4539abf09f6d
     restart: unless-stopped
     depends_on:
       auth: { condition: service_healthy }
