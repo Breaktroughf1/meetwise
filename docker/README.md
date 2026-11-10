@@ -57,6 +57,17 @@ is down, uploads are refused (E-GEN-04) rather than stored unscanned. ClamAV nee
 RAM; its signature database is kept in the `clamav-db` volume and refreshed by `freshclam`.
 Quick check: upload a `.txt` file containing the standard EICAR test string.
 
+## Running the backend tests against the stack
+
+Integration tests use the stack's database. Stop the `worker` first, because it would claim the
+jobs the tests create. The suite refuses to start while it is running:
+
+```bash
+docker compose -f docker/docker-compose.yml stop worker
+cd backend && uv run pytest
+docker compose -f docker/docker-compose.yml start worker
+```
+
 ## Everyday commands
 
 ```bash
