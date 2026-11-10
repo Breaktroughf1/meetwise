@@ -1,12 +1,12 @@
 """POST /api/meetings (D-06): validation, private storage path, row creation, scheduling."""
 
-import uuid
 from datetime import date, timedelta
 
 import pytest
 from sqlalchemy import text
 
 from app.core.db import service_session
+from tests.integration.conftest import active_jobs
 
 pytestmark = pytest.mark.asyncio
 
@@ -54,7 +54,7 @@ async def test_pasted_text_creates_meeting_and_segments(api, two_users, auth_hea
             )
         ).all()
     assert [tuple(r) for r in segs] == [(0, 1000, "Priya"), (1, None, "Ravi")]
-    assert api.scheduled == [uuid.UUID(body["id"])]
+    assert await active_jobs(body["id"]) == [("analyze", "queued")]  # durable queue (T-08)
 
 
 async def test_audio_is_stored_under_user_prefix(api, storage, two_users, auth_header) -> None:
@@ -72,6 +72,7 @@ async def test_audio_is_stored_under_user_prefix(api, storage, two_users, auth_h
     assert row.original_filename == "demo.mp3"
     assert row.status == "uploaded"
     assert list(storage.objects) == [row.file_path]
+    assert await active_jobs(mid) == [("transcribe", "queued")]
 
 
 async def test_txt_file_upload(api, two_users, auth_header) -> None:
@@ -122,7 +123,17 @@ async def test_fake_mp3_is_rejected_and_nothing_is_saved(api, storage, two_users
             await s.execute(text("select count(*) from meetings where user_id = :u"), {"u": a})
         ).scalar_one()
     assert count == 0
-    assert api.scheduled == []
+    async with service_session() as s:
+        jobs_for_user = (
+            await s.execute(
+                text(
+                    "select count(*) from jobs j join meetings m on m.id = j.meeting_id"
+                    " where m.user_id = :u"
+                ),
+                {"u": a},
+            )
+        ).scalar_one()
+    assert jobs_for_user == 0
 
 
 async def test_requires_authentication(api) -> None:

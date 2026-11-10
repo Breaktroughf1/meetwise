@@ -88,19 +88,32 @@ async def api(storage, monkeypatch):
     """httpx client on the app's event loop, with in-memory storage and recorded processing."""
     import httpx
 
-    from app.api import meetings as meetings_api
     from app.main import create_app
     from app.services.storage import get_storage
 
-    scheduled: list[uuid.UUID] = []
-
-    async def record(meeting_id: uuid.UUID) -> None:
-        scheduled.append(meeting_id)
-
-    monkeypatch.setattr(meetings_api, "process_meeting", record)
     app = create_app()
     app.dependency_overrides[get_storage] = lambda: storage
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
-        client.scheduled = scheduled  # type: ignore[attr-defined]
         yield client
+
+
+async def active_jobs(meeting_id: uuid.UUID | str) -> list[tuple[str, str]]:
+    """(type, state) of the meeting's queued/running jobs."""
+    async with admin_session() as s:
+        rows = await s.execute(
+            text(
+                "select type, state from jobs where meeting_id = :m"
+                " and state in ('queued', 'running') order by id"
+            ),
+            {"m": str(meeting_id)},
+        )
+        return [tuple(r) for r in rows]
+
+
+async def finish_jobs(meeting_id: uuid.UUID | str) -> None:
+    """Mark the meeting's jobs done (when a test processed it inline instead of via the worker)."""
+    async with admin_session() as s:
+        await s.execute(
+            text("update jobs set state = 'done' where meeting_id = :m"), {"m": str(meeting_id)}
+        )

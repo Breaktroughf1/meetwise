@@ -1,5 +1,6 @@
 """MeetWise API entry point: `uvicorn app.main:app`."""
 
+import asyncio
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -18,18 +19,25 @@ from app.core.observability import init_sentry
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    """On start-up, fail meetings whose background task died with a previous process (DD-01),
-    so the user sees an error and can Retry instead of waiting forever (audit SA-07)."""
-    from app.services.processing import fail_stale_meetings, prune_rate_limits
+    """Start the in-process job worker when enabled (single-service deploys). The Docker stack
+    runs the worker as its own service instead (WORKER_ENABLED=false here)."""
+    from app.services.processing import prune_rate_limits
+    from app.worker.runner import Worker
 
     try:
-        await fail_stale_meetings()
         await prune_rate_limits()
     except Exception as exc:  # the API must still start if the DB is briefly unavailable
         logging.getLogger("meetwise").warning(
-            "stale sweep skipped", extra={"error_type": type(exc).__name__}
+            "rate-limit prune skipped", extra={"error_type": type(exc).__name__}
         )
-    yield
+    stop = asyncio.Event()
+    worker_task = asyncio.create_task(Worker().run(stop)) if get_settings().worker_enabled else None
+    try:
+        yield
+    finally:
+        stop.set()
+        if worker_task:
+            await worker_task
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:

@@ -12,6 +12,7 @@ os.environ["LLM_PROVIDER"] = "fake"
 os.environ["SUPABASE_JWT_SECRET"] = "test-secret-at-least-32-characters-long!!"
 os.environ["SUPABASE_JWT_ISSUER"] = ""  # test tokens carry no issuer
 os.environ.setdefault("API_DOCS", "true")
+os.environ["WORKER_ENABLED"] = "false"  # tests drive the worker explicitly
 
 TEST_SECRET = os.environ["SUPABASE_JWT_SECRET"]
 

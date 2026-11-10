@@ -10,6 +10,7 @@ from app.core.db import service_session
 from app.models import Meeting
 from app.services.processing import process_meeting
 from app.services.providers.fake import DEMO_TRANSCRIPT
+from tests.integration.conftest import active_jobs, finish_jobs
 
 pytestmark = pytest.mark.asyncio
 MP3 = b"ID3\x04\x00\x00\x00\x00\x00\x00" + b"\x00" * 200
@@ -89,6 +90,7 @@ async def test_retry_only_when_failed_and_at_most_three_times(api, two_users, au
     res = await api.post(f"/api/meetings/{mid}/retry", headers=h)
     assert res.status_code == 409 and res.json()["error"]["code"] == "E-GEN-04"
 
+    await finish_jobs(mid)  # the upload's job ran (and failed)
     async with service_session() as s:
         await s.execute(
             update(Meeting)
@@ -101,7 +103,7 @@ async def test_retry_only_when_failed_and_at_most_three_times(api, two_users, au
     res = await api.post(f"/api/meetings/{mid}/retry", headers=h)
     assert res.status_code == 202
     assert res.json()["status"] == "analyzing" and res.json()["attempts"] == 1
-    assert api.scheduled[-1] == uuid.UUID(mid)
+    assert await active_jobs(mid) == [("analyze", "queued")]
     await process_meeting(uuid.UUID(mid))
     assert (await api.get(f"/api/meetings/{mid}/status", headers=h)).json()["status"] == (
         "completed"
@@ -224,6 +226,7 @@ async def test_concurrent_retries_start_processing_once(api, two_users, auth_hea
     a, _ = two_users
     h = auth_header(a)
     mid = await create(api, h)
+    await finish_jobs(mid)
     async with service_session() as s:
         await s.execute(
             update(Meeting)
@@ -235,7 +238,7 @@ async def test_concurrent_retries_start_processing_once(api, two_users, auth_hea
     )
     codes = sorted(r.status_code for r in results)
     assert codes == [202, 409, 409, 409, 409]
-    assert api.scheduled.count(uuid.UUID(mid)) == 2  # once at upload + exactly one retry
+    assert await active_jobs(mid) == [("analyze", "queued")]  # exactly one new job
     async with service_session() as s:
         attempts = (
             await s.execute(select(Meeting.attempts).where(Meeting.id == uuid.UUID(mid)))
