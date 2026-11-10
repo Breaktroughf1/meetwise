@@ -5,6 +5,7 @@ import { Button } from './ui'
 const nav = [
   { to: '/', label: 'Dashboard', icon: '▦', end: true },
   { to: '/meetings', label: 'Meetings', icon: '☰', end: false },
+  { to: '/settings', label: 'Settings', icon: '⚙', end: false },
 ]
 
 export function AppShell() {
