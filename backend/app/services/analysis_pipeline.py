@@ -5,6 +5,7 @@ evidence fuzzy-match, deterministic date resolution, owner-in-transcript check, 
 needs_review. Code never invents an owner or a date (CLAUDE.md rule 3).
 """
 
+import logging
 import re
 from dataclasses import dataclass, field
 from datetime import date
@@ -17,6 +18,7 @@ from app.services.evidence import verify_evidence
 from app.services.prompts import PromptSegment, build_messages, load_prompt
 from app.services.providers.base import LLMProvider
 
+log = logging.getLogger("meetwise.analysis")
 MAX_REPAIRS = 1  # demo: 1 repair retry (docs/08 §5.2 pass 3)
 NOT_A_PERSON = {"meetwise", "ai", "assistant", "the assistant", "system"}
 
@@ -160,6 +162,17 @@ async def run_analysis(
             analysis = MeetingAnalysis.model_validate_json(result.text)
             break
         except ValidationError as exc:
+            log.warning(
+                "analysis output invalid",
+                extra={
+                    "attempt": attempt + 1,
+                    "model": result.model,
+                    "prompt_version": template.version,
+                    "finish_reason": result.finish_reason,
+                    "output_chars": len(result.text),
+                    "error_detail": _error_summary(exc),
+                },
+            )
             if attempt == max_repairs:
                 raise AnalysisInvalid(_error_summary(exc)) from exc
             message = _repair_message(user, result.text, exc)

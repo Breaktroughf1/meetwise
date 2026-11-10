@@ -12,7 +12,9 @@ Logs carry job/meeting IDs and error codes only.
 import asyncio
 import contextlib
 import logging
+import pathlib
 import time
+import traceback
 from collections.abc import Awaitable, Callable
 from datetime import timedelta
 from pathlib import Path
@@ -65,6 +67,13 @@ async def run_stage(job: queue.ClaimedJob, beat: Callable[[], Awaitable[None]]) 
         await analyze(job.meeting_id)
 
 
+def crash_site(exc: BaseException) -> str:
+    """Where it failed (file:line of the innermost frames), never the exception message, which
+    may quote content (e.g. a pydantic error includes the input value)."""
+    frames = traceback.extract_tb(exc.__traceback__)[-3:]
+    return " <- ".join(f"{pathlib.Path(f.filename).name}:{f.lineno}" for f in reversed(frames))
+
+
 class Worker:
     def __init__(
         self,
@@ -99,10 +108,15 @@ class Worker:
             log.info("job released", extra=extra)
             raise
         except StageFailed as exc:
-            await self._failed(job, exc.stage, exc.code, extra)
+            await self._failed(
+                job, exc.stage, exc.code, extra | {"error_detail": exc.detail or None}
+            )
             return
         except Exception as exc:
-            log.error("job crashed", extra=extra | {"error_type": type(exc).__name__})
+            log.error(
+                "job crashed",
+                extra=extra | {"error_type": type(exc).__name__, "error_detail": crash_site(exc)},
+            )
             stage, code = CRASH_CODE[job.type]
             await self._failed(job, stage, code, extra)
             return
