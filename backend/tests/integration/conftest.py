@@ -21,7 +21,32 @@ def _db_available() -> bool:
     return asyncio.run(check())
 
 
+def _live_worker_running() -> bool:
+    """A running Docker `worker` would claim the jobs these tests create and make them flaky."""
+
+    async def check() -> bool:
+        async with db_module.get_sessionmaker()() as s:
+            found = await s.scalar(
+                text(
+                    "select exists(select 1 from pg_stat_activity"
+                    " where application_name = 'meetwise-worker')"
+                )
+            )
+        await db_module.get_engine().dispose()
+        return bool(found)
+
+    return asyncio.run(check())
+
+
 def pytest_collection_modifyitems(config, items):
+    if any("integration" in str(i.fspath) for i in items) and _db_available():
+        if _live_worker_running():
+            pytest.exit(
+                "The stack's worker is running and would race the integration tests for jobs.\n"
+                "Stop it first:  docker compose -f docker/docker-compose.yml stop worker\n"
+                "(start it again afterwards with `start worker`).",
+                returncode=2,
+            )
     if not _db_available():
         skip = pytest.mark.skip(reason="database not reachable; start docker/docker-compose.yml")
         for item in items:

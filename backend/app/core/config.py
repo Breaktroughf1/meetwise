@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     gemini_tier: Literal["paid", "free"] = "paid"
     llm_model: str = "gemini-2.5-flash"
 
+    # Shown in pg_stat_activity; the Docker worker uses meetwise-worker (monitoring, test guard).
+    db_application_name: str = "meetwise-api"
+
     max_upload_mb: int = Field(default=25, gt=0)
     max_audio_min: int = Field(default=30, gt=0)
     max_transcript_chars: int = Field(default=120_000, gt=0)
