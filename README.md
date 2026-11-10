@@ -65,6 +65,8 @@ Checks: `cd backend && uv run ruff check . && uv run ruff format --check . && uv
    If the API is not on `*.onrender.com`, add its host to `connect-src` in the CSP in `frontend/vercel.json`.
 4. In Supabase Auth → URL configuration, add the Vercel URL as Site URL.
 
+Full list and automated post-deploy checks: [`docs/security/cloud-deploy-checklist.md`](docs/security/cloud-deploy-checklist.md).
+
 If any step fails inside the timebox, demo on localhost (demo plan §3, D-14).
 
 **Backup meeting (D-15):** sign up in the app, then
