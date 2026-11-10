@@ -1,0 +1,19 @@
+WEBVTT
+
+00:00:01.000 --> 00:00:04.000
+<v Priya>Okay, thanks everyone for joining the release planning call this morning.
+
+00:00:05.000 --> 00:00:09.000
+<v Ravi>Before we start, the staging environment is stable and all tests are green now.
+
+00:00:10.000 --> 00:00:14.000
+<v Priya>Great. Then let's agree that we ship the beta to the pilot group on Monday.
+
+00:00:15.000 --> 00:00:19.000
+<v Anita>Agreed. I will prepare the release notes and the pilot email by Friday.
+
+00:00:20.000 --> 00:00:24.000
+<v Ravi>Someone should also update the onboarding guide before the beta goes out.
+
+00:00:25.000 --> 00:00:29.000
+<v Priya>Good point. Do we know whether the pilot group needs a feedback form as well?

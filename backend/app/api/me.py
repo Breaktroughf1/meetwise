@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.core.db import get_user_session, service_session
 from app.core.errors import AppError
+from app.core.limits import rate_limit
 from app.core.security import CurrentUser, get_current_user
 from app.models import DeletionLog, Meeting
 from app.services.storage import Storage, StorageError, get_storage
@@ -62,7 +63,7 @@ async def get_me(
     return await _profile(session, user)
 
 
-@router.patch("", response_model=Profile)
+@router.patch("", response_model=Profile, dependencies=[Depends(rate_limit("profile", 30, 3600))])
 async def update_me(
     body: ProfilePatch,
     user: CurrentUser = Depends(get_current_user),
@@ -75,7 +76,7 @@ async def update_me(
     return await _profile(session, user)
 
 
-@router.delete("", status_code=204)
+@router.delete("", status_code=204, dependencies=[Depends(rate_limit("delete_account", 5, 3600))])
 async def delete_me(
     body: DeleteAccount,
     user: CurrentUser = Depends(get_current_user),
@@ -123,5 +124,9 @@ async def delete_me(
             text("delete from public.rate_limit_hits where key like :k"), {"k": f"%:{user.id}"}
         )
         # Cascades: auth sessions/identities, profile -> meetings -> all child rows.
-        await s.execute(text("delete from auth.users where id = :id"), {"id": user.id})
+        deleted = (
+            await s.execute(text("select public.delete_account(:id)"), {"id": user.id})
+        ).scalar_one()
+        if not deleted:  # never report success for an account that still exists
+            raise AppError("E-GEN-01", 500)
     log.info("account deleted", extra={"user_id": str(user.id)})

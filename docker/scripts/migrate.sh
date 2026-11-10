@@ -18,4 +18,10 @@ for f in $(ls /migrations/*.sql | sort); do
     $PSQL -c "insert into local_meta.applied_migrations (name) values ('$name')"
   fi
 done
+# Least-privilege login for the API (migration 20261110000005); password from docker/.env.
+if [ -n "${APP_DB_PASSWORD:-}" ]; then
+  $PSQL -v pw="$APP_DB_PASSWORD" <<'SQL'
+alter role meetwise_app with login password :'pw';
+SQL
+fi
 echo "migrations done"
