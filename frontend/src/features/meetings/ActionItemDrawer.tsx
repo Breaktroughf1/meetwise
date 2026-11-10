@@ -1,0 +1,179 @@
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { Alert, Button, TextField } from '../../components/ui'
+import type { ActionItemPatch } from '../../lib/api'
+import type { ActionItem, TaskStatus } from '../../lib/types'
+
+const STATUSES: { value: TaskStatus; label: string }[] = [
+  { value: 'pending', label: 'Pending' },
+  { value: 'in_progress', label: 'In progress' },
+  { value: 'completed', label: 'Completed' },
+]
+
+export type DrawerValues = Required<Omit<ActionItemPatch, 'confirmed'>>
+
+/** S-06 action-item editor. `item` null = new task. */
+export function ActionItemDrawer({
+  item,
+  suggestions,
+  saving,
+  error,
+  onSave,
+  onDelete,
+  onClose,
+  onOpenEvidence,
+}: {
+  item: ActionItem | null
+  suggestions: string[]
+  saving: boolean
+  error: string | null
+  onSave: (values: DrawerValues) => void
+  onDelete?: () => void
+  onClose: () => void
+  onOpenEvidence?: (idx: number) => void
+}) {
+  const titleId = useId()
+  const listId = useId()
+  const panel = useRef<HTMLDivElement>(null)
+  const [task, setTask] = useState(item?.task_text ?? '')
+  const [owner, setOwner] = useState(item?.owner ?? '')
+  const [due, setDue] = useState(item?.due_date ?? '')
+  const [status, setStatus] = useState<TaskStatus>(item?.status ?? 'pending')
+  const [confirmDelete, setConfirmDelete] = useState(false)
+
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null
+    panel.current?.querySelector<HTMLElement>('input, textarea, button')?.focus()
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      previous?.focus?.()
+    }
+  }, [onClose])
+
+  const taskError = task.trim() === '' ? 'Enter the task.' : task.length > 300 ? 'Use 300 characters or fewer.' : undefined
+
+  function submit(e: FormEvent) {
+    e.preventDefault()
+    if (taskError) return
+    onSave({ task_text: task.trim(), owner: owner.trim() || null, due_date: due || null, status })
+  }
+
+  return (
+    <div className="fixed inset-0 z-30 flex justify-end bg-slate-900/40" onClick={onClose}>
+      <div
+        ref={panel}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        onClick={(e) => e.stopPropagation()}
+        className="h-full w-full max-w-md overflow-y-auto bg-white p-6 shadow-xl"
+      >
+        <h2 id={titleId} className="text-lg font-semibold">
+          {item ? 'Edit action item' : 'New action item'}
+        </h2>
+        <form onSubmit={submit} className="mt-4 space-y-4" noValidate>
+          {error && <Alert kind="error">{error}</Alert>}
+          <div>
+            <label htmlFor={`${titleId}-task`} className="block text-sm font-medium">
+              Task
+            </label>
+            <textarea
+              id={`${titleId}-task`}
+              value={task}
+              maxLength={300}
+              rows={3}
+              onChange={(e) => setTask(e.target.value)}
+              aria-invalid={taskError ? true : undefined}
+              className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+            />
+            {taskError && <p className="mt-1 text-sm text-red-700">⚠ {taskError}</p>}
+          </div>
+          <TextField
+            label="Owner"
+            value={owner}
+            maxLength={100}
+            list={listId}
+            onChange={(e) => setOwner(e.target.value)}
+            hint="Leave empty if nobody was assigned."
+          />
+          <datalist id={listId}>
+            {suggestions.map((s) => (
+              <option key={s} value={s} />
+            ))}
+          </datalist>
+          <TextField
+            label="Due date"
+            type="date"
+            value={due}
+            onChange={(e) => setDue(e.target.value)}
+            trailing={
+              <Button variant="secondary" onClick={() => setDue('')} disabled={!due}>
+                Clear
+              </Button>
+            }
+          />
+          {item?.due_date_text && (
+            <p className="text-sm text-slate-600">
+              Original wording: <span className="italic">“{item.due_date_text}”</span>
+            </p>
+          )}
+          <fieldset>
+            <legend className="text-sm font-medium">Status</legend>
+            <div className="mt-1 flex flex-wrap gap-4">
+              {STATUSES.map((s) => (
+                <label key={s.value} className="flex items-center gap-2 text-sm">
+                  <input
+                    type="radio"
+                    name="status"
+                    value={s.value}
+                    checked={status === s.value}
+                    onChange={() => setStatus(s.value)}
+                  />
+                  {s.label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          {item?.evidence && (
+            <div className="text-sm text-slate-600">
+              <p className="font-medium text-slate-800">Evidence</p>
+              <p className="italic">“{item.evidence}”</p>
+              {item.segment_idx !== null && onOpenEvidence && (
+                <button
+                  type="button"
+                  className="mt-1 text-indigo-700 underline"
+                  onClick={() => {
+                    onClose()
+                    onOpenEvidence(item.segment_idx!)
+                  }}
+                >
+                  Go to transcript
+                </button>
+              )}
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2 pt-2">
+            <Button type="submit" disabled={saving || Boolean(taskError)}>
+              {saving ? 'Saving…' : 'Save'}
+            </Button>
+            <Button variant="secondary" onClick={onClose}>
+              Cancel
+            </Button>
+            {item && onDelete && (
+              <Button
+                variant="danger"
+                className="ml-auto"
+                onClick={() => (confirmDelete ? onDelete() : setConfirmDelete(true))}
+              >
+                {confirmDelete ? 'Confirm delete' : 'Delete'}
+              </Button>
+            )}
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}

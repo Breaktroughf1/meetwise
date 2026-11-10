@@ -1,0 +1,96 @@
+"""Application settings from environment variables / backend/.env (see .env.example)."""
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import Field, SecretStr, ValidationError, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    app_env: Literal["development", "test", "production"] = "development"
+    frontend_origin: str = "http://localhost:5173"  # comma-separated list allowed
+
+    supabase_url: str = "http://127.0.0.1:54321"
+    supabase_anon_key: str = ""
+    # Secrets are SecretStr so they never appear in reprs, tracebacks or logs.
+    supabase_service_role_key: SecretStr = SecretStr("")
+    supabase_jwt_secret: SecretStr = SecretStr("")  # HS256; if empty, verify via JWKS
+    supabase_jwt_issuer: str = ""  # optional; checked when set
+    database_url: SecretStr = SecretStr("postgresql://postgres:postgres@127.0.0.1:54322/postgres")
+    storage_bucket: str = "meeting-audio"
+    # Storage API base URL. Empty = "<SUPABASE_URL>/storage/v1" (Supabase cloud). Locally the API
+    # talks to the storage container directly; storage is not exposed through the public gateway.
+    storage_url: str = ""
+    # Interactive API docs (/docs). Default: on only in development; the Docker stack turns it off.
+    api_docs: bool | None = None
+
+    stt_provider: Literal["assemblyai", "fake"] = "fake"
+    assemblyai_api_key: SecretStr = SecretStr("")
+    llm_provider: Literal["gemini", "fake"] = "fake"
+    gemini_api_key: SecretStr = SecretStr("")
+    gemini_tier: Literal["paid", "free"] = "paid"
+    llm_model: str = "gemini-2.5-flash"
+
+    max_upload_mb: int = Field(default=25, gt=0)
+    max_audio_min: int = Field(default=30, gt=0)
+    max_transcript_chars: int = Field(default=120_000, gt=0)
+    # BR-06: at most this many meetings per user process at once (others wait their turn), and a
+    # global cap protecting the machine. In-process limits: one API instance (DD-01).
+    max_processing_per_user: int = Field(default=2, gt=0)
+    max_processing_total: int = Field(default=4, gt=0)
+
+    sentry_dsn: SecretStr = SecretStr("")  # error reporting; off when empty (follow-up R-8)
+
+    @property
+    def cors_origins(self) -> list[str]:
+        return [o.strip() for o in self.frontend_origin.split(",") if o.strip()]
+
+    @property
+    def storage_base_url(self) -> str:
+        return (self.storage_url or self.supabase_url.rstrip("/") + "/storage/v1").rstrip("/")
+
+    @property
+    def docs_enabled(self) -> bool:
+        return self.app_env == "development" if self.api_docs is None else self.api_docs
+
+    @property
+    def async_database_url(self) -> str:
+        url = self.database_url.get_secret_value()
+        for prefix in ("postgresql://", "postgres://"):
+            if url.startswith(prefix):
+                return "postgresql+asyncpg://" + url[len(prefix) :]
+        return url
+
+    @model_validator(mode="after")
+    def _production_guards(self) -> "Settings":
+        """PRV-05 / TC-30: production must use paid AI tiers and real providers."""
+        if self.app_env == "production":
+            if self.gemini_tier != "paid":
+                raise ValueError("APP_ENV=production requires GEMINI_TIER=paid (PRV-05)")
+            if self.stt_provider == "fake" or self.llm_provider == "fake":
+                raise ValueError("APP_ENV=production cannot use the fake providers (PRV-05)")
+            bad = [o for o in self.cors_origins if o == "*" or not o.startswith("https://")]
+            if bad or not self.cors_origins:
+                raise ValueError("APP_ENV=production needs FRONTEND_ORIGIN as https:// origins")
+            if not self.supabase_url.startswith("https://"):
+                raise ValueError("APP_ENV=production needs an https:// SUPABASE_URL")
+        return self
+
+
+class ConfigError(RuntimeError):
+    """Invalid configuration. The message lists problems only, never the (secret) values."""
+
+
+@lru_cache
+def get_settings() -> Settings:
+    try:
+        return Settings()
+    except ValidationError as exc:
+        problems = "; ".join(
+            f"{'.'.join(str(p) for p in e['loc']) or 'settings'}: {e['msg']}" for e in exc.errors()
+        )
+        # `from None`: the original error repr includes every setting value, secrets included.
+        raise ConfigError(f"Invalid configuration: {problems}") from None

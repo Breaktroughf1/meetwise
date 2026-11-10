@@ -1,0 +1,64 @@
+# Local stack (Docker)
+
+Everything runs locally: `./meetwise up` from the repository root builds and starts all services.
+Auth and storage use the open-source Supabase components, so a hosted Supabase project can replace
+them later by changing `.env` values only.
+
+| Service | Image | Purpose | Host port |
+| --- | --- | --- | --- |
+| `db` | `postgres:16-alpine` | Postgres with Supabase roles (`anon`, `authenticated`, `service_role`, …) | `127.0.0.1:54322` |
+| `auth` | `supabase/gotrue` | Supabase Auth (email/password; email confirmation **off**, DD-06) | via gateway |
+| `storage` | `supabase/storage-api` | File storage (Docker volume). Not public: only the API reaches it | `127.0.0.1:54323` (dev) |
+| `gateway` | `kong:2.8.1` | Public entry for Auth only (`/auth/v1`), rate-limited, CORS locked to the app, admin API blocked | `127.0.0.1:54321` |
+| `api` | `meetwise-api:local` (built) | FastAPI, non-root, read-only filesystem, no capabilities | `127.0.0.1:8000` |
+| `web` | `meetwise-web:local` (built) | Production build on unprivileged nginx with CSP + Trusted Types | `127.0.0.1:5173` |
+| `migrate` | `postgres:16-alpine` | Applies `supabase/migrations/*.sql` once each, then exits | — |
+| `mailpit` | `axllent/mailpit` (MIT) | Catches confirmation and password-reset emails | `127.0.0.1:54324` |
+
+## First run
+
+```bash
+./meetwise up       # runs docker/gen_env.py once, then builds and starts everything
+./meetwise verify
+```
+
+Behind a TLS-inspecting corporate proxy, put its CA certificates in `docker/ca-bundle.local.crt`
+(git-ignored) and run `CA_BUNDLE=./ca-bundle.local.crt ./meetwise up`.
+
+`gen_env.py` generates a random JWT secret, the anon/service-role keys signed with it and a
+Postgres password. It never prints them. The `.env` files are git-ignored.
+
+## Everyday commands
+
+```bash
+docker compose -f docker/docker-compose.yml up -d          # start
+docker compose -f docker/docker-compose.yml up migrate     # apply new migrations
+docker compose -f docker/docker-compose.yml down           # stop (keeps data)
+docker compose -f docker/docker-compose.yml down -v        # reset: wipes DB and storage volumes
+```
+
+## Testing email confirmation (follow-up R-4)
+
+Confirmation is **off** for the demo (DD-06). To test the real flow locally:
+
+```bash
+echo "MAILER_AUTOCONFIRM=false" >> docker/.env
+docker compose -f docker/docker-compose.yml up -d --force-recreate auth
+```
+
+Sign up in the app, open http://127.0.0.1:54324 (Mailpit) and click the link; it signs you in.
+Signing in before confirming shows E-AUTH-02 with **Resend link**. Remove the line from
+`docker/.env` and recreate `auth` to switch back.
+
+## Moving to a real Supabase project
+
+1. Apply the migrations: `supabase link --project-ref <ref>` then `supabase db push`, or paste them in the SQL editor.
+2. In the dashboard: Auth → turn off "Confirm email" for the demo; check the `meeting-audio` bucket is private.
+3. Put the project URL, anon key, service-role key, JWT secret and pooled `DATABASE_URL` in `backend/.env`
+   and the URL + anon key in `frontend/.env`.
+
+## Differences from Supabase cloud (local only)
+
+- `docker/db/init/00-supabase-roles.sql` recreates the roles, schemas and default grants a Supabase project has.
+- `scripts/migrate.sh` grants the API roles access to `storage` tables, as Supabase cloud does (RLS still applies).
+- No PostgREST, Realtime or Studio: the app only uses Auth and Storage from Supabase (CLAUDE.md "Stack").

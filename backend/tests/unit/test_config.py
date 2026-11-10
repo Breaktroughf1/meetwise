@@ -1,0 +1,110 @@
+import pytest
+from pydantic import ValidationError
+
+from app.core.config import Settings
+
+
+def test_production_refuses_free_gemini_tier() -> None:  # TC-30
+    with pytest.raises(ValidationError, match="GEMINI_TIER=paid"):
+        Settings(
+            app_env="production",
+            gemini_tier="free",
+            stt_provider="assemblyai",
+            llm_provider="gemini",
+            _env_file=None,
+        )
+
+
+def test_production_refuses_fake_providers() -> None:
+    with pytest.raises(ValidationError, match="fake providers"):
+        Settings(app_env="production", stt_provider="fake", llm_provider="gemini", _env_file=None)
+
+
+PROD = dict(
+    app_env="production",
+    stt_provider="assemblyai",
+    llm_provider="gemini",
+    frontend_origin="https://meetwise.example",
+    supabase_url="https://ref.supabase.co",
+    _env_file=None,
+)
+
+
+def test_production_with_paid_real_providers_is_ok() -> None:
+    s = Settings(**PROD)
+    assert s.gemini_tier == "paid"
+
+
+def test_async_database_url_and_cors_origins() -> None:
+    s = Settings(
+        database_url="postgresql://u:p@h:5432/db",
+        frontend_origin="http://a.test, https://b.test",
+        _env_file=None,
+    )
+    assert s.async_database_url == "postgresql+asyncpg://u:p@h:5432/db"
+    assert s.cors_origins == ["http://a.test", "https://b.test"]
+
+
+def test_startup_error_never_includes_secret_values(monkeypatch) -> None:  # CLAUDE.md rule 2
+    from app.core.config import ConfigError, get_settings
+
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("STT_PROVIDER", "fake")
+    monkeypatch.setenv("GEMINI_API_KEY", "super-secret-key-value")
+    get_settings.cache_clear()
+    try:
+        with pytest.raises(ConfigError) as exc:
+            get_settings()
+        assert "PRV-05" in str(exc.value)
+        assert "super-secret-key-value" not in str(exc.value)
+        assert exc.value.__cause__ is None and exc.value.__suppress_context__
+    finally:
+        get_settings.cache_clear()
+
+
+@pytest.mark.parametrize(
+    "override",
+    [
+        {"frontend_origin": "*"},
+        {"frontend_origin": "http://meetwise.example"},
+        {"frontend_origin": ""},
+        {"supabase_url": "http://ref.supabase.co"},
+    ],
+)
+def test_production_requires_https_origins(override) -> None:  # audit SA-05
+    with pytest.raises(ValidationError):
+        Settings(**(PROD | override))
+
+
+def test_storage_url_and_docs_flags() -> None:
+    s = Settings(supabase_url="https://ref.supabase.co/", _env_file=None)
+    assert s.storage_base_url == "https://ref.supabase.co/storage/v1"  # cloud default
+    assert Settings(storage_url="http://storage:5000/", _env_file=None).storage_base_url == (
+        "http://storage:5000"
+    )
+    assert Settings(app_env="development", _env_file=None).docs_enabled is True
+    assert Settings(app_env="development", api_docs=False, _env_file=None).docs_enabled is False
+    assert Settings(app_env="test", api_docs=None, _env_file=None).docs_enabled is False
+
+
+def test_secrets_never_appear_in_repr() -> None:  # audit v2
+    s = Settings(
+        database_url="postgresql://u:db-pass-123@h/db",
+        gemini_api_key="gem-key-456",
+        supabase_jwt_secret="jwt-secret-789",
+        supabase_service_role_key="svc-key-0",
+        assemblyai_api_key="aai-key-1",
+        sentry_dsn="https://k@o.ingest.sentry.io/1",
+        _env_file=None,
+    )
+    text = repr(s) + str(s.model_dump())
+    for secret in (
+        "db-pass-123",
+        "gem-key-456",
+        "jwt-secret-789",
+        "svc-key-0",
+        "aai-key-1",
+        "k@o.ingest",
+    ):
+        assert secret not in text
+    assert s.async_database_url == "postgresql+asyncpg://u:db-pass-123@h/db"

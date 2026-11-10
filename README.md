@@ -14,8 +14,9 @@ React + Vite + TypeScript + Tailwind (frontend) · FastAPI + Pydantic (backend) 
 CLAUDE.md                 rules for Claude Code (read this first if you are an AI agent)
 docs/                     project initiation & planning pack (01–16) + demo plan + ADRs
   demo/                   ACTIVE: 4-day MVP demo plan, demo script
-backend/                  FastAPI app (scaffolded in task D-01); prompts in backend/app/prompts/
-frontend/                 React app (scaffolded in task D-01)
+backend/                  FastAPI app; prompts in backend/app/prompts/
+frontend/                 React app
+docker/                   local Supabase-compatible stack (Postgres, Auth, Storage)
 supabase/migrations/      database schema, RLS and storage policies
 fixtures/transcripts/     synthetic/role-play transcripts for tests and the demo
 fixtures/audio/           local demo recordings (git-ignored)
@@ -24,20 +25,76 @@ spike/                    provider smoke tests
 .claude/                  Claude Code settings and slash commands
 ```
 
-## Getting started (local)
+## Getting started (everything runs locally in Docker)
 
-Prerequisites: Node 22 LTS, pnpm, Python 3.12, [uv](https://docs.astral.sh/uv/), Docker Desktop, [Supabase CLI](https://supabase.com/docs/guides/cli), Claude Code.
+Requirements: **Docker Desktop** (or Docker Engine with Compose v2) and **Python 3** (only to
+generate local secrets). Works on macOS, Linux and Windows (use WSL or Git Bash for `./meetwise`).
 
 ```bash
 git clone https://github.com/Breaktroughf1/meetwise.git && cd meetwise
-cp backend/.env.example backend/.env       # fill in keys (never commit .env)
-cp frontend/.env.example frontend/.env
-supabase init   # first time only (keeps existing supabase/migrations)
-supabase start && supabase db reset        # local Postgres + Auth + Storage with migrations
-# after task D-01 has scaffolded the apps:
-cd backend && uv sync && uv run uvicorn app.main:app --reload
-cd frontend && pnpm install && pnpm dev     # http://localhost:5173
+git checkout develop
+./meetwise up        # builds and starts db, auth, storage, gateway, mail, API and web
 ```
+
+Then open **http://localhost:5173**, create an account and upload a meeting
+(`fixtures/transcripts/demo-sprint-planning.txt` works out of the box).
+
+| Command | What it does |
+| --- | --- |
+| `./meetwise up` | Build and start everything (first run creates random local secrets in git-ignored `.env` files) |
+| `./meetwise verify` | Security checks: RLS, storage lockdown, signup rules, DB deploy checks, HTTP headers and CORS |
+| `./meetwise seed you@example.com` | Add the processed demo meeting to an existing account (backup for the presentation) |
+| `./meetwise logs api` | Follow a service's logs |
+| `./meetwise down` / `./meetwise reset` | Stop (keeps data) / stop and delete all local data |
+
+**AI providers.** By default the app uses offline fake providers (realistic demo notes, no keys
+needed). For real transcription and notes, edit `backend/.env`: `STT_PROVIDER=assemblyai`,
+`LLM_PROVIDER=gemini`, `ASSEMBLYAI_API_KEY=…`, `GEMINI_API_KEY=…` (paid tier), then `./meetwise up`.
+
+**Emails** (password reset, optional sign-up confirmation) are caught locally at http://127.0.0.1:54324.
+
+All ports are bound to `127.0.0.1`. Auth, storage and the database use the open-source Supabase
+components, so moving to a hosted Supabase project later is a configuration change
+(see `docs/security/cloud-deploy-checklist.md`).
+
+### Developing without containers
+
+```bash
+./meetwise up && docker compose -f docker/docker-compose.yml stop api web
+cd backend && uv sync && uv run uvicorn app.main:app --reload    # http://localhost:8000/docs
+cd frontend && pnpm install && pnpm dev                          # http://localhost:5173
+```
+
+Checks: `cd backend && uv run ruff check . && uv run ruff format --check . && uv run pytest`
+(integration tests need the stack) · `cd frontend && pnpm lint && pnpm typecheck && pnpm test && pnpm build`
+· full browser flow: see `e2e/full-flow.cjs`.
+
+## Deploying to the cloud (later)
+
+1. **Supabase project:** `supabase link --project-ref <ref> && supabase db push` (or run
+   `supabase/migrations/*.sql` in the SQL editor). Auth → turn off "Confirm email" for the demo (DD-06),
+   set the minimum password length to 10 (FSD S-01), and keep anonymous sign-ins disabled.
+   **Before any external user (pilot):** turn "Confirm email" on, configure SMTP, and add the
+   Vercel URL to the redirect allow list; the app already handles the check-inbox, E-AUTH-02 and
+   Resend-link flow (tested locally, see `docker/README.md`).
+   Check the `meeting-audio` bucket exists and is private.
+2. **API on Render:** New → Blueprint → this repo (uses [`render.yaml`](render.yaml)). Fill the
+   `sync: false` variables (Supabase URL/keys/JWT secret, pooled `DATABASE_URL`, AssemblyAI key,
+   paid-tier Gemini key, `FRONTEND_ORIGIN`). Check `https://<api>.onrender.com/api/health` says
+   `"database": "ok"`. The free instance sleeps: open the health URL 5 minutes before the demo.
+3. **Frontend on Vercel:** import the repo with root directory `frontend/` (uses
+   [`frontend/vercel.json`](frontend/vercel.json)); set `VITE_API_BASE_URL` (Render URL),
+   `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Then set the Vercel URL as `FRONTEND_ORIGIN` on Render.
+   If the API is not on `*.onrender.com`, add its host to `connect-src` in the CSP in `frontend/vercel.json`.
+4. In Supabase Auth → URL configuration, add the Vercel URL as Site URL.
+
+Full list and automated post-deploy checks: [`docs/security/cloud-deploy-checklist.md`](docs/security/cloud-deploy-checklist.md).
+
+If any step fails inside the timebox, demo on localhost (demo plan §3, D-14).
+
+**Backup meeting (D-15):** sign up in the app, then
+`cd backend && uv run python -m scripts.seed_demo --email <your-email> --date 2026-11-14`
+pre-processes the demo transcript into that account with the providers in `backend/.env`.
 
 ## Developing with Claude Code
 

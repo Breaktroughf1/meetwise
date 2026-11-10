@@ -1,0 +1,132 @@
+"""Account endpoints (AUTH-05, S-10 subset): profile and account deletion."""
+
+import logging
+from datetime import datetime
+
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select, text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import get_settings
+from app.core.db import get_user_session, service_session
+from app.core.errors import AppError
+from app.core.limits import rate_limit
+from app.core.security import CurrentUser, get_current_user
+from app.models import DeletionLog, Meeting
+from app.services.storage import Storage, StorageError, get_storage
+
+router = APIRouter(prefix="/me", tags=["account"])
+log = logging.getLogger("meetwise.api.me")
+
+
+class Profile(BaseModel):
+    id: str
+    email: str | None
+    display_name: str | None
+    created_at: datetime
+    meetings: int
+
+
+class ProfilePatch(BaseModel):
+    display_name: str | None = Field(default=None, max_length=80)
+
+
+class DeleteAccount(BaseModel):
+    confirm: str
+
+
+async def _profile(session: AsyncSession, user: CurrentUser) -> Profile:
+    row = (
+        await session.execute(
+            text("select display_name, created_at from profiles where id = :id"), {"id": user.id}
+        )
+    ).one()
+    meetings = (
+        await session.execute(select(func.count()).where(Meeting.user_id == user.id))
+    ).scalar_one()
+    email = user.claims.get("email")
+    return Profile(
+        id=str(user.id),
+        email=email if isinstance(email, str) else None,
+        display_name=row.display_name,
+        created_at=row.created_at,
+        meetings=meetings,
+    )
+
+
+@router.get("", response_model=Profile)
+async def get_me(
+    user: CurrentUser = Depends(get_current_user),
+    session: AsyncSession = Depends(get_user_session),
+) -> Profile:
+    return await _profile(session, user)
+
+
+@router.patch("", response_model=Profile, dependencies=[Depends(rate_limit("profile", 30, 3600))])
+async def update_me(
+    body: ProfilePatch,
+    user: CurrentUser = Depends(get_current_user),
+    session: AsyncSession = Depends(get_user_session),
+) -> Profile:
+    name = " ".join((body.display_name or "").split()) or None
+    await session.execute(
+        text("update profiles set display_name = :n where id = :id"), {"n": name, "id": user.id}
+    )
+    return await _profile(session, user)
+
+
+@router.delete("", status_code=204, dependencies=[Depends(rate_limit("delete_account", 5, 3600))])
+async def delete_me(
+    body: DeleteAccount,
+    user: CurrentUser = Depends(get_current_user),
+    session: AsyncSession = Depends(get_user_session),
+    storage: Storage = Depends(get_storage),
+) -> None:
+    """Delete the account and everything in it (AUTH-05): stored files, meetings, transcripts,
+    notes and tasks (cascade from the profile), rate-limit rows and the login itself."""
+    if body.confirm != "DELETE":
+        raise AppError("E-GEN-03", 422, fields=["confirm"])
+    await session.rollback()  # end the RLS transaction; the rest runs as the service
+
+    bucket = get_settings().storage_bucket
+    prefix = f"{user.id}/"
+    async with service_session() as s:
+        # Every object in the user's folder, including any left behind by failed uploads.
+        paths = list(
+            (
+                await s.execute(
+                    text(
+                        "select name from storage.objects where bucket_id = :b"
+                        " and starts_with(name, :p)"
+                    ),
+                    {"b": bucket, "p": prefix},
+                )
+            ).scalars()
+        )
+    try:
+        for start in range(0, len(paths), 100):
+            await storage.delete(paths[start : start + 100])
+    except StorageError as exc:
+        log.error("account delete: storage failed", extra={"user_id": str(user.id)})
+        raise AppError("E-GEN-01", 500) from exc  # nothing else deleted yet; safe to retry
+
+    async with service_session() as s:
+        meeting_ids = list(
+            (await s.execute(select(Meeting.id).where(Meeting.user_id == user.id))).scalars()
+        )
+        s.add_all(
+            DeletionLog(user_id=user.id, meeting_id=mid, reason="account_delete")
+            for mid in meeting_ids
+        )
+        s.add(DeletionLog(user_id=user.id, meeting_id=None, reason="account_delete"))
+        await s.execute(
+            text("delete from public.rate_limit_hits where key like :k"), {"k": f"%:{user.id}"}
+        )
+        # Cascades: auth sessions/identities, profile -> meetings -> all child rows.
+        deleted = (
+            await s.execute(text("select public.delete_account(:id)"), {"id": user.id})
+        ).scalar_one()
+        if not deleted:  # never report success for an account that still exists
+            raise AppError("E-GEN-01", 500)
+    log.info("account deleted", extra={"user_id": str(user.id)})
