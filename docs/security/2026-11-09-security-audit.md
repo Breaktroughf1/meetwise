@@ -62,3 +62,17 @@ rules and the release-gate checklist in `docs/15-security-privacy-rai.md` §3.
 | R-7 | Real AssemblyAI/Gemini paths and provider retention not yet exercised. | Run `spike/smoke.py`; record provider retention settings (docs/15 §1). | Before demo |
 | R-8 | No OWASP ZAP scan, no Sentry (CUT for the demo). | Run ZAP baseline on the deployed build; add Sentry with scrubbing. | Sprint 1 |
 | R-9 | Cloud Supabase settings are manual (password length 10, anonymous sign-ins off, backups). | Follow README deploy steps; enable backups for the pilot. | At deploy |
+
+## Follow-up status (10 Nov 2026)
+
+| # | Status | What was done |
+| --- | --- | --- |
+| R-1 | Done | Rate limits stored in Postgres (`take_rate_limit`, atomic per key); correct across instances and restarts |
+| R-2 | Deferred (owner decision) | Jobs table + worker stays the first task of Sprint 1; SA-07 recovery covers lost tasks until then |
+| R-3 | Done | API uses its own `meetwise_api` role; `anon`/`authenticated` have no direct table access |
+| R-4 | Done (kept off) | Confirmation switchable in the Docker stack (Mailpit), Resend link on E-AUTH-02, tested on, left off for the demo |
+| R-5 | Done | CSP now enforces Trusted Types; zod runs jitless; zero violations in the full browser run |
+| R-6 | Done | Prompt `analysis-v1.1`: title and participants moved to the user message; brace/delimiter injection inert |
+| R-7 | Partly done | Gemini provider contract tests with real SDK types; live runs need the owner's keys (`provider-readiness.md`) |
+| R-8 | Done / pending CI | Sentry with strict scrubbing (off without DSN); ZAP baseline + API scan in CI (image unavailable in the dev container); headers ZAP would flag fixed |
+| R-9 | Done (checks) | `cloud-deploy-checklist.md`, `supabase/checks/deploy_checks.sql`, `scripts/check_deploy.py` |
