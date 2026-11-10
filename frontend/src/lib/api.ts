@@ -229,3 +229,16 @@ export async function exportMarkdown(id: string): Promise<{ text: string; filena
   const match = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')
   return { text: await res.text(), filename: match?.[1] ?? 'meetwise-notes.md' }
 }
+
+export type Profile = {
+  id: string
+  email: string | null
+  display_name: string | null
+  created_at: string
+  meetings: number
+}
+export const getMe = () => apiFetch<Profile>('/api/me')
+export const updateMe = (display_name: string | null) =>
+  apiFetch<Profile>('/api/me', { method: 'PATCH', body: JSON.stringify({ display_name }) })
+export const deleteMe = () =>
+  apiFetch<void>('/api/me', { method: 'DELETE', body: JSON.stringify({ confirm: 'DELETE' }) })

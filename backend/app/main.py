@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
-from app.api import action_items, dashboard, health, meetings
+from app.api import action_items, dashboard, health, me, meetings
 from app.core.config import Settings, get_settings
 from app.core.errors import install_error_handlers
 from app.core.limits import BodySizeLimitMiddleware
@@ -62,6 +62,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(meetings.router, prefix="/api")
     app.include_router(action_items.router, prefix="/api")
     app.include_router(dashboard.router, prefix="/api")
+    app.include_router(me.router, prefix="/api")
     return app
 
 
