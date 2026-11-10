@@ -1,0 +1,7 @@
+# gitleaks config for the CI secrets scan (default rules + narrow allowlist).
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Fake JWT used to prove Sentry scrubbing strips tokens ({\"sub\":\"1\"}, signature 'sig')"
+regexes = ['''eyJhbGciOiJIUzI1NiJ9\.eyJzdWIiOiIxIn0\.sig''']
