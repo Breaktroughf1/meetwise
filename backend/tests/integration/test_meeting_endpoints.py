@@ -183,3 +183,36 @@ async def test_delete_removes_rows_storage_and_logs_without_content(
         ).one()
         assert log.user_id == a and log.reason == "user_delete"
     assert (await api.get(f"/api/meetings/{mid}", headers=h)).status_code == 404
+
+
+async def test_search_by_title_and_date_range(api, two_users, auth_header) -> None:  # T-18
+    a, b = two_users
+    h = auth_header(a)
+    today = date.today()
+    for title, when in (
+        ("Sprint planning", today),
+        ("Retro 100% done", today),
+        ("Budget review", date(2026, 1, 15)),
+    ):
+        res = await api.post(
+            "/api/meetings",
+            headers=h,
+            data={
+                "title": title,
+                "meeting_date": when.isoformat(),
+                "source_type": "pasted_text",
+                "consent": "true",
+                "text": "Priya: hello",
+            },
+        )
+        assert res.status_code == 201
+    titles = lambda r: [m["title"] for m in r.json()["items"]]  # noqa: E731
+    assert titles(await api.get("/api/meetings?q=PLAN", headers=h)) == ["Sprint planning"]
+    assert titles(await api.get("/api/meetings?q=100%25", headers=h)) == ["Retro 100% done"]
+    assert len(titles(await api.get("/api/meetings?q=%25", headers=h))) == 1  # % is literal
+    assert titles(await api.get("/api/meetings?q=_", headers=h)) == []  # _ is literal
+    assert titles(await api.get("/api/meetings?to=2026-06-30", headers=h)) == ["Budget review"]
+    got = titles(await api.get(f"/api/meetings?from={today.isoformat()}", headers=h))
+    assert sorted(got) == ["Retro 100% done", "Sprint planning"]
+    assert (await api.get("/api/meetings?q=" + "x" * 101, headers=h)).status_code == 422
+    assert titles(await api.get("/api/meetings?q=Sprint", headers=auth_header(b))) == []

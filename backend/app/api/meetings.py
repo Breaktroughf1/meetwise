@@ -197,11 +197,21 @@ def _error_message(code: str | None, settings: Settings) -> str | None:
     return message_for(code, limit=limits.get(code, ""), request_id="-")
 
 
+def like_pattern(term: str) -> str:
+    """Case-insensitive 'contains' pattern with LIKE wildcards in user input escaped."""
+    escaped = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
+
+
 @router.get("", response_model=MeetingList)
 async def list_meetings(
+    q: Annotated[str | None, Query(max_length=100)] = None,
+    date_from: Annotated[date | None, Query(alias="from")] = None,
+    date_to: Annotated[date | None, Query(alias="to")] = None,
     user: CurrentUser = Depends(get_current_user),
     session: AsyncSession = Depends(get_user_session),
 ) -> MeetingList:
+    """Own meetings, newest first; optional title search and date range (HIS-02, T-18)."""
     open_tasks = (
         select(ActionItem.meeting_id, func.count().label("n"))
         .where(ActionItem.status.in_(OPEN_STATUSES))
@@ -211,7 +221,7 @@ async def list_meetings(
     rows = await session.execute(
         select(Meeting, func.coalesce(open_tasks.c.n, 0))
         .outerjoin(open_tasks, open_tasks.c.meeting_id == Meeting.id)
-        .where(Meeting.user_id == user.id)
+        .where(*_meeting_filters(user, q, date_from, date_to))
         .order_by(Meeting.meeting_date.desc(), Meeting.created_at.desc())
         .limit(200)
     )
@@ -230,6 +240,19 @@ async def list_meetings(
             for m, n in rows.all()
         ]
     )
+
+
+def _meeting_filters(
+    user: CurrentUser, q: str | None, date_from: date | None, date_to: date | None
+) -> list:
+    filters = [Meeting.user_id == user.id]
+    if q and q.strip():
+        filters.append(Meeting.title.ilike(like_pattern(q.strip()), escape="\\"))
+    if date_from:
+        filters.append(Meeting.meeting_date >= date_from)
+    if date_to:
+        filters.append(Meeting.meeting_date <= date_to)
+    return filters
 
 
 @router.get("/{meeting_id}", response_model=MeetingDetail)
