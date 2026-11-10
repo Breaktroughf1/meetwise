@@ -1,0 +1,13 @@
+# Never send secrets or local artefacts into image builds.
+**/.env
+**/.env.*
+!**/.env.example
+**/.venv
+**/node_modules
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+frontend/dist
+fixtures/audio
+.git
+docker/db

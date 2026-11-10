@@ -25,6 +25,8 @@ jobs:
       - run: uv sync --all-extras --dev
       - run: uv run ruff check .
       - run: uv run ruff format --check .
+      - name: App imports with runtime dependencies only
+        run: uv sync --frozen --no-dev && uv run --no-dev python -c "import app.main" && uv sync --all-extras --dev
       - run: uv run pytest -q
         env:
           APP_ENV: test
@@ -119,3 +121,17 @@ jobs:
           allow_issue_writing: false
           fail_action: false
           artifact_name: zap-api
+
+  containers:
+    # Builds the API and web images and runs the whole local stack exactly as ./meetwise up does.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./meetwise up
+      - run: ./meetwise verify
+      - name: Containers run as non-root on read-only filesystems
+        run: |
+          test "$(docker compose -f docker/docker-compose.yml exec -T api id -u)" = "10001"
+          ! docker compose -f docker/docker-compose.yml exec -T api touch /app/probe
+      - if: failure()
+        run: docker compose -f docker/docker-compose.yml logs --tail 200

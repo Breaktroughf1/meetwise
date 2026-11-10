@@ -91,6 +91,8 @@ def main() -> None:
             "SUPABASE_SERVICE_ROLE_KEY": env["SERVICE_ROLE_KEY"],
             "SUPABASE_JWT_SECRET": env["JWT_SECRET"],
             "DATABASE_URL": f"postgresql://postgres:{pg}@127.0.0.1:54322/postgres",
+            "SUPABASE_JWT_ISSUER": "http://127.0.0.1:54321/auth/v1",
+            "STORAGE_URL": "http://127.0.0.1:54323",
             "STT_PROVIDER": "fake",
             "LLM_PROVIDER": "fake",
         },

@@ -87,7 +87,7 @@ do $$ begin
   if (select count(*) from public.meetings) <> 0 then raise exception 'FAIL: B can see A''s meetings'; end if;
   if (select count(*) from public.action_items) <> 0 then raise exception 'FAIL: B can see A''s action items'; end if;
   if (select count(*) from public.profiles) <> 1 then raise exception 'FAIL: B sees other profiles'; end if;
-  if (select count(*) from storage.objects) <> 0 then raise exception 'FAIL: B can see A''s storage objects'; end if;
+  if (select count(*) from storage.objects) <> 0 then raise exception 'FAIL: B can see storage objects'; end if;
 end $$;
 -- jobs/deletion_log are not readable even by the API role (service connection only).
 do $$ begin
@@ -128,7 +128,7 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 do $$ begin
   if (select count(*) from public.meetings) <> 1 then raise exception 'FAIL: A cannot see own meeting'; end if;
   if (select count(*) from public.action_items) <> 1 then raise exception 'FAIL: A cannot see own task'; end if;
-  if (select count(*) from storage.objects) <> 1 then raise exception 'FAIL: A cannot see own object'; end if;
+  if (select count(*) from storage.objects) <> 0 then raise exception 'FAIL: storage readable without the service role'; end if;
 end $$;
 
 reset role;
