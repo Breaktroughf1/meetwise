@@ -28,9 +28,17 @@ def estimate_cost(model: str, input_tokens: int, output_tokens: int) -> Decimal 
 class GeminiProvider:
     name = "gemini"
 
-    def __init__(self, api_key: str, model: str, *, retries: int = 3, backoff_s: float = 2.0):
+    def __init__(
+        self,
+        api_key: str,
+        model: str,
+        *,
+        retries: int = 3,
+        backoff_s: float = 2.0,
+        client: genai.Client | None = None,
+    ):
         self.model = model
-        self._client = genai.Client(api_key=api_key)
+        self._client = client or genai.Client(api_key=api_key)
         self._retries = retries
         self._backoff = backoff_s
 
