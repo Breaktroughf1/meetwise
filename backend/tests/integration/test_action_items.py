@@ -152,3 +152,44 @@ async def test_other_user_cannot_touch_items(api, two_users, auth_header) -> Non
     assert res.status_code == 404
     unchanged = (await api.get(f"/api/meetings/{m['id']}", headers=auth_header(a))).json()
     assert not next(i for i in unchanged["action_items"] if i["id"] == item["id"])["confirmed"]
+
+
+async def test_my_tasks_filters_and_sorting(api, two_users, auth_header) -> None:  # T-17
+    from datetime import timedelta
+
+    a, b = two_users
+    h = auth_header(a)
+    m = await completed_meeting(api, h)
+    today = date.today()
+    items = {i["task_text"][:5]: i for i in m["action_items"]}
+    url = f"/api/meetings/{m['id']}/action-items"
+    # Shape the demo tasks: one overdue, one done, one this week, one undated.
+    await api.patch(
+        f"{url}/{items['Write']['id']}",
+        headers=h,
+        json={"due_date": (today - timedelta(days=2)).isoformat()},
+    )
+    await api.patch(f"{url}/{items['Set u']['id']}", headers=h, json={"status": "completed"})
+    await api.patch(
+        f"{url}/{items['Creat']['id']}",
+        headers=h,
+        json={"due_date": (today + timedelta(days=3)).isoformat()},
+    )
+
+    def texts(res):
+        return [t["task_text"][:5] for t in res.json()["items"]]
+
+    open_tasks = await api.get("/api/action-items", headers=h)
+    assert open_tasks.status_code == 200
+    assert texts(open_tasks) == ["Write", "Creat", "Updat"]  # due asc, undated last
+    first = open_tasks.json()["items"][0]
+    assert first["meeting_id"] == m["id"] and first["meeting_title"] == "Capstone sprint planning"
+    assert texts(await api.get("/api/action-items?due=overdue", headers=h)) == ["Write"]
+    assert texts(await api.get("/api/action-items?due=week", headers=h)) == ["Creat"]
+    assert texts(await api.get("/api/action-items?due=none", headers=h)) == ["Updat"]
+    assert texts(await api.get("/api/action-items?status=completed", headers=h)) == ["Set u"]
+    assert len(texts(await api.get("/api/action-items?status=all", headers=h))) == 4
+    assert texts(await api.get("/api/action-items?owner=anit", headers=h)) == ["Creat"]
+    assert texts(await api.get("/api/action-items?owner=%25", headers=h)) == []
+    assert (await api.get("/api/action-items?status=bogus", headers=h)).status_code == 422
+    assert (await api.get("/api/action-items", headers=auth_header(b))).json()["items"] == []
