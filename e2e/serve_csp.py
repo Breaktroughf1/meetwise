@@ -3,7 +3,7 @@ import http.server, os, sys
 ROOT = sys.argv[1]
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; "
        "media-src 'self' blob:; font-src 'self'; connect-src 'self' http://localhost:8000 "
-       "http://127.0.0.1:54321; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'")
+       "http://127.0.0.1:54321; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; require-trusted-types-for 'script'; trusted-types 'none'")
 class H(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a, **k): super().__init__(*a, directory=ROOT, **k)
     def send_head(self):
