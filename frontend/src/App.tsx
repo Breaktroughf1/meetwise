@@ -3,6 +3,8 @@ import { AppShell } from './components/AppShell'
 import { LoginPage } from './features/auth/LoginPage'
 import { ProtectedRoute, PublicOnlyRoute } from './features/auth/ProtectedRoute'
 import { RegisterPage } from './features/auth/RegisterPage'
+import { ResetPage } from './features/auth/ResetPage'
+import { UpdatePasswordPage } from './features/auth/UpdatePasswordPage'
 import { MeetingPage } from './features/meetings/MeetingPage'
 import { NewMeetingPage } from './features/meetings/NewMeetingPage'
 import { SettingsPage } from './features/settings/SettingsPage'
@@ -17,7 +19,9 @@ export default function App() {
       <Route element={<PublicOnlyRoute />}>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/reset" element={<ResetPage />} />
       </Route>
+      <Route path="/reset/update" element={<UpdatePasswordPage />} />
       <Route path="/privacy" element={<PrivacyPage />} />
       <Route element={<ProtectedRoute />}>
         <Route element={<AppShell />}>
