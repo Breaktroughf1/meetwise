@@ -8,6 +8,7 @@ import { message, PRIVACY_NOTICE_VERSION, SIGNUP_SUCCESS } from '../../lib/messa
 import { setKeepSignedIn } from '../../lib/authStorage'
 import { supabase } from '../../lib/supabase'
 import { AuthLayout } from './AuthLayout'
+import { isBreachedPassword } from './mfa'
 
 export const registerSchema = z
   .object({
@@ -52,6 +53,10 @@ export function RegisterPage() {
     })
     if (error?.status === 429) {
       setNotice({ kind: 'error', text: message('E-AUTH-03') })
+      return
+    }
+    if (isBreachedPassword(error)) {
+      setNotice({ kind: 'error', text: message('E-AUTH-06') })
       return
     }
     if (data.session) {

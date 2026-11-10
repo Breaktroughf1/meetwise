@@ -78,6 +78,14 @@ services:
       GOTRUE_SESSIONS_TIMEBOX: "720h"
       GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: "false"
       GOTRUE_PASSWORD_MIN_LENGTH: "10"    # FSD S-01
+      # RR-5: refuse passwords found in known breaches (Have I Been Pwned range API: only the
+      # first 5 hex characters of the SHA-1 hash leave the machine). Fails open if unreachable.
+      GOTRUE_PASSWORD_HIBP_ENABLED: ${PASSWORD_HIBP_ENABLED:-true}
+      GOTRUE_PASSWORD_HIBP_FAIL_CLOSED: "false"
+      # RR-5: TOTP two-step verification (authenticator apps).
+      GOTRUE_MFA_TOTP_ENROLL_ENABLED: "true"
+      GOTRUE_MFA_TOTP_VERIFY_ENABLED: "true"
+      GOTRUE_MFA_MAX_ENROLLED_FACTORS: "3"
     healthcheck:
       # 127.0.0.1, not localhost: the services listen on IPv4 only, and on hosts with IPv6
       # "localhost" can resolve to ::1 inside the container (healthcheck then always fails).
