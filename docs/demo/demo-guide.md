@@ -232,6 +232,7 @@ paid API tiers with no training, deletion of meetings and accounts, DPDP-ready.
 | A service is *unhealthy* | `./meetwise up` prints its last log lines; `./meetwise logs <service>` follows them. |
 | Behind a corporate proxy, the build fails on TLS | Put the proxy CA in `docker/ca-bundle.local.crt` and run `CA_BUNDLE=./ca-bundle.local.crt ./meetwise up`. |
 | Meeting fails with *We couldn't generate notes* (E-AI-01) | `./meetwise check-ai` runs the real AI step on the demo script and prints the cause (API error such as an invalid key, finish reason like MAX_TOKENS or SAFETY, or the schema fields that failed). Add `--show-output` to see the raw reply. The worker log has the same details: `./meetwise logs worker`. |
+| `503 UNAVAILABLE … high demand` from Gemini | Temporary overload at Google. Uploaded meetings retry automatically (30 s, 2 min, 8 min). To pick another model now: `./meetwise check-ai --list-models`, try one with `./meetwise check-ai --model <name>`, then set `LLM_MODEL=<name>` in `backend/.env` and run `./meetwise up`. Keep the seeded backup meeting ready. |
 | Demo-mode banner still shown with keys set | Check `STT_PROVIDER`/`LLM_PROVIDER` in `backend/.env`, then `./meetwise up`. |
 | Certificate warning on https://localhost:5443 | Install mkcert, run `mkcert -install`, then `./meetwise cert` and `./meetwise up`. |
 | ClamAV stays *starting* | The first start downloads signatures; wait up to 5 minutes. `./meetwise up --no-scan` to drop it. |
