@@ -56,10 +56,15 @@ class GeminiProvider:
         *,
         retries: int = 3,
         backoff_s: float = 2.0,
+        request_timeout_s: float = 90.0,
         client: genai.Client | None = None,
     ):
         self.model = model
-        self._client = client or genai.Client(api_key=api_key)
+        self.request_timeout_s = request_timeout_s
+        self._client = client or genai.Client(
+            api_key=api_key,
+            http_options=types.HttpOptions(timeout=int(request_timeout_s * 1000)),  # ms
+        )
         self._retries = retries
         self._backoff = backoff_s
 
@@ -71,6 +76,15 @@ class GeminiProvider:
             temperature=0.2,
         )
         for attempt in range(self._retries):
+            log.info(
+                "gemini request",
+                extra={
+                    "provider": self.name,
+                    "model": self.model,
+                    "attempt": attempt + 1,
+                    "duration_ms": int(self.request_timeout_s * 1000),  # the request's time limit
+                },
+            )
             try:
                 res = await self._client.aio.models.generate_content(
                     model=self.model, contents=user, config=config
@@ -118,7 +132,10 @@ class GeminiProvider:
                 )
                 if exc.code not in RETRYABLE:
                     raise ProviderError("E-AI-01", f"gemini rejected request: {detail}") from exc
-            except (TimeoutError, OSError) as exc:
+            except (TypeError, AttributeError, KeyError, ValueError):
+                raise  # programming errors: never retried or hidden
+            except Exception as exc:  # timeouts and connection errors (the SDK's HTTP client
+                # raises its own exception types, not OSError/TimeoutError)
                 log.warning(
                     "gemini network error",
                     extra={
