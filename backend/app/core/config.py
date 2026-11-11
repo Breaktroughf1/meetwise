@@ -33,6 +33,8 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr = SecretStr("")
     gemini_tier: Literal["paid", "free"] = "paid"
     llm_model: str = "gemini-2.5-flash"
+    # One Gemini request; 3 attempts must fit in the 5-minute analysis limit (FSD §3).
+    llm_request_timeout_s: float = Field(default=90.0, gt=0)
 
     # Shown in pg_stat_activity; the Docker worker uses meetwise-worker (monitoring, test guard).
     db_application_name: str = "meetwise-api"
