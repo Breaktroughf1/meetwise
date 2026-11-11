@@ -153,3 +153,33 @@ def test_check_ai_lists_only_generate_content_models() -> None:
         ),
     ]
     assert generate_models(models) == ["gemini-a-pro", "gemini-b-flash"]
+
+
+class SDKTimeout(Exception):
+    """Stands in for the SDK HTTP client's own timeout type (not OSError/TimeoutError)."""
+
+
+async def test_sdk_timeouts_are_retried_then_reported_as_outage(caplog) -> None:
+    p, models = provider([SDKTimeout(), SDKTimeout(), SDKTimeout()])
+    with (
+        caplog.at_level("INFO", logger="meetwise.providers.gemini"),
+        pytest.raises(ProviderError) as exc,
+    ):
+        await p.generate_json("S", "U", MeetingAnalysis)
+    assert exc.value.code == "E-AI-02" and len(models.calls) == 3
+    assert [r.error_type for r in caplog.records if r.getMessage() == "gemini network error"] == [
+        "SDKTimeout"
+    ] * 3
+    assert sum(r.getMessage() == "gemini request" for r in caplog.records) == 3
+
+
+async def test_programming_errors_are_not_retried() -> None:
+    p, models = provider([TypeError("bug")])
+    with pytest.raises(TypeError):
+        await p.generate_json("S", "U", MeetingAnalysis)
+    assert len(models.calls) == 1
+
+
+def test_real_client_gets_the_request_timeout() -> None:
+    p = GeminiProvider("k", "gemini-2.5-flash", request_timeout_s=42)
+    assert p._client._api_client._http_options.timeout == 42_000
