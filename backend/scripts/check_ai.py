@@ -22,6 +22,7 @@ from datetime import date
 from app.core.config import get_settings
 from app.core.logging import configure_logging
 from app.services.analysis_pipeline import AnalysisInvalid, run_analysis
+from app.services.processing import LLM_TIMEOUT_S
 from app.services.prompts import PromptSegment
 from app.services.providers import get_llm_provider
 from app.services.providers.base import LLMResult, ProviderError
@@ -94,16 +95,22 @@ async def check(show_output: bool, meeting_date: date, model_override: str | Non
     spoken = [s for s in parse_transcript_text(DEMO_TRANSCRIPT.read_text()) if s.speaker]
     segments = [PromptSegment(i, i * 8000, s.speaker, s.text) for i, s in enumerate(spoken)]
     llm = Recorder(get_llm_provider(settings))
+    print(
+        f"Waiting for {settings.llm_provider} (each request up to"
+        f" {settings.llm_request_timeout_s:.0f}s, whole check up to {LLM_TIMEOUT_S}s)…",
+        flush=True,
+    )
     started = time.monotonic()
     code = 0
     try:
-        outcome = await run_analysis(
-            llm,
-            title=TITLE,
-            meeting_date=meeting_date,
-            participants=PARTICIPANTS,
-            segments=segments,
-        )
+        async with asyncio.timeout(LLM_TIMEOUT_S):  # same limit as the app (FSD §3)
+            outcome = await run_analysis(
+                llm,
+                title=TITLE,
+                meeting_date=meeting_date,
+                participants=PARTICIPANTS,
+                segments=segments,
+            )
         review = sum(a.needs_review for a in outcome.action_items)
         print(
             f"PASS  notes generated in {time.monotonic() - started:.1f}s"
@@ -117,6 +124,9 @@ async def check(show_output: bool, meeting_date: date, model_override: str | Non
         code = 1
     except AnalysisInvalid as exc:
         print(f"FAIL  output did not match the schema after the repair retry: {exc}")
+        code = 1
+    except TimeoutError:
+        print(f"FAIL  no complete answer within {LLM_TIMEOUT_S}s (the app would show E-AI-02)")
         code = 1
     for i, r in enumerate(llm.replies, 1):
         reason, size, out = r.finish_reason, len(r.text), r.output_tokens

@@ -20,7 +20,11 @@ def get_llm_provider(settings: Settings) -> LLMProvider:
             raise RuntimeError("Real meeting content must not go to the free Gemini tier")
         from app.services.providers.gemini import GeminiProvider
 
-        return GeminiProvider(settings.gemini_api_key.get_secret_value(), settings.llm_model)
+        return GeminiProvider(
+            settings.gemini_api_key.get_secret_value(),
+            settings.llm_model,
+            request_timeout_s=settings.llm_request_timeout_s,
+        )
     from app.services.providers.fake import FakeLLMProvider
 
     return FakeLLMProvider()
