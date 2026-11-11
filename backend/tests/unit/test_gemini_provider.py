@@ -140,3 +140,16 @@ async def test_long_quoted_text_in_api_errors_is_redacted() -> None:
     )
     detail = safe_api_error(err)
     assert echoed not in detail and "<redacted>" in detail and "'contents'" in detail
+
+
+def test_check_ai_lists_only_generate_content_models() -> None:
+    from scripts.check_ai import generate_models
+
+    models = [
+        SimpleNamespace(name="models/gemini-b-flash", supported_actions=["generateContent"]),
+        SimpleNamespace(name="models/text-embedding", supported_actions=["embedContent"]),
+        SimpleNamespace(
+            name="models/gemini-a-pro", supported_actions=["countTokens", "generateContent"]
+        ),
+    ]
+    assert generate_models(models) == ["gemini-a-pro", "gemini-b-flash"]
