@@ -2,6 +2,8 @@
 
     ./meetwise check-ai              # or: docker compose exec api python -m scripts.check_ai
     ./meetwise check-ai --show-output
+    ./meetwise check-ai --list-models          # models this key may use for generateContent
+    ./meetwise check-ai --model gemini-x-flash # try another model without editing backend/.env
 
 Runs the exact production pipeline (prompt, schema, validation, repair retry) on the bundled demo
 script (fixtures/transcripts/demo-sprint-planning.txt: sample text, not user data) and prints what
@@ -14,6 +16,7 @@ import argparse
 import asyncio
 import sys
 import time
+from collections.abc import Iterable
 from datetime import date
 
 from app.core.config import get_settings
@@ -41,9 +44,48 @@ class Recorder:
         return result
 
 
-async def check(show_output: bool, meeting_date: date) -> int:
+def generate_models(models: Iterable[object]) -> list[str]:
+    """Names of models that support generateContent (the call the app makes)."""
+    names = []
+    for m in models:
+        actions = getattr(m, "supported_actions", None) or []
+        if "generateContent" in actions:
+            names.append(str(getattr(m, "name", "")).removeprefix("models/"))
+    return sorted(names)
+
+
+def list_models() -> int:
+    from google import genai
+
+    settings = get_settings()
+    key = settings.gemini_api_key.get_secret_value()
+    if not key:
+        print("FAIL  GEMINI_API_KEY is empty in backend/.env")
+        return 1
+    from google.genai import errors as genai_errors
+
+    from app.services.providers.gemini import safe_api_error
+
+    client = genai.Client(api_key=key)  # keep a reference: the pager uses it lazily
+    try:
+        names = generate_models(client.models.list())
+    except genai_errors.APIError as exc:
+        print(f"FAIL  could not list models: {safe_api_error(exc)}")
+        return 1
+    except Exception as exc:  # network/TLS errors from the SDK's HTTP client (not OSError)
+        print(f"FAIL  could not reach Gemini: {type(exc).__name__}")
+        return 1
+    print("Models this key can use for generateContent:")
+    for name in names:
+        print(f"  {name}" + ("   <- configured" if name == settings.llm_model else ""))
+    return 0
+
+
+async def check(show_output: bool, meeting_date: date, model_override: str | None = None) -> int:
     configure_logging()  # JSON diagnostics (metadata only) on stderr
     settings = get_settings()
+    if model_override:
+        settings = settings.model_copy(update={"llm_model": model_override})
     provider, model, tier = settings.llm_provider, settings.llm_model, settings.gemini_tier
     print(f"LLM provider: {provider}  model: {model}  tier: {tier}")
     if settings.llm_provider == "gemini" and not settings.gemini_api_key.get_secret_value():
@@ -88,8 +130,12 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("--show-output", action="store_true")
     ap.add_argument("--date", type=date.fromisoformat, default=date(2026, 11, 14))
+    ap.add_argument("--model", help="try this model instead of LLM_MODEL (this run only)")
+    ap.add_argument("--list-models", action="store_true")
     args = ap.parse_args()
-    sys.exit(asyncio.run(check(args.show_output, args.date)))
+    if args.list_models:
+        sys.exit(list_models())
+    sys.exit(asyncio.run(check(args.show_output, args.date, args.model)))
 
 
 if __name__ == "__main__":
