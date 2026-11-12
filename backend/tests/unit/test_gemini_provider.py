@@ -10,6 +10,7 @@ from google.genai import errors, types
 from app.schemas.analysis import MeetingAnalysis
 from app.services.providers.base import ProviderError
 from app.services.providers.gemini import GeminiProvider
+from app.services.providers.gemini_schema import to_gemini_schema
 
 pytestmark = pytest.mark.asyncio
 
@@ -60,7 +61,7 @@ async def test_request_shape_and_usage_mapping() -> None:
     assert config.system_instruction == "SYSTEM"  # transcript is never in the system prompt
     assert config.response_mime_type == "application/json"
     assert config.temperature == 0.2
-    assert config.response_json_schema == MeetingAnalysis.model_json_schema()
+    assert config.response_json_schema == to_gemini_schema(MeetingAnalysis.model_json_schema())
     json.dumps(config.response_json_schema)  # serialisable for the API
 
 
@@ -225,4 +226,6 @@ async def test_probe_names_the_rejected_setting(monkeypatch, capsys) -> None:
     out = capsys.readouterr().out
     assert "OK    + small JSON schema" in out
     assert "rejects the setting added in '+ MeetWise schema'" in out
-    assert "Reply with ok" in out and len(sent) == 5
+    assert "Reply with ok" in out
+    assert len(sent) == 5 + 3  # then each schema variant is tried once
+    assert "Schema variants:" in out and "OK    simplified schema (what the app sends)" in out

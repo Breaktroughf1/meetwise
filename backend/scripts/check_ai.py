@@ -110,6 +110,33 @@ def probe_steps(system: str) -> list[tuple[str, dict[str, object]]]:
     ]
 
 
+def schema_variants() -> list[tuple[str, dict[str, object]]]:
+    """Schemas that each differ in one feature, to name what a model rejects."""
+    from app.schemas.analysis import MeetingAnalysis
+    from app.services.providers.gemini_schema import to_gemini_schema
+
+    full = MeetingAnalysis.model_json_schema()
+    sent = to_gemini_schema(full)
+    with_limits = to_gemini_schema(full)
+
+    def add_limits(app_node: object, full_node: object) -> None:  # put maxLength back
+        if isinstance(app_node, dict) and isinstance(full_node, dict):
+            if "maxLength" in full_node:
+                app_node["maxLength"] = full_node["maxLength"]
+            for key, sub in app_node.items():
+                ref = full_node.get(key)
+                if key == "items" and isinstance(ref, dict) and "$ref" in ref:
+                    ref = full["$defs"][ref["$ref"].rsplit("/", 1)[-1]]
+                add_limits(sub, ref)
+
+    add_limits(with_limits, full)
+    return [
+        ("full Pydantic schema ($defs/$ref, anyOf, limits, format, titles)", full),
+        ("simplified schema (what the app sends)", sent),
+        ("simplified + maxLength limits", with_limits),
+    ]
+
+
 async def probe(model_override: str | None) -> int:
     from google import genai
     from google.genai import errors as genai_errors
@@ -142,6 +169,8 @@ async def probe(model_override: str | None) -> int:
             print(f"  FAIL  {label}: {safe_api_error(exc)}")
             if exc.code == 400:
                 print(f"=> {model} rejects the setting added in '{label}'.")
+                if "schema" in label.lower():
+                    await probe_schemas(client, model, system)
                 return 1
             if exc.code in (429, 503, 504):
                 print("=> the model is overloaded right now; try again later.")
@@ -151,6 +180,30 @@ async def probe(model_override: str | None) -> int:
             return 1
     print(f"=> {model} accepts the app's request settings.")
     return 0
+
+
+async def probe_schemas(client, model: str, system: str) -> None:  # type: ignore[no-untyped-def]
+    from google.genai import errors as genai_errors
+    from google.genai import types
+
+    from app.services.providers.gemini import safe_api_error
+
+    print("Schema variants:")
+    for label, schema in schema_variants():
+        config = types.GenerateContentConfig(
+            system_instruction=system,
+            response_mime_type="application/json",
+            response_json_schema=schema,
+        )
+        try:
+            await client.aio.models.generate_content(
+                model=model, contents="Reply with ok.", config=config
+            )
+            print(f"  OK    {label}")
+        except genai_errors.APIError as exc:
+            print(f"  FAIL  {label}: {safe_api_error(exc)}")
+        except Exception as exc:
+            print(f"  FAIL  {label}: could not reach Gemini ({type(exc).__name__})")
 
 
 async def check(show_output: bool, meeting_date: date, model_override: str | None = None) -> int:
