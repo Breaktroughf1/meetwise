@@ -1,5 +1,6 @@
 """GeminiProvider contract tests with the real google-genai types and a mocked transport (R-7)."""
 
+import itertools
 import json
 from types import SimpleNamespace
 
@@ -183,3 +184,45 @@ async def test_programming_errors_are_not_retried() -> None:
 def test_real_client_gets_the_request_timeout() -> None:
     p = GeminiProvider("k", "gemini-2.5-flash", request_timeout_s=42)
     assert p._client._api_client._http_options.timeout == 42_000
+
+
+def test_probe_ends_with_exactly_the_apps_request() -> None:
+    from app.services.providers.gemini import request_config
+    from scripts.check_ai import probe_steps
+
+    steps = probe_steps("SYSTEM")
+    assert steps[0][1] == {}
+    assert steps[-1][1] == request_config("SYSTEM", MeetingAnalysis)
+    for (_, before), (_, after) in itertools.pairwise(steps):
+        assert set(before) <= set(after)  # each step only adds settings
+
+
+async def test_probe_names_the_rejected_setting(monkeypatch, capsys) -> None:
+    import google.genai
+
+    from scripts import check_ai
+
+    sent: list[object] = []
+
+    async def generate_content(**kw: object) -> types.GenerateContentResponse:
+        sent.append(kw["config"])
+        if getattr(kw["config"], "response_json_schema", None) and len(sent) == 5:
+            raise errors.APIError(
+                400, {"error": {"code": 400, "status": "INVALID_ARGUMENT", "message": "bad"}}
+            )
+        return response('{"ok": true}')
+
+    fake = SimpleNamespace(
+        aio=SimpleNamespace(models=SimpleNamespace(generate_content=generate_content))
+    )
+    monkeypatch.setattr(google.genai, "Client", lambda **_kw: fake)
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    check_ai.get_settings.cache_clear()
+    try:
+        assert await check_ai.probe("gemini-x") == 1
+    finally:
+        check_ai.get_settings.cache_clear()
+    out = capsys.readouterr().out
+    assert "OK    + small JSON schema" in out
+    assert "rejects the setting added in '+ MeetWise schema'" in out
+    assert "Reply with ok" in out and len(sent) == 5

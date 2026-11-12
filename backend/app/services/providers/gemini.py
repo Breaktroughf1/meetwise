@@ -46,6 +46,19 @@ def estimate_cost(model: str, input_tokens: int, output_tokens: int) -> Decimal 
     return cost.quantize(Decimal("0.00001"))
 
 
+TEMPERATURE = 0.2
+
+
+def request_config(system: str, schema: type[BaseModel]) -> dict[str, object]:
+    """The generation settings the app sends (also replayed step by step by check-ai --probe)."""
+    return {
+        "system_instruction": system,
+        "response_mime_type": "application/json",
+        "response_json_schema": schema.model_json_schema(),
+        "temperature": TEMPERATURE,
+    }
+
+
 class GeminiProvider:
     name = "gemini"
 
@@ -69,12 +82,7 @@ class GeminiProvider:
         self._backoff = backoff_s
 
     async def generate_json(self, system: str, user: str, schema: type[BaseModel]) -> LLMResult:
-        config = types.GenerateContentConfig(
-            system_instruction=system,
-            response_mime_type="application/json",
-            response_json_schema=schema.model_json_schema(),
-            temperature=0.2,
-        )
+        config = types.GenerateContentConfig(**request_config(system, schema))
         for attempt in range(self._retries):
             log.info(
                 "gemini request",
