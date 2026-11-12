@@ -4,6 +4,7 @@
     ./meetwise check-ai --show-output
     ./meetwise check-ai --list-models          # models this key may use for generateContent
     ./meetwise check-ai --model gemini-x-flash # try another model without editing backend/.env
+    ./meetwise check-ai --probe [--model M]    # which request setting does this model reject?
 
 Runs the exact production pipeline (prompt, schema, validation, repair retry) on the bundled demo
 script (fixtures/transcripts/demo-sprint-planning.txt: sample text, not user data) and prints what
@@ -82,6 +83,76 @@ def list_models() -> int:
     return 0
 
 
+TINY_SCHEMA = {"type": "object", "properties": {"ok": {"type": "boolean"}}, "required": ["ok"]}
+
+
+def probe_steps(system: str) -> list[tuple[str, dict[str, object]]]:
+    """Cumulative steps: each adds one production setting; the last one is exactly what the app
+    sends (request_config). The prompt is a fixed 'reply ok' line, never meeting content."""
+    from app.schemas.analysis import MeetingAnalysis
+    from app.services.providers.gemini import TEMPERATURE, request_config
+
+    full = request_config(system, MeetingAnalysis)
+    return [
+        ("plain text request", {}),
+        ("+ system instruction", {"system_instruction": system}),
+        ("+ JSON output", {"system_instruction": system, "response_mime_type": "application/json"}),
+        (
+            "+ small JSON schema",
+            {
+                "system_instruction": system,
+                "response_mime_type": "application/json",
+                "response_json_schema": TINY_SCHEMA,
+            },
+        ),
+        ("+ MeetWise schema", {k: v for k, v in full.items() if k != "temperature"}),
+        (f"+ temperature {TEMPERATURE} (= the app's request)", full),
+    ]
+
+
+async def probe(model_override: str | None) -> int:
+    from google import genai
+    from google.genai import errors as genai_errors
+    from google.genai import types
+
+    from app.services.prompts import load_prompt
+    from app.services.providers.gemini import safe_api_error
+
+    settings = get_settings()
+    model = model_override or settings.llm_model
+    key = settings.gemini_api_key.get_secret_value()
+    if not key:
+        print("FAIL  GEMINI_API_KEY is empty in backend/.env")
+        return 1
+    client = genai.Client(
+        api_key=key,
+        http_options=types.HttpOptions(timeout=int(settings.llm_request_timeout_s * 1000)),
+    )
+    system = load_prompt().system
+    print(f"Probing {model} (prompt: 'Reply with ok', no meeting content):")
+    for label, config in probe_steps(system):
+        try:
+            res = await client.aio.models.generate_content(
+                model=model,
+                contents='Reply with ok (as {"ok": true} if JSON is requested).',
+                config=types.GenerateContentConfig(**config),  # type: ignore[arg-type]
+            )
+            print(f"  OK    {label}  ({len(res.text or '')} chars)")
+        except genai_errors.APIError as exc:
+            print(f"  FAIL  {label}: {safe_api_error(exc)}")
+            if exc.code == 400:
+                print(f"=> {model} rejects the setting added in '{label}'.")
+                return 1
+            if exc.code in (429, 503, 504):
+                print("=> the model is overloaded right now; try again later.")
+                return 1
+        except Exception as exc:  # network/TLS errors from the SDK's HTTP client
+            print(f"  FAIL  {label}: could not reach Gemini ({type(exc).__name__})")
+            return 1
+    print(f"=> {model} accepts the app's request settings.")
+    return 0
+
+
 async def check(show_output: bool, meeting_date: date, model_override: str | None = None) -> int:
     configure_logging()  # JSON diagnostics (metadata only) on stderr
     settings = get_settings()
@@ -142,9 +213,13 @@ def main() -> None:
     ap.add_argument("--date", type=date.fromisoformat, default=date(2026, 11, 14))
     ap.add_argument("--model", help="try this model instead of LLM_MODEL (this run only)")
     ap.add_argument("--list-models", action="store_true")
+    ap.add_argument("--probe", action="store_true", help="find the request setting a model rejects")
     args = ap.parse_args()
     if args.list_models:
         sys.exit(list_models())
+    if args.probe:
+        configure_logging()
+        sys.exit(asyncio.run(probe(args.model)))
     sys.exit(asyncio.run(check(args.show_output, args.date, args.model)))
 
 
