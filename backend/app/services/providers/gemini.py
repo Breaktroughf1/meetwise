@@ -11,6 +11,7 @@ from google.genai import types
 from pydantic import BaseModel
 
 from app.services.providers.base import LLMResult, ProviderError
+from app.services.providers.gemini_schema import to_gemini_schema
 
 # USD per 1M tokens, paid tier (check https://ai.google.dev/pricing when changing models).
 PRICING: dict[str, tuple[Decimal, Decimal]] = {
@@ -54,7 +55,8 @@ def request_config(system: str, schema: type[BaseModel]) -> dict[str, object]:
     return {
         "system_instruction": system,
         "response_mime_type": "application/json",
-        "response_json_schema": schema.model_json_schema(),
+        # Simplified copy for the model; the full Pydantic schema still validates the reply.
+        "response_json_schema": to_gemini_schema(schema.model_json_schema()),
         "temperature": TEMPERATURE,
     }
 
