@@ -229,3 +229,31 @@ async def test_probe_names_the_rejected_setting(monkeypatch, capsys) -> None:
     assert "Reply with ok" in out
     assert len(sent) == 5 + 3  # then each schema variant is tried once
     assert "Schema variants:" in out and "OK    simplified schema (what the app sends)" in out
+
+
+async def test_probe_stops_on_an_unavailable_model(monkeypatch, capsys) -> None:
+    import google.genai
+
+    from scripts import check_ai
+
+    calls: list[object] = []
+
+    async def generate_content(**kw: object) -> types.GenerateContentResponse:
+        calls.append(kw)
+        raise errors.APIError(
+            404, {"error": {"code": 404, "status": "NOT_FOUND", "message": "retired"}}
+        )
+
+    fake = SimpleNamespace(
+        aio=SimpleNamespace(models=SimpleNamespace(generate_content=generate_content))
+    )
+    monkeypatch.setattr(google.genai, "Client", lambda **_kw: fake)
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    check_ai.get_settings.cache_clear()
+    try:
+        assert await check_ai.probe("gemini-old") == 1
+    finally:
+        check_ai.get_settings.cache_clear()
+    out = capsys.readouterr().out
+    assert len(calls) == 1
+    assert "cannot be used with this key (HTTP 404)" in out and "accepts" not in out

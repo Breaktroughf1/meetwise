@@ -175,6 +175,8 @@ async def probe(model_override: str | None) -> int:
             if exc.code in (429, 503, 504):
                 print("=> the model is overloaded right now; try again later.")
                 return 1
+            print(f"=> {model} cannot be used with this key (HTTP {exc.code}).")
+            return 1  # 401/403/404 etc.: later steps would fail the same way
         except Exception as exc:  # network/TLS errors from the SDK's HTTP client
             print(f"  FAIL  {label}: could not reach Gemini ({type(exc).__name__})")
             return 1
