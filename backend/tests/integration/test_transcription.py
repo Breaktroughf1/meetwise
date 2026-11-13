@@ -16,7 +16,9 @@ from app.services.storage import MemoryStorage
 pytestmark = pytest.mark.asyncio
 
 
-async def make_audio_meeting(user_id: uuid.UUID, storage: MemoryStorage) -> uuid.UUID:
+async def make_audio_meeting(
+    user_id: uuid.UUID, storage: MemoryStorage, participants: list[str] | None = None
+) -> uuid.UUID:
     mid = uuid.uuid4()
     path = f"{user_id}/{mid}/a.mp3"
     await storage.upload(path, b"ID3audio", "audio/mpeg")
@@ -31,6 +33,7 @@ async def make_audio_meeting(user_id: uuid.UUID, storage: MemoryStorage) -> uuid
                 file_path=path,
                 status="uploaded",
                 consent_confirmed_at=datetime.now(UTC),
+                participants=participants or [],
             )
         )
     return mid
@@ -107,3 +110,24 @@ async def test_too_long_recording_fails_with_upl03(two_users) -> None:  # DD-05
     long_audio = FakeTranscriptionProvider([Utterance(0, 31 * 60 * 1000, "Speaker A", words)])
     await process_meeting(mid, stt=long_audio, storage=storage, analyze_step=no_analysis)
     assert (await meeting(mid)).error_code == "E-UPL-03"
+
+
+class RecordingSTT(FakeTranscriptionProvider):
+    def __init__(self) -> None:
+        super().__init__()
+        self.hints: list[list[str] | None] = []
+
+    async def submit(self, audio: bytes, *, word_hints=None) -> str:
+        self.hints.append(word_hints)
+        return await super().submit(audio, word_hints=word_hints)
+
+
+async def test_participants_are_sent_as_word_hints(two_users) -> None:  # STT-05
+    a, b = two_users
+    storage = MemoryStorage()
+    with_names = await make_audio_meeting(a, storage, participants=["Priya", "Ravi", "priya"])
+    without = await make_audio_meeting(b, storage)
+    stt = RecordingSTT()
+    await process_meeting(with_names, stt=stt, storage=storage, analyze_step=no_analysis)
+    await process_meeting(without, stt=stt, storage=storage, analyze_step=no_analysis)
+    assert stt.hints == [["Priya", "Ravi"], None]

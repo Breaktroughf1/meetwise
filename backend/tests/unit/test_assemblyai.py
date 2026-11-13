@@ -1,3 +1,5 @@
+import json
+
 import httpx
 import pytest
 
@@ -26,6 +28,23 @@ async def test_submit_uploads_audio_then_creates_job() -> None:
 
     assert await provider(handler).submit(b"audio") == "job1"
     assert seen == [("POST", "/v2/upload"), ("POST", "/v2/transcript")]
+
+
+async def test_submit_sends_word_hints_when_given() -> None:  # STT-05
+    bodies: list[bytes] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.url.path == "/v2/upload":
+            return httpx.Response(200, json={"upload_url": "https://cdn/x"})
+        bodies.append(req.read())
+        return httpx.Response(200, json={"id": "job1"})
+
+    await provider(handler).submit(b"audio", word_hints=["Priya", "Supabase"])
+    await provider(handler).submit(b"audio")
+    with_hints, without = (json.loads(b) for b in bodies)
+    assert with_hints["word_boost"] == ["Priya", "Supabase"]
+    assert with_hints["boost_param"] == "default"
+    assert "word_boost" not in without and "boost_param" not in without
 
 
 async def test_poll_maps_utterances_and_deletes_transcript() -> None:

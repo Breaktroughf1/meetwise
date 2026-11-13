@@ -24,6 +24,7 @@ from app.services.prompts import PromptSegment
 from app.services.providers.base import LLMProvider, ProviderError, TranscriptionProvider
 from app.services.providers.gemini import estimate_cost
 from app.services.storage import Storage, StorageError, get_storage, owned_path
+from app.services.stt_hints import build_word_hints
 
 log = logging.getLogger("meetwise.processing")
 
@@ -64,6 +65,7 @@ async def transcribe(
             file_path = None
         # A provider job from an interrupted attempt is resumed, not paid for twice (T-08).
         resume_id = meeting.stt_job_id if meeting.status == "transcribing" else None
+        word_hints = build_word_hints(meeting.participants or [])  # STT-05
     if not file_path:
         raise StageFailed("transcribing", "E-STT-01")
 
@@ -73,7 +75,7 @@ async def transcribe(
         else:
             await _set(meeting_id, status="transcribing", error_code=None, error_stage=None)
             audio = await storage.download(file_path)
-            job_id = await stt.submit(audio)
+            job_id = await stt.submit(audio, word_hints=word_hints or None)
             await _set(meeting_id, stt_job_id=job_id)
         deadline = time.monotonic() + timeout_s
         while (result := await stt.poll(job_id)) is None:
