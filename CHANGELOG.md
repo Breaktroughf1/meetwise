@@ -3,11 +3,39 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
 ## [Unreleased]
+
+## [v0.1.0-beta.1] — 2026-11-14 (MVP demo build, first beta)
+Pre-release of R0, presented on 14 Nov 2026. Runs fully locally in Docker (`./meetwise up`).
+
 ### Added
-- Repository setup: planning pack in `docs/`, `CLAUDE.md`, Claude Code commands, Supabase schema migration, analysis prompt v1.0, demo fixtures, CI skeleton.
+- **Core flow:** sign up (18+ gate, privacy notice), upload audio (MP3/WAV/M4A ≤ 25 MB, ≤ 30 min) or a
+  transcript (TXT, DOCX, VTT, SRT) or pasted text, with consent; transcription (AssemblyAI) and
+  evidence-backed notes (Gemini): overview, key points, decisions, action items, open questions.
+- **AI faithfulness:** every decision and task carries a quote verified against the transcript;
+  relative dates resolved in code from the meeting date; owners never invented (*Not specified*,
+  *Needs review*); prompt v1.1 with transcript kept as untrusted data.
+- **Review:** edit/confirm tasks and decisions, add/delete tasks, Confirm all, transcript search and
+  evidence links; Markdown export and print to PDF with the AI disclaimer.
+- **More screens:** dashboard, meetings search and date filter, My Tasks, Settings (display name,
+  two-step verification, account deletion), password reset.
+- **Processing:** durable job queue and worker (leases, heartbeats, automatic retries, crash recovery),
+  per-user concurrency limit; Gemini 3.5 Flash with automatic fallback to 3.1 Flash-Lite; explicit
+  free-tier mode with an honest user notice (`GEMINI_TIER=free`).
+- **Security:** RLS on every table with a least-privilege API role; single browser origin with strict
+  CSP and Trusted Types; TOTP two-step verification enforced by the API; breached-password check;
+  optional ClamAV upload scanning; tab-scoped sessions with idle sign-out; shared rate limits;
+  containers non-root and read-only; images pinned by digest.
+- **Operations:** `./meetwise` CLI (`up`, `verify`, `seed`, `check-ai`, `check-stt`, `--https`,
+  `--scan`), content-free diagnostics, CI with secrets scan, dependency audit, tests, container stack
+  and OWASP ZAP; demo guide in `docs/demo/demo-guide.md`.
+
+### Known limitations
+- Single LLM call per meeting (≤ 30 min audio); audio is uploaded through the API (DD-02, DD-03).
+- Email confirmation off for the demo (DD-06); cost estimates blank for Gemini 3.x until pricing is
+  confirmed; real-provider quality not yet measured on the gold set.
 
 ## Planned
-- `v0.0.1-demo` — MVP demo build (14 Nov 2026)
+- ~~`v0.0.1-demo`~~ shipped as `v0.1.0-beta.1` — MVP demo build (14 Nov 2026)
 - `v0.1.0` — R0 MVP (13 Dec 2026)
 - `v0.2.0` — R1 academic release (10 Jan 2027)
 - `v0.3.0` — R2 V1 beta (21 Feb 2027)
