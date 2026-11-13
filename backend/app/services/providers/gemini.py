@@ -46,8 +46,9 @@ def safe_api_error(exc: genai_errors.APIError) -> str:
 
 
 class FreeTierRejected(ProviderError):
-    """Google reported free-tier quota for this key. Real meeting content must not be sent on the
-    free tier (CLAUDE.md), so this is never retried and never falls back (same key)."""
+    """GEMINI_TIER=paid, but Google reported free-tier quota for this key: the app would be telling
+    users their content is not used for training when it may be. Never retried, no fallback
+    (same key). With GEMINI_TIER=free (AI-03) a free-tier 429 is ordinary quota exhaustion."""
 
 
 def finish_reason(res: object) -> str | None:
@@ -94,12 +95,14 @@ class GeminiProvider:
         model: str,
         *,
         fallback_model: str | None = None,
+        tier: str = "paid",
         retries: int | None = None,
         backoff_s: float = 2.0,
         request_timeout_s: float = 60.0,
         client: genai.Client | None = None,
     ):
         self.model = model
+        self.tier = tier
         # A second model for when the main one is overloaded or unavailable (owner request).
         self.fallback_model = fallback_model if fallback_model and fallback_model != model else None
         # 2 attempts per model with a fallback, so both fit in the 5-minute analysis limit.
@@ -193,6 +196,12 @@ class GeminiProvider:
                         "error_detail": detail,
                     },
                 )
+                if is_free_tier(exc) and self.tier == "free":
+                    # Per-model daily/minute quota used up: retrying this model now is pointless,
+                    # the fallback model has its own quota (AI-03).
+                    raise ProviderError(
+                        "E-AI-02", f"free-tier quota exhausted for {model}", http_status=429
+                    ) from exc
                 if is_free_tier(exc):
                     log.error(
                         "gemini free tier",
@@ -200,7 +209,8 @@ class GeminiProvider:
                     )
                     raise FreeTierRejected(
                         "E-AI-01",
-                        "gemini key is on the free tier: enable billing for its project",
+                        "GEMINI_TIER=paid but the key is on the free tier: enable billing for its"
+                        " project, or set GEMINI_TIER=free (the app then tells users)",
                         http_status=429,
                     ) from exc
                 if exc.code not in RETRYABLE:

@@ -36,6 +36,10 @@ export const LIMITS = { audioMb: 25, audioMin: 30, transcriptMb: 2, transcriptCh
 export const PROVIDER_NOTICE =
   'Audio is transcribed by AssemblyAI and analysed by Google Gemini (paid API; your content is not used to train their models).'
 
+// AI-03: shown instead when Gemini runs on its free tier (GEMINI_TIER=free; MVP/college use only).
+export const PROVIDER_NOTICE_FREE =
+  'Audio is transcribed by AssemblyAI and analysed by Google Gemini on its free tier: Google may use this content to improve its products. Use sample recordings, or recordings everyone has agreed to share.'
+
 export const CONSENT_LABEL =
   'Everyone in this recording knows it is being processed by MeetWise and its AI providers'
 

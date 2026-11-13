@@ -1,7 +1,5 @@
 from decimal import Decimal
 
-import pytest
-
 from app.core.config import Settings
 from app.services.providers import get_llm_provider, get_stt_provider
 from app.services.providers.fake import FakeLLMProvider, FakeTranscriptionProvider
@@ -19,7 +17,9 @@ def test_fake_providers_by_default() -> None:
     assert isinstance(get_stt_provider(s), FakeTranscriptionProvider)
 
 
-def test_free_gemini_tier_is_refused_even_outside_production() -> None:
+def test_free_gemini_tier_is_an_explicit_choice_outside_production() -> None:  # AI-03
     s = Settings(_env_file=None, llm_provider="gemini", gemini_tier="free", gemini_api_key="x")
-    with pytest.raises(RuntimeError, match="free Gemini tier"):
-        get_llm_provider(s)
+    provider = get_llm_provider(s)
+    assert provider.tier == "free"  # type: ignore[attr-defined]
+    paid = Settings(_env_file=None, llm_provider="gemini", gemini_api_key="x")
+    assert get_llm_provider(paid).tier == "paid"  # type: ignore[attr-defined]
