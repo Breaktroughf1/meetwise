@@ -221,6 +221,8 @@ What the MVP on `develop`/`main` actually runs, where it differs from or extends
 
 **Local-first runtime.** `./meetwise up` starts everything in Docker: Postgres 16, GoTrue (auth), Storage API, Kong (gateway), Mailpit (auth emails), `api` (FastAPI image, non-root, read-only FS, no capabilities) and `web` (production build on unprivileged nginx). All ports bind to `127.0.0.1`. A hosted Supabase project replaces db/auth/storage later by configuration only (`docs/security/cloud-deploy-checklist.md`).
 
+**Hosted beta (DEP-01).** Render (API from the Docker image, `APP_ENV=staging`, worker in-process on the free plan), Vercel (web, exact-host CSP via `scripts/set_web_hosts.py`), Supabase cloud; checklist in `docs/security/cloud-deploy-checklist.md`.
+
 **Single origin (RR-3).** The browser talks to one origin only: the `web` nginx serves the SPA and proxies `/api/` → `api` and `/auth/v1/` → gateway, so the CSP is `connect-src 'self'` and no cross-origin requests are made. nginx overwrites `X-Forwarded-For`; Kong trusts it only from the private Docker network, so per-IP auth limits see the real client. Auth email links use the same origin. `./meetwise up --https` adds `https://localhost:5443` (HTTP/2, TLS 1.2+, local certificate via mkcert or self-signed); HSTS stays off for localhost. Direct ports 8000/54321 remain on `127.0.0.1` for tooling only.
 
 **Gateway.** Only Auth is public (`/auth/v1`): rate-limited (60/min, 600/h per client IP), CORS locked to the app origin, admin API blocked. Storage is internal; only the API (service role) reads and writes objects.

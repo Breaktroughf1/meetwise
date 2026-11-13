@@ -44,7 +44,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()  # fails fast on invalid production config (TC-30)
     configure_logging()
     init_sentry(settings.sentry_dsn.get_secret_value(), settings.app_env, __version__)
-    production = settings.app_env == "production"
+    production = settings.hardened  # staging and production (no API explorer, HSTS)
     app = FastAPI(
         title="MeetWise API",
         version=__version__,
