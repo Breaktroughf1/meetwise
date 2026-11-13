@@ -211,10 +211,13 @@ async def probe_schemas(client, model: str, system: str) -> None:  # type: ignor
 async def check(show_output: bool, meeting_date: date, model_override: str | None = None) -> int:
     configure_logging()  # JSON diagnostics (metadata only) on stderr
     settings = get_settings()
-    if model_override:
-        settings = settings.model_copy(update={"llm_model": model_override})
+    if model_override:  # test exactly this model: no fallback for this run
+        settings = settings.model_copy(
+            update={"llm_model": model_override, "llm_fallback_model": ""}
+        )
     provider, model, tier = settings.llm_provider, settings.llm_model, settings.gemini_tier
-    print(f"LLM provider: {provider}  model: {model}  tier: {tier}")
+    fallback = settings.llm_fallback_model or "off"
+    print(f"LLM provider: {provider}  model: {model}  fallback: {fallback}  tier: {tier}")
     if settings.llm_provider == "gemini" and not settings.gemini_api_key.get_secret_value():
         print("FAIL  GEMINI_API_KEY is empty in backend/.env (run ./meetwise up after setting it)")
         return 1
@@ -256,7 +259,7 @@ async def check(show_output: bool, meeting_date: date, model_override: str | Non
         code = 1
     for i, r in enumerate(llm.replies, 1):
         reason, size, out = r.finish_reason, len(r.text), r.output_tokens
-        print(f"  reply {i}: finish_reason={reason} chars={size} tokens_out={out}")
+        print(f"  reply {i}: model={r.model} finish_reason={reason} chars={size} tokens_out={out}")
         if show_output:
             print(f"----- raw reply {i} (demo script only) -----\n{r.text}\n-----")
     return code

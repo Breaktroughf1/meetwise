@@ -6,7 +6,7 @@
 
 ## Stack
 
-React + Vite + TypeScript + Tailwind (frontend) · FastAPI + Pydantic (backend) · Supabase Postgres with RLS, Auth and Storage · AssemblyAI (speech-to-text) · Google Gemini 2.5 Flash, paid tier (LLM).
+React + Vite + TypeScript + Tailwind (frontend) · FastAPI + Pydantic (backend) · Supabase Postgres with RLS, Auth and Storage · AssemblyAI (speech-to-text) · Google Gemini 3.5 Flash, paid tier, with an automatic fallback model (LLM).
 
 ## Repository layout
 
