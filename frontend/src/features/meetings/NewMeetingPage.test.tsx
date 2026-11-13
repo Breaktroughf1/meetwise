@@ -11,14 +11,20 @@ vi.mock('../../lib/supabase', async () => {
 })
 
 const createMeeting = vi.fn()
+const getHealth = vi.fn()
 vi.mock('../../lib/api', async (orig) => {
   const actual = await orig<typeof import('../../lib/api')>()
-  return { ...actual, createMeeting: (...args: unknown[]) => createMeeting(...args) }
+  return {
+    ...actual,
+    createMeeting: (...args: unknown[]) => createMeeting(...args),
+    getHealth: () => getHealth(),
+  }
 })
 
 beforeEach(() => {
   vi.clearAllMocks()
   setSession(fakeSession)
+  getHealth.mockResolvedValue({ status: 'ok', version: 't', mode: 'live', llm_tier: 'paid' })
 })
 
 async function open(opts: Parameters<typeof userEvent.setup>[0] = {}) {
@@ -31,6 +37,13 @@ test('shows the provider notice and demo limits', async () => {
   await open()
   expect(screen.getByText(/transcribed by AssemblyAI and analysed by Google Gemini/)).toBeInTheDocument()
   expect(screen.getByText('MP3, WAV, M4A up to 25 MB and 30 minutes')).toBeInTheDocument()
+})
+
+test('free Gemini tier shows the free-tier notice instead (AI-03)', async () => {
+  getHealth.mockResolvedValue({ status: 'ok', version: 't', mode: 'live', llm_tier: 'free' })
+  await open()
+  expect(await screen.findByText(/on its free tier: Google may use this content/)).toBeInTheDocument()
+  expect(screen.queryByText(/your content is not used to train/)).not.toBeInTheDocument()
 })
 
 test('rejects an unsupported audio file type on the client', async () => {
