@@ -16,14 +16,15 @@ def get_stt_provider(settings: Settings) -> TranscriptionProvider:
 
 def get_llm_provider(settings: Settings) -> LLMProvider:
     if settings.llm_provider == "gemini":
-        if settings.gemini_tier != "paid":
-            raise RuntimeError("Real meeting content must not go to the free Gemini tier")
+        # AI-03: the free tier is allowed only when chosen explicitly (GEMINI_TIER=free); the UI
+        # then tells users that Google may use the content (sample/consented recordings only).
         from app.services.providers.gemini import GeminiProvider
 
         return GeminiProvider(
             settings.gemini_api_key.get_secret_value(),
             settings.llm_model,
             fallback_model=settings.llm_fallback_model or None,
+            tier=settings.gemini_tier,
             request_timeout_s=settings.llm_request_timeout_s,
         )
     from app.services.providers.fake import FakeLLMProvider

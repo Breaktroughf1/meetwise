@@ -25,4 +25,6 @@ async def health() -> dict[str, object]:
         "dependencies": {"database": "ok" if db else "unavailable"},
         # "demo": at least one AI provider is the offline fake (no keys configured).
         "mode": "demo" if simulated else "live",
+        # AI-03: the UI shows the free-tier notice when Gemini runs on the free tier.
+        "llm_tier": settings.gemini_tier if settings.llm_provider == "gemini" else None,
     }

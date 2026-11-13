@@ -97,7 +97,12 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}, retried 
   return (await res.json()) as T
 }
 
-export type Health = { status: string; version: string; mode?: 'demo' | 'live' }
+export type Health = {
+  status: string
+  version: string
+  mode?: 'demo' | 'live'
+  llm_tier?: 'free' | 'paid' | null
+}
 
 export function getHealth(): Promise<Health> {
   return apiFetch<Health>('/api/health')

@@ -15,6 +15,7 @@ def test_health_is_public_and_reports_dependencies() -> None:
         "version": __version__,
         "dependencies": {"database": "ok"},
         "mode": "demo",  # tests run with the fake providers
+        "llm_tier": None,  # only reported when Gemini is the LLM provider
     }
 
 
@@ -23,3 +24,17 @@ def test_health_degraded_when_db_down() -> None:
         res = TestClient(create_app()).get("/api/health")
     assert res.status_code == 200
     assert res.json()["status"] == "degraded"
+
+
+def test_health_reports_the_gemini_tier(monkeypatch) -> None:  # AI-03: drives the UI notice
+    from app.core.config import get_settings
+
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("GEMINI_TIER", "free")
+    get_settings.cache_clear()
+    try:
+        with patch("app.api.health.database_ok", AsyncMock(return_value=True)):
+            body = TestClient(create_app()).get("/api/health").json()
+    finally:
+        get_settings.cache_clear()
+    assert body["llm_tier"] == "free"
