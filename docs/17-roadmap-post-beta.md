@@ -1,8 +1,9 @@
 # 17 · Roadmap after the beta (v0.1.0-beta.1 → v0.4.0)
 
-Status: **proposal, 14 Nov 2026**, for the owner's approval. Builds on the master schedule in
+Status: **approved 14 Nov 2026** (decisions in §3, recorded as PLAN-01 in `docs/decisions.md`). Builds on the master schedule in
 `docs/11-project-management-plan.md` §2 (sprints S1–S8, gates G1–G4) and the requirement IDs in
-`docs/06-prd.md`. Once approved, it replaces the demo plan as the active plan in `CLAUDE.md`.
+`docs/06-prd.md`. It is the active plan in `CLAUDE.md`. Tracking: one GitHub parent issue per
+milestone (label `roadmap`), with sub-issues created when the milestone starts.
 
 ## 1. Where we are
 
@@ -34,7 +35,7 @@ that can be checked. "Owner" marks work only the owner can do (interviews, annot
   (`docs/security/cloud-deploy-checklist.md`).
 - Host API + worker and web over HTTPS (default plan: Render + Vercel, see decision Q1); HSTS on.
 - DD-02: signed direct-to-storage audio uploads (ADR-003), API no longer receives audio bodies.
-- DD-06: email confirmation on, real email delivery (SMTP provider, see Q3).
+- DD-06: email confirmation on, real email delivery through **Resend** (Supabase custom SMTP).
 - STT-05 name and term hints (participants + glossary passed to AssemblyAI).
 - Dependabot triage: upgrade the stack images and Actions one group at a time, each green in CI.
 - Coverage reporting in CI (backend and frontend) to track NFR-08.
@@ -98,15 +99,15 @@ that can be checked. "Owner" marks work only the owner can do (interviews, annot
 - Owner: exit survey, metrics analysis, go/no-go, closure report.
 - **Exit (Gate 4):** go/no-go decision recorded.
 
-## 3. Decisions needed before M1
+## 3. Decisions (approved by the owner, 14 Nov 2026)
 
-| # | Question | Default if not decided |
+| # | Question | Decision |
 | --- | --- | --- |
-| Q1 | Hosting: Render (API + worker) + Vercel (web) + Supabase cloud, as in the technical design, or one VM running the Docker stack? | Render + Vercel + Supabase |
-| Q2 | When to move AI to paid tiers (production refuses the free tier)? | From M7 (pilot); free tier with honest notice until then |
-| Q3 | Email provider for confirmation, reset and reminders | Supabase's built-in email for M1, a transactional provider by M7 |
-| Q4 | Embeddings for semantic search (M6) | Gemini embeddings (same provider, paid tier) |
-| Q5 | Track milestones as GitHub milestones and issues? | Yes: one milestone per M, one issue per item |
+| Q1 | Hosting | Render (API + worker) + Vercel (web) + Supabase cloud, as in the technical design |
+| Q2 | Paid AI tiers | Switch at M7 for the pilot; free tier with the honest notice (AI-03) until then |
+| Q3 | Email provider | Resend (via Supabase custom SMTP for auth emails; reminders in M7) |
+| Q4 | Embeddings for semantic search (M6) | Gemini embeddings |
+| Q5 | Tracking | One GitHub parent issue per milestone (label `roadmap`), sub-issues created when a milestone starts |
 
 ## 4. How each item is built
 

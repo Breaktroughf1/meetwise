@@ -44,3 +44,4 @@ One line per working session: `- YYYY-MM-DD — Done: … | Next: … | Blocked:
 - 2026-11-13 · D-15 · CHANGELOG for v0.1.0-beta.1; commits from the cloud environment now unsigned in this repo (its service key showed every commit as Unverified on GitHub); release merge and signed tag done by the owner
 - 2026-11-14 · D-15 · scripts/resign-history.sh: owner re-signs main/develop with their key (snapshots, messages, authors, dates identical; tested on a mirror: 127/127 signed, 61 merges kept, tag re-signed)
 - 2026-11-14 · PLAN · docs/17-roadmap-post-beta.md: milestones M1–M8 (S1–S8, Gates 1–4) from the PRD gap analysis after v0.1.0-beta.1; 5 decisions for the owner
+- 2026-11-14 · PLAN · Roadmap approved (PLAN-01): Render + Vercel + Supabase, paid AI at M7, Resend, Gemini embeddings; CLAUDE.md now points at the roadmap
