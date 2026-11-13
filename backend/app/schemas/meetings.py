@@ -12,6 +12,25 @@ class MeetingCreated(BaseModel):
     status: str
 
 
+class UploadRequest(BaseModel):
+    """DD-02: details of an audio meeting; the file itself goes straight to storage."""
+
+    title: str = Field(min_length=1, max_length=120)
+    meeting_date: date
+    consent: bool = False
+    participants: list[str] = Field(default_factory=list, max_length=20)
+    terms: list[str] = Field(default_factory=list, max_length=200)
+    filename: str = Field(min_length=1, max_length=255)
+    content_type: str | None = Field(default=None, max_length=100)
+    size_bytes: int = Field(ge=0)
+
+
+class UploadTicket(BaseModel):
+    id: uuid.UUID
+    upload_url: str  # absolute, or relative to the web origin (local stack)
+    expires_in: int
+
+
 class MeetingSummary(BaseModel):
     id: uuid.UUID
     title: str

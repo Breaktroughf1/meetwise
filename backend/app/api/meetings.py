@@ -1,5 +1,6 @@
 """Meetings API (docs/08 §4). Demo: multipart create for audio, TXT and pasted text (DD-02)."""
 
+import contextlib
 import logging
 import uuid
 from datetime import UTC, date, datetime, timedelta
@@ -27,6 +28,8 @@ from app.schemas.meetings import (
     MeetingSummary,
     SegmentOut,
     Transcript,
+    UploadRequest,
+    UploadTicket,
 )
 from app.services import jobs
 from app.services.document_parser import parse_transcript_file
@@ -35,12 +38,19 @@ from app.services.file_validation import (
     MB,
     TRANSCRIPT_MAX_MB,
     check_audio_duration,
+    check_audio_upload,
     validate_audio,
     validate_text,
 )
 from app.services.malware_scan import ScanUnavailable, scan_bytes
 from app.services.processing import RUNNING
-from app.services.storage import Storage, StorageError, get_storage, owned_path
+from app.services.storage import (
+    UPLOAD_URL_TTL_S,
+    Storage,
+    StorageError,
+    get_storage,
+    owned_path,
+)
 from app.services.stt_hints import MAX_HINTS, clean_hint
 from app.services.transcript_text import parse_transcript_text
 
@@ -69,6 +79,20 @@ def _clean_terms(raw: list[str]) -> list[str]:
     if len(terms) > MAX_HINTS:
         raise AppError("E-GEN-03", 422, fields=["terms"])
     return terms
+
+
+def _check_details(
+    title: str, meeting_date: date, consent: bool, participants: list[str]
+) -> tuple[str, list[str]]:
+    """Checks shared by every way of creating a meeting."""
+    title = title.strip()
+    if not title:
+        raise AppError("E-GEN-03", 422, fields=["title"])
+    if not consent:  # BR-05 / ING-06 / TC-09
+        raise AppError("E-GEN-03", 422, fields=["consent"])
+    if meeting_date > today_ist() + timedelta(days=1):  # BR-07
+        raise AppError("E-GEN-03", 422, fields=["meeting_date"])
+    return title, _clean_participants(participants)
 
 
 def _clean_participants(raw: list[str]) -> list[str]:
@@ -123,14 +147,7 @@ async def create_meeting(
     storage: Storage = Depends(get_storage),
     settings: Settings = Depends(get_settings),
 ) -> MeetingCreated:
-    title = title.strip()
-    if not title:
-        raise AppError("E-GEN-03", 422, fields=["title"])
-    if not consent:  # BR-05 / ING-06 / TC-09
-        raise AppError("E-GEN-03", 422, fields=["consent"])
-    if meeting_date > today_ist() + timedelta(days=1):  # BR-07
-        raise AppError("E-GEN-03", 422, fields=["meeting_date"])
-    names = _clean_participants(participants or [])
+    title, names = _check_details(title, meeting_date, consent, participants or [])
     # STT-05 names and terms: audio only (FSD S-04); checked before reading any upload.
     vocabulary = _clean_terms(terms or []) if source_type == "audio" else []
 
@@ -149,6 +166,8 @@ async def create_meeting(
     parsed: list | None = None
 
     if source_type == "audio":
+        if not settings.audio_upload_via_api:  # hosted: signed direct uploads only (DD-02)
+            raise AppError("E-GEN-03", 422, fields=["file"])
         if file is None or not file.filename:
             raise AppError("E-GEN-03", 422, fields=["file"])
         data = await _read_limited(file, settings.max_upload_mb * MB)
@@ -206,6 +225,108 @@ async def create_meeting(
     # Durable queue (T-08): the job is committed atomically with the meeting.
     await jobs.enqueue(session, meeting_id, jobs.TRANSCRIBE if audio else jobs.ANALYZE)
     return MeetingCreated(id=meeting_id, status=status)
+
+
+# ---------- direct audio uploads (DD-02, ADR-003) ----------
+
+
+@router.post(
+    "/uploads",
+    status_code=201,
+    response_model=UploadTicket,
+    dependencies=[Depends(rate_limit("create_meeting", 20, 3600))],  # same budget as uploads
+)
+async def request_upload(
+    body: UploadRequest,
+    user: CurrentUser = Depends(get_current_user),
+    session: AsyncSession = Depends(get_user_session),
+    storage: Storage = Depends(get_storage),
+    settings: Settings = Depends(get_settings),
+) -> UploadTicket:
+    """Step 1: check the details and the declared file, create a draft meeting and return a
+    one-time signed URL; the browser uploads the audio straight to storage (no audio body here)."""
+    title, names = _check_details(body.title, body.meeting_date, body.consent, body.participants)
+    vocabulary = _clean_terms(body.terms)
+    ext = check_audio_upload(
+        body.filename, body.content_type, body.size_bytes, max_mb=settings.max_upload_mb
+    )
+    meeting_id = uuid.uuid4()
+    path = f"{user.id}/{meeting_id}/{uuid.uuid4()}.{ext}"  # BR-03
+    await session.execute(
+        insert(Meeting).values(
+            id=meeting_id,
+            user_id=user.id,
+            title=title,
+            meeting_date=body.meeting_date,
+            participants=names,
+            vocabulary=vocabulary,
+            source_type="audio",
+            consent_confirmed_at=datetime.now(UTC),
+            file_path=path,
+            original_filename=body.filename[:255],
+            file_size_bytes=body.size_bytes,
+            status="draft",
+        )
+    )
+    try:
+        url = await storage.create_upload_url(path)
+    except StorageError as exc:
+        raise AppError("E-GEN-01", 503) from exc  # the draft row is rolled back
+    return UploadTicket(
+        id=meeting_id, upload_url=settings.storage_public_base + url, expires_in=UPLOAD_URL_TTL_S
+    )
+
+
+async def _discard_draft(meeting_id: uuid.UUID, path: str, storage: Storage) -> None:
+    """A finalise check failed: remove the object and the draft so nothing unchecked remains."""
+    with contextlib.suppress(StorageError):
+        await storage.delete([path])
+    async with service_session() as s:
+        await s.execute(delete(Meeting).where(Meeting.id == meeting_id, Meeting.status == "draft"))
+
+
+@router.post("/{meeting_id}/finalize", response_model=MeetingCreated)
+async def finalize_upload(
+    meeting_id: uuid.UUID,
+    user: CurrentUser = Depends(get_current_user),
+    session: AsyncSession = Depends(get_user_session),
+    storage: Storage = Depends(get_storage),
+    settings: Settings = Depends(get_settings),
+) -> MeetingCreated:
+    """Step 3: check the stored object exactly like an upload through the API (type, magic
+    bytes, size, duration, optional malware scan), then queue transcription."""
+    meeting = await get_owned_meeting(session, user, meeting_id)
+    if meeting.source_type != "audio" or meeting.status != "draft":
+        raise AppError("E-GEN-04", 409)
+    try:
+        path = owned_path(user.id, meeting.id, meeting.file_path)
+        data = await storage.download(path or "")
+    except StorageError as exc:
+        raise AppError("E-GEN-04", 409) from exc  # not uploaded (yet)
+    ext_of_name = meeting.file_path.rsplit(".", 1)[-1]
+    try:
+        validate_audio(
+            f"upload.{ext_of_name}",
+            AUDIO_CONTENT_TYPE[ext_of_name],
+            data,
+            max_mb=settings.max_upload_mb,
+        )
+        seconds = check_audio_duration(data, ext_of_name, max_min=settings.max_audio_min)
+        await _malware_scan(data, settings)
+    except AppError:
+        await _discard_draft(meeting.id, path or "", storage)
+        raise
+    await session.execute(
+        update(Meeting)
+        .where(Meeting.id == meeting.id)
+        .values(
+            status="uploaded",
+            file_size_bytes=len(data),
+            duration_seconds=round(seconds) if seconds else None,
+        )
+    )
+    await jobs.enqueue(session, meeting.id, jobs.TRANSCRIBE)  # committed with the status
+    return MeetingCreated(id=meeting.id, status="uploaded")
 
 
 # ---------- read, status, retry, delete (D-09) ----------
@@ -289,7 +410,7 @@ async def list_meetings(
 def _meeting_filters(
     user: CurrentUser, q: str | None, date_from: date | None, date_to: date | None
 ) -> list:
-    filters = [Meeting.user_id == user.id]
+    filters = [Meeting.user_id == user.id, Meeting.status != "draft"]  # DD-02 drafts
     if q and q.strip():
         filters.append(Meeting.title.ilike(like_pattern(q.strip()), escape="\\"))
     if date_from:

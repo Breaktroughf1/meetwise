@@ -27,9 +27,11 @@ async def dashboard(
     session: AsyncSession = Depends(get_user_session),
 ) -> Dashboard:
     meetings = (
-        await session.execute(select(func.count()).where(Meeting.user_id == user.id))
+        await session.execute(
+            select(func.count()).where(Meeting.user_id == user.id, Meeting.status != "draft")
+        )
     ).scalar_one()
-    mine = select(Meeting.id).where(Meeting.user_id == user.id)
+    mine = select(Meeting.id).where(Meeting.user_id == user.id, Meeting.status != "draft")
     open_tasks = (
         await session.execute(
             select(func.count()).where(

@@ -1,4 +1,4 @@
-import { supabase } from './supabase'
+import { SUPABASE_ANON_KEY, supabase } from './supabase'
 import type {
   ActionItem,
   Decision,
@@ -121,55 +121,102 @@ export type NewMeetingInput = {
   text?: string
 }
 
-/** Multipart upload with progress (fetch has no upload progress events, so XHR is used). */
-export async function createMeeting(
-  input: NewMeetingInput,
-  onProgress?: (percent: number) => void,
-): Promise<MeetingCreated> {
-  const form = new FormData()
-  form.set('title', input.title)
-  form.set('meeting_date', input.meetingDate)
-  form.set('source_type', input.sourceType)
-  form.set('consent', String(input.consent))
-  for (const p of input.participants) form.append('participants', p)
-  if (input.sourceType === 'audio') for (const t of input.terms ?? []) form.append('terms', t)
-  if (input.sourceType === 'pasted_text') form.set('text', input.text ?? '')
-  else if (input.file) form.set('file', input.file)
+type XhrResult = { status: number; body: unknown }
 
-  const headers = await authHeader()
-  return new Promise<MeetingCreated>((resolve, reject) => {
+/** XHR so uploads can report progress (fetch has no upload progress events). */
+function xhrSend(
+  method: string,
+  url: string,
+  headers: Record<string, string>,
+  body: XMLHttpRequestBodyInit,
+  onProgress?: (percent: number) => void,
+): Promise<XhrResult> {
+  return new Promise<XhrResult>((resolve, reject) => {
     const xhr = new XMLHttpRequest()
-    xhr.open('POST', `${BASE_URL}/api/meetings`)
+    xhr.open(method, url)
     for (const [k, v] of Object.entries(headers)) xhr.setRequestHeader(k, v)
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable && onProgress) onProgress(Math.round((e.loaded / e.total) * 100))
     }
     xhr.onerror = () => reject(new ApiError(0, 'E-GEN-01', 'Something went wrong. Reference: -.'))
     xhr.onload = () => {
-      let body: unknown = null
+      let parsed: unknown = null
       try {
-        body = JSON.parse(xhr.responseText)
+        parsed = JSON.parse(xhr.responseText)
       } catch {
         /* non-JSON */
       }
-      if (xhr.status >= 200 && xhr.status < 300) {
-        resolve(body as MeetingCreated)
-        return
-      }
-      if (xhr.status === 401) void handleSessionExpired()
-      const e = (body as ErrorBody | null)?.error ?? {}
-      reject(
-        new ApiError(
-          xhr.status,
-          e.code ?? 'E-GEN-01',
-          e.message ?? 'Something went wrong. Reference: -.',
-          e.request_id,
-          e.fields,
-        ),
-      )
+      resolve({ status: xhr.status, body: parsed })
     }
-    xhr.send(form)
+    xhr.send(body)
   })
+}
+
+function apiErrorFrom({ status, body }: XhrResult): ApiError {
+  const e = (body as ErrorBody | null)?.error ?? {}
+  return new ApiError(
+    status,
+    e.code ?? 'E-GEN-01',
+    e.message ?? 'Something went wrong. Reference: -.',
+    e.request_id,
+    e.fields,
+  )
+}
+
+type UploadTicket = { id: string; upload_url: string; expires_in: number }
+
+/** DD-02: audio goes straight to storage with a one-time signed URL; the API never receives
+ * the file. 1) ask the API for the URL, 2) PUT the file there, 3) ask the API to check it. */
+async function uploadAudioDirect(
+  input: NewMeetingInput,
+  file: File,
+  onProgress?: (percent: number) => void,
+): Promise<MeetingCreated> {
+  const ticket = await apiFetch<UploadTicket>('/api/meetings/uploads', {
+    method: 'POST',
+    body: JSON.stringify({
+      title: input.title,
+      meeting_date: input.meetingDate,
+      consent: input.consent,
+      participants: input.participants,
+      terms: input.terms ?? [],
+      filename: file.name,
+      content_type: file.type || null,
+      size_bytes: file.size,
+    }),
+  })
+  const target = new URL(ticket.upload_url, window.location.origin)
+  const headers: Record<string, string> = { 'Content-Type': file.type || 'application/octet-stream' }
+  if (target.origin !== window.location.origin) {
+    // Supabase's gateway expects the public anon key; the one-time token authorises the upload.
+    headers.apikey = SUPABASE_ANON_KEY
+    headers.Authorization = `Bearer ${SUPABASE_ANON_KEY}`
+  }
+  const put = await xhrSend('PUT', target.toString(), headers, file, onProgress)
+  if (put.status < 200 || put.status >= 300) throw apiErrorFrom({ status: put.status, body: null })
+  return apiFetch<MeetingCreated>(`/api/meetings/${ticket.id}/finalize`, { method: 'POST' })
+}
+
+/** Creates a meeting: audio by direct upload (DD-02), transcripts and pasted text in one request. */
+export async function createMeeting(
+  input: NewMeetingInput,
+  onProgress?: (percent: number) => void,
+): Promise<MeetingCreated> {
+  if (input.sourceType === 'audio' && input.file) return uploadAudioDirect(input, input.file, onProgress)
+
+  const form = new FormData()
+  form.set('title', input.title)
+  form.set('meeting_date', input.meetingDate)
+  form.set('source_type', input.sourceType)
+  form.set('consent', String(input.consent))
+  for (const p of input.participants) form.append('participants', p)
+  if (input.sourceType === 'pasted_text') form.set('text', input.text ?? '')
+  else if (input.file) form.set('file', input.file)
+
+  const result = await xhrSend('POST', `${BASE_URL}/api/meetings`, await authHeader(), form, onProgress)
+  if (result.status >= 200 && result.status < 300) return result.body as MeetingCreated
+  if (result.status === 401) void handleSessionExpired()
+  throw apiErrorFrom(result)
 }
 
 

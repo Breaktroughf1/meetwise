@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     # Storage API base URL. Empty = "<SUPABASE_URL>/storage/v1" (Supabase cloud). Locally the API
     # talks to the storage container directly; storage is not exposed through the public gateway.
     storage_url: str = ""
+    # Storage address as the browser sees it, for direct uploads (DD-02). Empty: the Supabase
+    # project's /storage/v1. The local Docker stack uses "/storage/v1" (same origin via nginx).
+    storage_public_url: str = ""
     # Interactive API docs (/docs). Default: on only in development; the Docker stack turns it off.
     api_docs: bool | None = None
 
@@ -84,6 +87,18 @@ class Settings(BaseSettings):
             if url.startswith(prefix):
                 return "postgresql+asyncpg://" + url[len(prefix) :]
         return url
+
+    @property
+    def storage_public_base(self) -> str:
+        return (self.storage_public_url or self.supabase_url.rstrip("/") + "/storage/v1").rstrip(
+            "/"
+        )
+
+    @property
+    def audio_upload_via_api(self) -> bool:
+        """The old multipart audio upload (DD-02 demo debt): local and tests only; hosted
+        environments accept audio through signed direct uploads only."""
+        return not self.hardened
 
     @property
     def hardened(self) -> bool:

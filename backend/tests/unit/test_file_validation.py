@@ -147,3 +147,42 @@ def test_recording_over_the_limit_is_rejected_at_upload() -> None:  # TC-07 (dur
     with pytest.raises(AppError) as exc:
         check_audio_duration(wav_bytes(31 * 60), "wav", max_min=30)
     assert exc.value.code == "E-UPL-03" and exc.value.params == {"limit": 30}
+
+
+# ---------- DD-02: checks before a direct upload URL is issued (no bytes yet) ----------
+from app.services.file_validation import check_audio_upload  # noqa: E402
+
+MB = 1024 * 1024
+
+
+@pytest.mark.parametrize(
+    ("name", "mime", "ext"),
+    [
+        ("demo.mp3", "audio/mpeg", "mp3"),
+        ("Team Call.M4A", "audio/x-m4a", "m4a"),
+        ("a.wav", "audio/wav", "wav"),
+    ],
+)
+def test_upload_request_accepts_supported_audio(name: str, mime: str, ext: str) -> None:
+    assert check_audio_upload(name, mime, 3 * MB, max_mb=25) == ext
+
+
+@pytest.mark.parametrize(
+    ("name", "mime", "size", "code", "status"),
+    [
+        ("notes.pdf", "application/pdf", MB, "E-UPL-01", 415),
+        ("demo.mp3", "video/mp4", MB, "E-UPL-01", 415),  # MIME must match the extension
+        ("demo.mp3", "audio/mpeg", 0, "E-UPL-04", 400),
+        ("demo.mp3", "audio/mpeg", 25 * MB + 1, "E-UPL-02", 413),
+    ],
+)
+def test_upload_request_rejects(name: str, mime: str, size: int, code: str, status: int) -> None:
+    with pytest.raises(AppError) as exc:
+        check_audio_upload(name, mime, size, max_mb=25)
+    assert (exc.value.code, exc.value.status_code) == (code, status)
+
+
+def test_full_validation_still_checks_the_stored_bytes() -> None:
+    with pytest.raises(AppError) as exc:  # declared mp3, actually a PDF
+        validate_audio("demo.mp3", "audio/mpeg", b"%PDF-1.7 fake", max_mb=25)
+    assert exc.value.code == "E-UPL-04"

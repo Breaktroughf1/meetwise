@@ -144,3 +144,19 @@ def test_hosted_environments_disable_api_docs_and_send_hsts() -> None:
         assert client.get("/openapi.json").status_code == 404
         assert "max-age" in client.get("/api/health").headers["strict-transport-security"]
     assert not Settings(_env_file=None).hardened
+
+
+def test_old_audio_upload_path_is_local_only() -> None:  # DD-02
+    assert Settings(_env_file=None).audio_upload_via_api
+    assert not Settings(**{**STAGING, "gemini_tier": "free"}).audio_upload_via_api
+    assert not Settings(**PROD).audio_upload_via_api
+
+
+def test_storage_public_base() -> None:
+    assert Settings(_env_file=None, supabase_url="https://r.supabase.co/").storage_public_base == (
+        "https://r.supabase.co/storage/v1"
+    )
+    assert (
+        Settings(_env_file=None, storage_public_url="/storage/v1/").storage_public_base
+        == "/storage/v1"
+    )
