@@ -40,3 +40,4 @@ One line per working session: `- YYYY-MM-DD — Done: … | Next: … | Blocked:
 - 2026-11-13 · RR-6 · CI red since the RR-5 merge (runs 54-63): gitleaks flagged the fake TOTP secret in SettingsPage.test.tsx; allowlisted that exact string. Other 7 jobs were green
 - 2026-11-13 · AI-02 · Fallback confirmed live on the owner's machine (3.5-flash 504/429 → 3.1-flash-lite PASS); quota metric names now kept in logs; free-tier quota stops processing (no retry/fallback)
 - 2026-11-13 · AI-03 · Explicit Gemini free-tier mode (GEMINI_TIER=free, owner decision for MVP/college): honest notice on New Meeting + Privacy pages, free-tier quota falls back to the second model, paid-config-with-free-key still stops; no automatic key rotation (ToS)
+- 2026-11-13 · D-15 · Beta readiness: full regression green (verify 16/16 x2, full-flow 27/27, auth-flows, mfa-flow); added ./meetwise check-stt <audio> (real transcription path was untested) to the preflight

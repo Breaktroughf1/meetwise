@@ -9,6 +9,7 @@
 #   ./meetwise verify    security checks (RLS, storage, auth, headers, CORS)
 #   ./meetwise seed <email> [YYYY-MM-DD]   add the processed demo meeting to an account
 #   ./meetwise check-ai [--show-output]    test the configured AI provider and explain failures
+#   ./meetwise check-stt <audio-file>      test transcription of a recording (AssemblyAI or fake)
 #   ./meetwise down      stop (keeps data)
 #   ./meetwise reset     stop and DELETE all local data (asks first)
 set -euo pipefail
@@ -102,6 +103,12 @@ case "${1:-help}" in
     [ $# -ge 2 ] || { echo "usage: ./meetwise seed <email> [YYYY-MM-DD]" >&2; exit 1; }
     "${COMPOSE[@]}" exec -T api python -m scripts.seed_demo --email "$2" ${3:+--date "$3"}
     ;;
+  check-stt)
+    # Streams a recording into the API container and transcribes it with the configured provider.
+    [ $# -ge 2 ] && [ -f "$2" ] || { echo "usage: ./meetwise check-stt path/to/recording.m4a [--show-text]" >&2; exit 1; }
+    file=$2; shift 2
+    "${COMPOSE[@]}" exec -T api python -m scripts.check_stt "$@" < "$file"
+    ;;
   check-ai)
     # Runs the real AI pipeline on the bundled demo script and explains any failure.
     shift; "${COMPOSE[@]}" exec -T api python -m scripts.check_ai "$@"
@@ -111,5 +118,5 @@ case "${1:-help}" in
     [ "$answer" = "RESET" ] || { echo "Cancelled."; exit 1; }
     "${COMPOSE[@]}" down -v --remove-orphans
     ;;
-  *) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//' ;;
 esac
