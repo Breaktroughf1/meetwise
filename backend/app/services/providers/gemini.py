@@ -23,11 +23,31 @@ log = logging.getLogger("meetwise.providers.gemini")
 _LONG_QUOTED = re.compile(r"(['\"])[^'\"]{40,}\1")
 
 
+_QUOTA_METRIC = re.compile(r"Quota exceeded for metric:\s*([\w./-]+)")
+
+
+def quota_metrics(exc: genai_errors.APIError) -> list[str]:
+    """Names of the quotas Google says were exceeded (e.g. ..._free_tier_requests)."""
+    return _QUOTA_METRIC.findall(str(getattr(exc, "message", "") or ""))
+
+
+def is_free_tier(exc: genai_errors.APIError) -> bool:
+    return exc.code == 429 and any("free_tier" in m for m in quota_metrics(exc))
+
+
 def safe_api_error(exc: genai_errors.APIError) -> str:
     """Status and a short message for logs. Google's messages describe the request structure
-    (field paths, key problems); long quoted strings are dropped in case one echoes content."""
+    (field paths, key problems); long quoted strings are dropped in case one echoes content.
+    Exceeded quota names come first so truncation never hides them."""
     message = _LONG_QUOTED.sub("<redacted>", str(getattr(exc, "message", "") or ""))
-    return f"{exc.code} {getattr(exc, 'status', '') or ''}: {message}"[:300]
+    metrics = quota_metrics(exc)
+    prefix = f"[quota: {', '.join(sorted(set(metrics)))}] " if metrics else ""
+    return f"{exc.code} {getattr(exc, 'status', '') or ''}: {prefix}{message}"[:400]
+
+
+class FreeTierRejected(ProviderError):
+    """Google reported free-tier quota for this key. Real meeting content must not be sent on the
+    free tier (CLAUDE.md), so this is never retried and never falls back (same key)."""
 
 
 def finish_reason(res: object) -> str | None:
@@ -96,7 +116,11 @@ class GeminiProvider:
         try:
             return await self._generate(self.model, user, config)
         except ProviderError as exc:
-            if self.fallback_model is None or exc.http_status in NO_FALLBACK:
+            if (
+                self.fallback_model is None
+                or exc.http_status in NO_FALLBACK
+                or isinstance(exc, FreeTierRejected)
+            ):
                 raise
             log.warning(
                 "gemini fallback",
@@ -169,6 +193,16 @@ class GeminiProvider:
                         "error_detail": detail,
                     },
                 )
+                if is_free_tier(exc):
+                    log.error(
+                        "gemini free tier",
+                        extra={"provider": self.name, "model": model, "error_detail": detail},
+                    )
+                    raise FreeTierRejected(
+                        "E-AI-01",
+                        "gemini key is on the free tier: enable billing for its project",
+                        http_status=429,
+                    ) from exc
                 if exc.code not in RETRYABLE:
                     raise ProviderError(
                         "E-AI-01", f"gemini rejected request: {detail}", http_status=exc.code
