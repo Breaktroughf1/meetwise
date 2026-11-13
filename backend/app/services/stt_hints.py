@@ -13,7 +13,8 @@ MAX_HINT_WORDS = 6  # AssemblyAI word_boost entries are short phrases
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
 
-def _clean(value: str) -> str | None:
+def clean_hint(value: str) -> str | None:
+    """The normalised hint, or None if it is blank, too long, too wordy or has no letters."""
     text = " ".join(_CONTROL.sub(lambda m: " " if m.group() in "\t\n\r" else "", value).split())
     if not text or len(text) > MAX_HINT_CHARS or len(text.split()) > MAX_HINT_WORDS:
         return None
@@ -26,7 +27,7 @@ def build_word_hints(participants: Iterable[str], terms: Iterable[str] = ()) -> 
     hints: list[str] = []
     seen: set[str] = set()
     for raw in [*participants, *terms]:
-        text = _clean(raw)
+        text = clean_hint(raw)
         if text is None or text.casefold() in seen:
             continue
         seen.add(text.casefold())

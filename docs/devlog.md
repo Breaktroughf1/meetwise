@@ -47,3 +47,4 @@ One line per working session: `- YYYY-MM-DD — Done: … | Next: … | Blocked:
 - 2026-11-14 · PLAN · Roadmap approved (PLAN-01): Render + Vercel + Supabase, paid AI at M7, Resend, Gemini embeddings; CLAUDE.md now points at the roadmap
 - 2026-11-14 · STT-05 · Participant names sent as AssemblyAI word hints (pure, bounded builder; unit + provider + worker integration tests); custom-terms field awaits an FSD S-04 change (#28)
 - 2026-11-14 · NFR-08 · Coverage in CI: backend unit 73% (floor 70), full suite 89% (floor 85), frontend lines 81% (floor 75); pytest-cov + @vitest/coverage-v8 (MIT, dev only); fixed vitest args being swallowed by `pnpm test --` (#30)
+- 2026-11-14 · STT-05 · Custom names and terms: FSD S-04 field (audio only), meetings.vocabulary (migration 0009, ≤ 50), strict API validation (E-GEN-03 terms, before the upload is read), worker sends names then terms; 275 backend / 73 frontend tests, full-flow 27/27 (#28)

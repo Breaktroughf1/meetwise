@@ -7,7 +7,15 @@ import { z } from 'zod'
 import { Alert, Button, Checkbox, TextField } from '../../components/ui'
 import { ApiError, createMeeting, getHealth } from '../../lib/api'
 import { addDays, isoDate } from '../../lib/dates'
-import { CONSENT_LABEL, LIMITS, PROVIDER_NOTICE, PROVIDER_NOTICE_FREE } from '../../lib/messages'
+import {
+  CONSENT_LABEL,
+  LIMITS,
+  PROVIDER_NOTICE,
+  PROVIDER_NOTICE_FREE,
+  TERMS_HELP,
+  TERMS_INVALID,
+} from '../../lib/messages'
+import { parseTerms, termsAreValid } from '../../lib/vocabulary'
 import {
   checkAudioFile,
   checkDuration,
@@ -31,6 +39,7 @@ const schema = z.object({
     .min(1, 'Choose the meeting date.')
     .refine((d) => d <= isoDate(addDays(new Date(), 1)), 'The date can be at most tomorrow.'),
   participants: z.array(z.string()).max(20),
+  terms: z.string().max(5000, TERMS_INVALID).refine((v) => termsAreValid(parseTerms(v)), TERMS_INVALID),
   consent: z.literal(true, { error: 'Please confirm before uploading.' }),
   text: z.string().max(LIMITS.transcriptChars, 'This text is too long.').optional(),
 })
@@ -52,11 +61,12 @@ export function NewMeetingPage() {
     register,
     control,
     handleSubmit,
+    setValue,
     formState: { errors, isValid },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     mode: 'onChange',
-    defaultValues: { title: '', meetingDate: isoDate(new Date()), participants: [], text: '' },
+    defaultValues: { title: '', meetingDate: isoDate(new Date()), participants: [], terms: '', text: '' },
   })
   const text = useWatch({ control, name: 'text' }) ?? ''
 
@@ -67,6 +77,7 @@ export function NewMeetingPage() {
           title: values.title.trim(),
           meetingDate: values.meetingDate,
           participants: values.participants,
+          terms: parseTerms(values.terms),
           sourceType: source,
           consent: values.consent === true,
           file,
@@ -102,6 +113,7 @@ export function NewMeetingPage() {
 
   function switchSource(next: Source) {
     setSource(next)
+    if (next !== 'audio') setValue('terms', '', { shouldValidate: true }) // audio only (FSD S-04)
     setFile(null)
     setFileError(null)
     if (fileInput.current) fileInput.current.value = ''
@@ -236,6 +248,27 @@ export function NewMeetingPage() {
                 {fileError}
               </p>
             )}
+          </div>
+        )}
+
+        {source === 'audio' && (
+          <div>
+            <label htmlFor="terms" className="block text-sm font-medium text-slate-800">
+              Names and terms (optional)
+            </label>
+            <textarea
+              id="terms"
+              rows={3}
+              aria-describedby="terms-hint"
+              aria-invalid={errors.terms ? true : undefined}
+              placeholder={'Supabase, FastAPI\nAnita Menon'}
+              className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+              {...register('terms')}
+            />
+            <p id="terms-hint" className="mt-1 text-xs text-slate-500">
+              {TERMS_HELP} One per line or separated by commas.
+            </p>
+            {errors.terms && <p className="mt-1 text-sm text-red-700">⚠ {errors.terms.message}</p>}
           </div>
         )}
 

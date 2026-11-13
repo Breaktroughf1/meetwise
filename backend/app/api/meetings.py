@@ -41,6 +41,7 @@ from app.services.file_validation import (
 from app.services.malware_scan import ScanUnavailable, scan_bytes
 from app.services.processing import RUNNING
 from app.services.storage import Storage, StorageError, get_storage, owned_path
+from app.services.stt_hints import MAX_HINTS, clean_hint
 from app.services.transcript_text import parse_transcript_text
 
 router = APIRouter(prefix="/meetings", tags=["meetings"])
@@ -51,6 +52,23 @@ AUDIO_CONTENT_TYPE = {"mp3": "audio/mpeg", "wav": "audio/wav", "m4a": "audio/mp4
 
 def today_ist() -> date:
     return datetime.now(IST).date()
+
+
+def _clean_terms(raw: list[str]) -> list[str]:
+    """STT-05 names and terms (FSD S-04): strict, so the user learns about entries that would
+    otherwise be dropped from the transcription hints."""
+    terms: list[str] = []
+    for entry in raw:
+        if not entry.strip():
+            continue
+        text = clean_hint(entry)
+        if text is None:
+            raise AppError("E-GEN-03", 422, fields=["terms"])
+        if text.casefold() not in {t.casefold() for t in terms}:
+            terms.append(text)
+    if len(terms) > MAX_HINTS:
+        raise AppError("E-GEN-03", 422, fields=["terms"])
+    return terms
 
 
 def _clean_participants(raw: list[str]) -> list[str]:
@@ -97,6 +115,7 @@ async def create_meeting(
     source_type: Annotated[Literal["audio", "transcript_file", "pasted_text"], Form()],
     consent: Annotated[bool, Form()] = False,
     participants: Annotated[list[str] | None, Form()] = None,
+    terms: Annotated[list[str] | None, Form()] = None,
     text: Annotated[str | None, Form()] = None,
     file: Annotated[UploadFile | None, File()] = None,
     user: CurrentUser = Depends(get_current_user),
@@ -112,6 +131,8 @@ async def create_meeting(
     if meeting_date > today_ist() + timedelta(days=1):  # BR-07
         raise AppError("E-GEN-03", 422, fields=["meeting_date"])
     names = _clean_participants(participants or [])
+    # STT-05 names and terms: audio only (FSD S-04); checked before reading any upload.
+    vocabulary = _clean_terms(terms or []) if source_type == "audio" else []
 
     meeting_id = uuid.uuid4()
     row: dict[str, object] = {
@@ -142,6 +163,7 @@ async def create_meeting(
             "duration_seconds": round(seconds) if seconds else None,
             "status": "draft",
         }
+        row["vocabulary"] = vocabulary
         audio = (path, data, AUDIO_CONTENT_TYPE[ext])
     elif source_type == "transcript_file":
         if file is None or not file.filename:

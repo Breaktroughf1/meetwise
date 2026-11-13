@@ -37,6 +37,7 @@ class Meeting(Base):
     title: Mapped[str]
     meeting_date: Mapped[date]
     participants: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list)
+    vocabulary: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list)  # STT-05 terms
     source_type: Mapped[str] = mapped_column(SOURCE_TYPE)
     file_path: Mapped[str | None]
     original_filename: Mapped[str | None]

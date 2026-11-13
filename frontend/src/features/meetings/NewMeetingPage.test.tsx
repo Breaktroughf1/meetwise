@@ -21,6 +21,11 @@ vi.mock('../../lib/api', async (orig) => {
   }
 })
 
+vi.mock('./fileChecks', async (orig) => ({
+  ...(await orig<typeof import('./fileChecks')>()),
+  readAudioDuration: () => Promise.resolve(60), // jsdom cannot decode audio
+}))
+
 beforeEach(() => {
   vi.clearAllMocks()
   setSession(fakeSession)
@@ -79,6 +84,38 @@ test('paste flow needs consent, then uploads and opens the meeting (TC-09)', asy
     consent: true,
     text: 'Priya: hello',
   })
+})
+
+test('audio: names and terms are optional, validated and sent (STT-05)', async () => {
+  createMeeting.mockResolvedValue({ id: 'm2', status: 'uploaded' })
+  const user = await open()
+  await user.type(screen.getByLabelText('Title'), 'Sprint planning')
+  await user.upload(
+    document.querySelector('input[type=file]') as HTMLInputElement,
+    new File(['ID3'], 'demo.mp3', { type: 'audio/mpeg' }),
+  )
+  await user.click(screen.getByLabelText(/Everyone in this recording knows/))
+  const terms = screen.getByLabelText('Names and terms (optional)')
+  const submit = screen.getByRole('button', { name: 'Upload and process' })
+  await user.type(terms, 'one two three four five six seven')
+  expect(await screen.findByText(/Use up to 50 names or terms/)).toBeInTheDocument()
+  expect(submit).toBeDisabled()
+  await user.clear(terms)
+  await user.type(terms, 'Supabase, FastAPI{Enter}Anita Menon')
+  await waitFor(() => expect(submit).toBeEnabled())
+  await user.click(submit)
+  await waitFor(() => expect(createMeeting).toHaveBeenCalled())
+  expect(createMeeting.mock.calls[0]![0]).toMatchObject({
+    sourceType: 'audio',
+    terms: ['Supabase', 'FastAPI', 'Anita Menon'],
+  })
+})
+
+test('names and terms are only offered for audio', async () => {
+  const user = await open()
+  expect(screen.getByLabelText('Names and terms (optional)')).toBeInTheDocument()
+  await user.click(screen.getByRole('radio', { name: 'Paste text' }))
+  expect(screen.queryByLabelText('Names and terms (optional)')).not.toBeInTheDocument()
 })
 
 test('shows the server error message', async () => {

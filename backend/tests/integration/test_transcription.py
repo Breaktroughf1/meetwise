@@ -17,7 +17,10 @@ pytestmark = pytest.mark.asyncio
 
 
 async def make_audio_meeting(
-    user_id: uuid.UUID, storage: MemoryStorage, participants: list[str] | None = None
+    user_id: uuid.UUID,
+    storage: MemoryStorage,
+    participants: list[str] | None = None,
+    vocabulary: list[str] | None = None,
 ) -> uuid.UUID:
     mid = uuid.uuid4()
     path = f"{user_id}/{mid}/a.mp3"
@@ -34,6 +37,7 @@ async def make_audio_meeting(
                 status="uploaded",
                 consent_confirmed_at=datetime.now(UTC),
                 participants=participants or [],
+                vocabulary=vocabulary or [],
             )
         )
     return mid
@@ -125,9 +129,11 @@ class RecordingSTT(FakeTranscriptionProvider):
 async def test_participants_are_sent_as_word_hints(two_users) -> None:  # STT-05
     a, b = two_users
     storage = MemoryStorage()
-    with_names = await make_audio_meeting(a, storage, participants=["Priya", "Ravi", "priya"])
+    with_names = await make_audio_meeting(
+        a, storage, participants=["Priya", "Ravi", "priya"], vocabulary=["Supabase", "ravi"]
+    )
     without = await make_audio_meeting(b, storage)
     stt = RecordingSTT()
     await process_meeting(with_names, stt=stt, storage=storage, analyze_step=no_analysis)
     await process_meeting(without, stt=stt, storage=storage, analyze_step=no_analysis)
-    assert stt.hints == [["Priya", "Ravi"], None]
+    assert stt.hints == [["Priya", "Ravi", "Supabase"], None]  # names first, then terms
