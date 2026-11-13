@@ -47,7 +47,7 @@ Layout: a left sidebar (Dashboard, Meetings, My Tasks, Settings) that collapses 
 | Participants | Optional tag input, up to 20 names (each ≤ 60 characters) |
 | Input type | Segmented control: **Audio file** · **Transcript file** · **Paste text** |
 | File drop zone | Drag-and-drop or browse. Shows accepted formats and limits: "MP3, WAV, M4A up to 50 MB and 60 minutes" (demo: 25 MB / 30 min) or "TXT, DOCX, VTT, SRT up to 2 MB" (demo: TXT) |
-| Provider notice | "Audio is transcribed by AssemblyAI and analysed by Google Gemini (paid API; your content is not used to train their models)." Links to the privacy notice |
+| Provider notice | "Audio is transcribed by AssemblyAI and analysed by Google Gemini (paid API; your content is not used to train their models)." Links to the privacy notice. With `GEMINI_TIER=free` (AI-03, MVP/college only): "Audio is transcribed by AssemblyAI and analysed by Google Gemini on its free tier: Google may use this content to improve its products. Use sample recordings, or recordings everyone has agreed to share." (also on the Privacy page) |
 | Consent checkbox | Required (ING-06) |
 | Submit | "Upload and process"; disabled until valid; shows upload progress with Cancel |
 

@@ -1,13 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState, type DragEvent } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { Link, useNavigate } from 'react-router'
 import { z } from 'zod'
 import { Alert, Button, Checkbox, TextField } from '../../components/ui'
-import { ApiError, createMeeting } from '../../lib/api'
+import { ApiError, createMeeting, getHealth } from '../../lib/api'
 import { addDays, isoDate } from '../../lib/dates'
-import { CONSENT_LABEL, LIMITS, PROVIDER_NOTICE } from '../../lib/messages'
+import { CONSENT_LABEL, LIMITS, PROVIDER_NOTICE, PROVIDER_NOTICE_FREE } from '../../lib/messages'
 import {
   checkAudioFile,
   checkDuration,
@@ -37,6 +37,8 @@ const schema = z.object({
 type FormValues = z.input<typeof schema>
 
 export function NewMeetingPage() {
+  // Same query as the app shell; tells us whether Gemini runs on its free tier (AI-03).
+  const health = useQuery({ queryKey: ['health'], queryFn: getHealth, staleTime: 5 * 60_000 })
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const fileInput = useRef<HTMLInputElement>(null)
@@ -238,7 +240,7 @@ export function NewMeetingPage() {
         )}
 
         <Alert kind="info">
-          {PROVIDER_NOTICE}{' '}
+          {health.data?.llm_tier === 'free' ? PROVIDER_NOTICE_FREE : PROVIDER_NOTICE}{' '}
           <Link to="/privacy" target="_blank" rel="noopener noreferrer" className="underline">
             Privacy Notice
           </Link>

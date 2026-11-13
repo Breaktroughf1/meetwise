@@ -17,6 +17,20 @@ def err(code: int) -> errors.APIError:
     return errors.APIError(code, {"error": {"code": code, "status": "X", "message": "m"}})
 
 
+def free_provider(outcomes: list[object]) -> tuple[GeminiProvider, FakeModels]:
+    models = FakeModels(outcomes)
+    client = SimpleNamespace(aio=SimpleNamespace(models=models))
+    p = GeminiProvider(
+        "k",
+        "gemini-main",
+        fallback_model="gemini-lite",
+        tier="free",
+        backoff_s=0,
+        client=client,  # type: ignore[arg-type]
+    )
+    return p, models
+
+
 def provider(
     outcomes: list[object], fallback: str | None = "gemini-lite"
 ) -> tuple[GeminiProvider, FakeModels]:
@@ -134,3 +148,17 @@ def test_quota_metric_survives_truncation() -> None:
 
     detail = safe_api_error(FREE_TIER_429)
     assert detail.startswith(f"429 RESOURCE_EXHAUSTED: [quota: {FREE_METRIC}]")
+
+
+async def test_free_mode_quota_exhaustion_falls_back_without_retrying() -> None:  # AI-03
+    p, models = free_provider([FREE_TIER_429, response()])
+    result = await p.generate_json("S", "U", MeetingAnalysis)
+    assert [c["model"] for c in models.calls] == ["gemini-main", "gemini-lite"]
+    assert result.model == "gemini-lite"
+
+
+async def test_free_mode_both_quotas_exhausted_is_an_outage() -> None:
+    p, models = free_provider([FREE_TIER_429, FREE_TIER_429])
+    with pytest.raises(ProviderError) as exc:
+        await p.generate_json("S", "U", MeetingAnalysis)
+    assert exc.value.code == "E-AI-02" and len(models.calls) == 2
