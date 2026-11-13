@@ -1,14 +1,14 @@
 # MeetWise: project rules for Claude Code
 
 ## Current focus (read first)
-**ACTIVE PLAN: `docs/demo/00-mvp-demo-plan.md`.** The MVP is demoed on **Sat 14 Nov 2026**.
-- Build ONLY what that plan lists in the "IN for 14 Nov" column. If a task needs something from the
-  "CUT" column, stop and ask.
-- Tasks are numbered D-01 … D-15. Each GitHub issue or task brief names one.
-- Demo shortcuts that the plan allows (record each one in `docs/decisions.md` → "Demo debt"):
-  FastAPI BackgroundTasks instead of the jobs-table worker; audio uploaded through the API (≤ 25 MB)
-  instead of signed direct upload; single LLM call, no chunking (≤ 30 min audio); TXT/paste only.
-- These shortcuts are NOT allowed even for the demo: skipping RLS, logging transcript content,
+**ACTIVE PLAN: `docs/17-roadmap-post-beta.md`** (milestones M1–M8 after `v0.1.0-beta.1`, the
+14 Nov 2026 demo build tagged on `main`).
+- Work on the current milestone only; each GitHub sub-issue names its PRD ID (e.g. ING-07, AI-08).
+  Anything outside the milestone: stop and ask.
+- All work lands on `develop` (feature branches merged with `--no-ff`); `main` only moves at a
+  milestone tag, merged and signed by the owner.
+- Open demo debt is listed in `docs/decisions.md` → "Demo debt" and scheduled in the roadmap.
+- These shortcuts are NOT allowed: skipping RLS, logging transcript content,
   committing secrets, letting code invent owners or dates, or using the Gemini free tier with real recordings
   without saying so. (Owner decision AI-03: the free tier is allowed for the MVP and college use only when
   set explicitly with `GEMINI_TIER=free`; the UI then tells users Google may use the content. Production
