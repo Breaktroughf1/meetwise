@@ -1,0 +1,12 @@
+# Optional HTTPS listener (docker/docker-compose.https.yml mounts this file and the certificate).
+server {
+    listen 8443 ssl;
+    http2 on;
+    ssl_certificate     /etc/nginx/certs/localhost.crt;
+    ssl_certificate_key /etc/nginx/certs/localhost.key;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+    ssl_session_cache shared:meetwise_tls:1m;
+    ssl_session_tickets off;
+    include /etc/nginx/conf.d/meetwise-locations.inc;
+}

@@ -15,6 +15,7 @@ from datetime import UTC, date, datetime
 from sqlalchemy import insert, select, text
 
 from app.core.db import get_engine, service_session
+from app.core.logging import configure_logging
 from app.models import Meeting, TranscriptSegment
 from app.services.processing import process_meeting
 from app.services.providers.fake import DEMO_TRANSCRIPT
@@ -59,6 +60,7 @@ async def seed(email: str, meeting_date: date) -> None:
                 )
             )
 
+    configure_logging()  # failure details (metadata only) appear as JSON lines
     await process_meeting(meeting_id)
     async with service_session() as s:
         status, code = (

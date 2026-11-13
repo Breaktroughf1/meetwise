@@ -27,6 +27,11 @@ def request(url: str, method: str = "GET", headers: dict[str, str] | None = None
         return err.code, {k.lower(): v for k, v in err.headers.items()}, err.read()
 
 
+def origin(url: str) -> str:
+    scheme, _, rest = url.partition("://")
+    return f"{scheme}://{rest.split('/', 1)[0]}"
+
+
 def check(ok: bool, label: str) -> None:
     RESULTS.append((ok, label))
 
@@ -45,7 +50,8 @@ def main() -> int:
     health = json.loads(body or b"{}") if status == 200 else {}
     check(status == 200 and health.get("status") == "ok", "API health is ok")
     check(health.get("dependencies", {}).get("database") == "ok", "API reaches the database")
-    check("server" not in headers, "API sends no server banner")
+    # A bare "nginx" (server_tokens off, single-origin proxy) reveals no version or app stack.
+    check(headers.get("server", "") in ("", "nginx"), "API sends no server version banner")
     for name, expected in [
         ("content-security-policy", "default-src 'none'"),
         ("x-content-type-options", "nosniff"),
@@ -77,10 +83,20 @@ def main() -> int:
         "script-src 'self'" in csp and "require-trusted-types-for 'script'" in csp,
         "frontend CSP with Trusted Types",
     )
-    check(
-        api.split("://", 1)[-1].split("/")[0] in csp or "*.onrender.com" in csp,
-        "frontend CSP allows the API host",
-    )
+    web_health = request(f"{web}/api/health")
+    proxied = web_health[0] == 200 and web_health[2].startswith(b"{")  # JSON, not the SPA fallback
+    same_origin = origin(api) == origin(web) or proxied
+    if same_origin:
+        # Single origin (Docker web nginx proxies /api and /auth/v1): nothing else may be allowed.
+        connect = next((d for d in csp.split(";") if d.strip().startswith("connect-src")), "")
+        extra = [src for src in connect.split()[1:] if src != "'self'" and "sentry.io" not in src]
+        check("'self'" in connect and not extra, "frontend CSP connects to its own origin only")
+        check(request(f"{web}/auth/v1/health")[0] == 200, "web origin proxies the auth service")
+    else:
+        check(
+            api.split("://", 1)[-1].split("/")[0] in csp or "*.onrender.com" in csp,
+            "frontend CSP allows the API host",
+        )
     status, _, body = request(f"{web}/meetings/some-id")
     check(status == 200 and b'id="root"' in body, "frontend SPA routes resolve")
 

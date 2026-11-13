@@ -11,6 +11,7 @@ import type {
   TaskStatus,
 } from './types'
 
+// An empty VITE_API_BASE_URL means same origin: requests go to /api/... on the page's own host.
 const BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000').replace(/\/$/, '')
 
 export class ApiError extends Error {
@@ -79,6 +80,11 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}, retried 
       /* non-JSON error */
     }
     const e = body.error ?? {}
+    if (res.status === 403 && e.code === 'E-AUTH-05') {
+      // Two-step verification was turned on elsewhere: refreshing loads the current factors and
+      // the route guard then sends the user to /mfa (RR-5).
+      await supabase.auth.refreshSession()
+    }
     throw new ApiError(
       res.status,
       e.code ?? 'E-GEN-01',
@@ -91,7 +97,12 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}, retried 
   return (await res.json()) as T
 }
 
-export type Health = { status: string; version: string; mode?: 'demo' | 'live' }
+export type Health = {
+  status: string
+  version: string
+  mode?: 'demo' | 'live'
+  llm_tier?: 'free' | 'paid' | null
+}
 
 export function getHealth(): Promise<Health> {
   return apiFetch<Health>('/api/health')

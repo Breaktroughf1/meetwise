@@ -1,0 +1,28 @@
+# Opt-in malware scanning of uploads (RR-5):  ./meetwise up --scan   (off again: --no-scan)
+# ClamAV (GPL-2.0, run as a separate service; MeetWise only talks to it over clamd's TCP
+# protocol). The first start downloads the signature database (~300 MB) and needs ~1.5 GB RAM.
+# While enabled the API fails closed: if clamd is down, uploads are refused (E-GEN-04).
+services:
+  clamav:
+    image: clamav/clamav:1.4@sha256:cbc30de94b6e9b33ac14136ff45306cee02a1f9ae522394a3cc5b9215d1affe9
+    restart: unless-stopped
+    volumes:
+      - clamav-db:/var/lib/clamav
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 15s
+      timeout: 10s
+      retries: 40
+      start_period: 300s
+    # No published port: only the API reaches clamd on the Docker network.
+
+  api:
+    environment: { MALWARE_SCAN_ENABLED: "true", CLAMD_HOST: clamav, CLAMD_PORT: "3310" }
+    depends_on:
+      clamav: { condition: service_healthy }
+
+  worker:
+    environment: { MALWARE_SCAN_ENABLED: "true", CLAMD_HOST: clamav, CLAMD_PORT: "3310" }
+
+volumes:
+  clamav-db:

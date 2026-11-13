@@ -18,7 +18,7 @@ x-app-env: &app-env
 
 services:
   db:
-    image: postgres:16-alpine
+    image: postgres:16-alpine@sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139
     restart: unless-stopped
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run docker/gen_env.py first}
@@ -35,14 +35,15 @@ services:
       start_period: 20s
 
   auth:
-    image: supabase/gotrue:v2.180.0
+    image: supabase/gotrue:v2.180.0@sha256:1f378d415f670d59c7c2e52e244da6f0d486321998c6a6485e109efaeaba51ac
     restart: unless-stopped
     depends_on:
       db: { condition: service_healthy }
     environment:
       GOTRUE_API_HOST: 0.0.0.0
       PORT: "9999"
-      API_EXTERNAL_URL: http://127.0.0.1:54321/auth/v1
+      # Links in auth emails go through the app's single origin (web nginx -> gateway -> auth).
+      API_EXTERNAL_URL: ${SITE_URL:-http://localhost:5173}/auth/v1
       GOTRUE_DB_DRIVER: postgres
       GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${POSTGRES_PASSWORD}@db:5432/postgres?search_path=auth
       DB_NAMESPACE: auth
@@ -51,7 +52,7 @@ services:
       GOTRUE_DISABLE_SIGNUP: "false"
       GOTRUE_JWT_SECRET: ${JWT_SECRET}
       GOTRUE_JWT_AUD: authenticated
-      GOTRUE_JWT_EXP: "3600"
+      GOTRUE_JWT_EXP: "900"              # 15-minute access tokens; supabase-js refreshes them (RR-7)
       GOTRUE_JWT_ISSUER: http://127.0.0.1:54321/auth/v1
       GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
       GOTRUE_JWT_ADMIN_ROLES: service_role
@@ -69,8 +70,22 @@ services:
       GOTRUE_MAILER_SUBJECTS_RECOVERY: Reset your MeetWise password
       GOTRUE_MAILER_OTP_EXP: "3600"          # email links valid for 1 hour (AUTH-03)
       GOTRUE_SECURITY_REFRESH_TOKEN_ROTATION_ENABLED: "true"
+      # A rotated refresh token is accepted again only within 10 s (parallel tabs); later reuse
+      # is treated as theft and revokes the session family.
+      GOTRUE_SECURITY_REFRESH_TOKEN_REUSE_INTERVAL: "10"
+      # Server-side session limits (RR-7): ended after 7 days without use, 30 days at most.
+      GOTRUE_SESSIONS_INACTIVITY_TIMEOUT: "168h"
+      GOTRUE_SESSIONS_TIMEBOX: "720h"
       GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: "false"
       GOTRUE_PASSWORD_MIN_LENGTH: "10"    # FSD S-01
+      # RR-5: refuse passwords found in known breaches (Have I Been Pwned range API: only the
+      # first 5 hex characters of the SHA-1 hash leave the machine). Fails open if unreachable.
+      GOTRUE_PASSWORD_HIBP_ENABLED: ${PASSWORD_HIBP_ENABLED:-true}
+      GOTRUE_PASSWORD_HIBP_FAIL_CLOSED: "false"
+      # RR-5: TOTP two-step verification (authenticator apps).
+      GOTRUE_MFA_TOTP_ENROLL_ENABLED: "true"
+      GOTRUE_MFA_TOTP_VERIFY_ENABLED: "true"
+      GOTRUE_MFA_MAX_ENROLLED_FACTORS: "3"
     healthcheck:
       # 127.0.0.1, not localhost: the services listen on IPv4 only, and on hosts with IPv6
       # "localhost" can resolve to ::1 inside the container (healthcheck then always fails).
@@ -81,7 +96,7 @@ services:
       start_period: 30s
 
   storage:
-    image: supabase/storage-api:v1.28.0
+    image: supabase/storage-api:v1.28.0@sha256:2c46eca5d81840cc48dc430971571d18001d85321cdfb7311d895c97212d922d
     restart: unless-stopped
     depends_on:
       db: { condition: service_healthy }
@@ -113,12 +128,12 @@ services:
       start_period: 60s   # first start runs the storage schema migrations
 
   mailpit:  # local mail catcher for confirmation and password-reset emails; MIT licence
-    image: axllent/mailpit:v1.27
+    image: axllent/mailpit:v1.27@sha256:e22dce5b36f93c77082e204a3942fb6b283b7896e057458400a4c88344c3df68
     restart: unless-stopped
     ports: ["127.0.0.1:54324:8025"]
 
   migrate:
-    image: postgres:16-alpine
+    image: postgres:16-alpine@sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139
     depends_on:
       auth: { condition: service_healthy }
       storage: { condition: service_healthy }
@@ -132,7 +147,7 @@ services:
     restart: "no"
 
   gateway:
-    image: kong:2.8.1
+    image: kong:2.8.1@sha256:1b53405d8680a09d6f44494b7990bf7da2ea43f84a258c59717d4539abf09f6d
     restart: unless-stopped
     depends_on:
       auth: { condition: service_healthy }
@@ -146,6 +161,17 @@ services:
       KONG_PLUGINS: cors,rate-limiting,request-termination
       KONG_NGINX_PROXY_PROXY_BUFFER_SIZE: 160k
       KONG_NGINX_PROXY_PROXY_BUFFERS: 64 160k
+      # Browser traffic arrives via the web nginx, which overwrites X-Forwarded-For with the real
+      # client address; trust it only from the private Docker network so per-IP limits still work.
+      KONG_TRUSTED_IPS: 172.16.0.0/12,10.0.0.0/8,192.168.0.0/16
+      KONG_REAL_IP_HEADER: X-Forwarded-For
+      KONG_REAL_IP_RECURSIVE: "off"
+    healthcheck:
+      test: ["CMD", "kong", "health"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
     volumes:
       - ./gateway/kong.yml:/kong/kong.yml:ro
 
@@ -188,6 +214,7 @@ services:
     environment:
       <<: *app-env
       WORKER_ENABLED: "true"
+      DB_APPLICATION_NAME: meetwise-worker
     healthcheck:
       test: ["CMD", "python", "-c", "import time,sys,pathlib; p=pathlib.Path('/tmp/meetwise-worker.alive'); sys.exit(0 if p.exists() and time.time()-int(p.read_text())<30 else 1)"]
       interval: 5s
@@ -206,18 +233,18 @@ services:
       network: ${BUILD_NETWORK:-default}
       secrets: [ca_bundle]
       args:
-        VITE_API_BASE_URL: http://localhost:8000
-        VITE_SUPABASE_URL: http://127.0.0.1:54321
+        VITE_API_BASE_URL: ""     # same origin (/api via the web nginx)
+        VITE_SUPABASE_URL: ""     # same origin (/auth/v1 via the web nginx)
         VITE_SUPABASE_ANON_KEY: ${ANON_KEY}
         VITE_SENTRY_DSN: ${VITE_SENTRY_DSN:-}
     image: meetwise-web:local
     restart: unless-stopped
     depends_on:
       api: { condition: service_healthy }
+      gateway: { condition: service_healthy }
     environment:
-      API_ORIGIN: http://localhost:8000
-      AUTH_ORIGIN: http://127.0.0.1:54321
       SENTRY_ORIGIN: ${SENTRY_ORIGIN:-}
+      HSTS_VALUE: ""              # set by docker-compose.https.yml only for real hostnames
     ports: ["127.0.0.1:5173:8080"]
     read_only: true
     tmpfs: ["/tmp:uid=101,gid=101", "/var/cache/nginx:uid=101,gid=101", "/etc/nginx/conf.d:uid=101,gid=101"]

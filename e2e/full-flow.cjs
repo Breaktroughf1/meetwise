@@ -1,11 +1,10 @@
 // Full-feature browser test of the demo build (all D-01..D-15 features + security checks).
-// Needs: Docker stack up, API on :8000 (fake providers), production build served on :5173 with
-// the CSP header (python3 -I e2e/serve_csp.py frontend/dist), and Playwright (Apache-2.0).
+// Needs: the Docker stack (./meetwise up, fake providers): the web container on :5173 serves the
+// production build with the real CSP and proxies /api and /auth/v1. Playwright (Apache-2.0).
 // Usage: node e2e/full-flow.cjs <out-dir> fixtures/transcripts/demo-sprint-planning.txt <file.mp3> "$PWD"
 const { chromium } = require('playwright');
 const fs = require('fs'); const path = require('path'); const { execSync } = require('child_process');
 const [dir, fixture, mp3, repo] = process.argv.slice(2);
-const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self' http://localhost:8000 http://127.0.0.1:54321; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'";
 const results = []; const errors = [];
 const ok = (name) => { results.push('PASS ' + name); };
 function psql(sql) { return execSync(`docker compose -f ${repo}/docker/docker-compose.yml exec -T db psql -q -t -A -U postgres -d postgres -c "${sql}"`).toString().trim(); }
@@ -43,6 +42,18 @@ async function createMeeting(p, title, mode, payload) {
 (async () => {
   const browser = await chromium.launch();
   const A = await newUser(browser, 'usera'); ok('register with 18+ gate, lands on dashboard');
+  {
+    // RR-7: tab-scoped session (sessionStorage only) with a 15-minute access token.
+    const where = await A.p.evaluate(() => {
+      const find = (st) => Object.keys(st).find((k) => k.startsWith('sb-') && k.endsWith('-auth-token'));
+      const key = find(sessionStorage);
+      const token = key ? JSON.parse(sessionStorage.getItem(key)).access_token : '';
+      const claims = token ? JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) : {};
+      return { inSession: !!key, inLocal: !!find(localStorage), lifetime: claims.exp - claims.iat };
+    });
+    if (!where.inSession || where.inLocal || where.lifetime !== 900) throw new Error('session storage/lifetime: ' + JSON.stringify(where));
+    ok('session is tab-scoped (sessionStorage) with a 15-minute access token');
+  }
   const p = A.p;
   await p.getByRole('button', { name: 'Sign out' }).click();
   await p.getByLabel('Email').fill(A.email); await p.getByLabel('Password').fill('wrong-password-1');
