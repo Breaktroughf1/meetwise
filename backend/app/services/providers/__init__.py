@@ -23,6 +23,7 @@ def get_llm_provider(settings: Settings) -> LLMProvider:
         return GeminiProvider(
             settings.gemini_api_key.get_secret_value(),
             settings.llm_model,
+            fallback_model=settings.llm_fallback_model or None,
             request_timeout_s=settings.llm_request_timeout_s,
         )
     from app.services.providers.fake import FakeLLMProvider
