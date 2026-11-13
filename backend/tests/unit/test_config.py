@@ -108,3 +108,39 @@ def test_secrets_never_appear_in_repr() -> None:  # audit v2
     ):
         assert secret not in text
     assert s.async_database_url == "postgresql+asyncpg://u:db-pass-123@h/db"
+
+
+# ---------- staging: the hosted beta before the pilot (PLAN-01 Q2, AI-03) ----------
+
+STAGING = {**PROD, "app_env": "staging"}
+
+
+def test_staging_allows_the_free_gemini_tier() -> None:
+    s = Settings(**{**STAGING, "gemini_tier": "free"})
+    assert s.hardened and s.app_env == "staging"
+
+
+@pytest.mark.parametrize(
+    ("override", "message"),
+    [
+        ({"stt_provider": "fake"}, "fake providers"),
+        ({"frontend_origin": "http://meetwise.example"}, "https://"),
+        ({"supabase_url": "http://ref.supabase.co"}, "SUPABASE_URL"),
+    ],
+)
+def test_staging_keeps_every_other_production_guard(override, message) -> None:
+    with pytest.raises(ValidationError, match=message):
+        Settings(**{**STAGING, **override})
+
+
+def test_hosted_environments_disable_api_docs_and_send_hsts() -> None:
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+
+    for env in (PROD, {**STAGING, "gemini_tier": "free"}):
+        settings = Settings(**{**env, "api_docs": True})
+        client = TestClient(create_app(settings))
+        assert client.get("/openapi.json").status_code == 404
+        assert "max-age" in client.get("/api/health").headers["strict-transport-security"]
+    assert not Settings(_env_file=None).hardened

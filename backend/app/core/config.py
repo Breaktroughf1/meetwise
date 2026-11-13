@@ -10,7 +10,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    app_env: Literal["development", "test", "production"] = "development"
+    # staging = the hosted beta before the pilot: production rules, but the Gemini free tier is
+    # allowed (PLAN-01 Q2, AI-03; the UI then says so). production requires paid tiers (PRV-05).
+    app_env: Literal["development", "test", "staging", "production"] = "development"
     frontend_origin: str = "http://localhost:5173"  # comma-separated list allowed
 
     supabase_url: str = "http://127.0.0.1:54321"
@@ -83,19 +85,26 @@ class Settings(BaseSettings):
                 return "postgresql+asyncpg://" + url[len(prefix) :]
         return url
 
+    @property
+    def hardened(self) -> bool:
+        """Hosted environments: no API explorer, HSTS on, strict config guards."""
+        return self.app_env in ("staging", "production")
+
     @model_validator(mode="after")
     def _production_guards(self) -> "Settings":
-        """PRV-05 / TC-30: production must use paid AI tiers and real providers."""
-        if self.app_env == "production":
-            if self.gemini_tier != "paid":
-                raise ValueError("APP_ENV=production requires GEMINI_TIER=paid (PRV-05)")
+        """PRV-05 / TC-30: hosted environments use real providers and https; production also
+        requires the paid AI tier (staging may use the free tier with the honest notice)."""
+        if self.app_env == "production" and self.gemini_tier != "paid":
+            raise ValueError("APP_ENV=production requires GEMINI_TIER=paid (PRV-05)")
+        if self.hardened:
+            env = f"APP_ENV={self.app_env}"
             if self.stt_provider == "fake" or self.llm_provider == "fake":
-                raise ValueError("APP_ENV=production cannot use the fake providers (PRV-05)")
+                raise ValueError(f"{env} cannot use the fake providers (PRV-05)")
             bad = [o for o in self.cors_origins if o == "*" or not o.startswith("https://")]
             if bad or not self.cors_origins:
-                raise ValueError("APP_ENV=production needs FRONTEND_ORIGIN as https:// origins")
+                raise ValueError(f"{env} needs FRONTEND_ORIGIN as https:// origins")
             if not self.supabase_url.startswith("https://"):
-                raise ValueError("APP_ENV=production needs an https:// SUPABASE_URL")
+                raise ValueError(f"{env} needs an https:// SUPABASE_URL")
         return self
 
 
