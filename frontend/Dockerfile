@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e
 # MeetWise web image: static production build served by unprivileged nginx.
 # Optional build secret `ca_bundle`: see backend/Dockerfile.
-FROM node:22-alpine@sha256:0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202 AS build
+FROM node:25-alpine@sha256:bdf2cca6fe3dabd014ea60163eca3f0f7015fbd5c7ee1b0e9ccb4ced6eb02ef4 AS build
 WORKDIR /web
 COPY frontend/package.json frontend/pnpm-lock.yaml ./
 RUN --mount=type=secret,id=ca_bundle,required=false \
@@ -16,7 +16,7 @@ ARG VITE_SUPABASE_ANON_KEY
 ARG VITE_SENTRY_DSN=""
 RUN pnpm build
 
-FROM nginxinc/nginx-unprivileged:1.27-alpine@sha256:65e3e85dbaed8ba248841d9d58a899b6197106c23cb0ff1a132b7bfe0547e4c0
+FROM nginxinc/nginx-unprivileged:1.31-alpine@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e
 COPY frontend/nginx/default.conf.template frontend/nginx/meetwise-locations.inc.template /etc/nginx/templates/
 COPY --from=build /web/dist /usr/share/nginx/html
 EXPOSE 8080
