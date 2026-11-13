@@ -14,7 +14,7 @@ Proves the AssemblyAI and Gemini keys and the analysis prompt work before app co
     uv run smoke.py ../fixtures/audio/demo-sprint-planning.m4a --date 2026-11-14
     uv run smoke.py ../fixtures/transcripts/demo-sprint-planning.txt --dry-run   # no API calls
 
-Keys come from spike/.env (git-ignored; copy .env.example). Output: notes JSON, latency, tokens.
+Keys come from spike/.env or backend/.env (both git-ignored). Output: notes JSON, latency, tokens.
 This is a local developer tool: it prints notes to *your* terminal and logs nothing elsewhere.
 """
 
@@ -75,13 +75,16 @@ SPEAKER_LINE = re.compile(r"^([A-Za-z][A-Za-z'-]*(?: [A-Za-z][A-Za-z'-]*){0,2}):
 
 
 def load_env() -> None:
-    env = HERE / ".env"
-    if not env.exists():
-        return
-    for line in env.read_text().splitlines():
-        if "=" in line and not line.lstrip().startswith("#"):
-            k, _, v = line.partition("=")
-            os.environ.setdefault(k.strip(), v.split(" #")[0].strip())
+    """spike/.env first, then backend/.env (the app's keys), without overriding the shell."""
+    for env in (HERE / ".env", HERE.parent / "backend" / ".env"):
+        if not env.exists():
+            continue
+        for line in env.read_text().splitlines():
+            if "=" in line and not line.lstrip().startswith("#"):
+                k, _, v = line.partition("=")
+                value = v.split(" #")[0].strip().strip('"').strip("'")
+                if value:
+                    os.environ.setdefault(k.strip(), value)
 
 
 def read_transcript(path: Path) -> list[Segment]:
@@ -100,7 +103,9 @@ def read_transcript(path: Path) -> list[Segment]:
 def transcribe(path: Path) -> tuple[list[Segment], float]:
     import httpx
 
-    key = os.environ["ASSEMBLYAI_API_KEY"]
+    key = os.environ.get("ASSEMBLYAI_API_KEY") or ""
+    if not key:
+        raise SystemExit("ASSEMBLYAI_API_KEY is not set (spike/.env, backend/.env or the shell).")
     headers = {"authorization": key}
     t0 = time.perf_counter()
     with httpx.Client(timeout=120, headers=headers) as client:
@@ -172,10 +177,12 @@ def analyse(system: str, user: str) -> tuple[MeetingAnalysis, float, int | None,
     from google import genai
     from google.genai import types
 
+    if not os.environ.get("GEMINI_API_KEY"):
+        raise SystemExit("GEMINI_API_KEY is not set (spike/.env, backend/.env or the shell).")
     client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
     t0 = time.perf_counter()
     res = client.models.generate_content(
-        model=os.environ.get("LLM_MODEL", "gemini-2.5-flash"),
+        model=os.environ.get("LLM_MODEL", "gemini-3.5-flash"),
         contents=user,
         config=types.GenerateContentConfig(
             system_instruction=system,

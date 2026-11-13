@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 import App from '../../App'
 import { authMock, fakeSession, setSession } from '../../test/supabaseMock'
 import { renderApp } from '../../test/render'
+import { jwtWith } from '../../test/fixtures'
 
 vi.mock('../../lib/supabase', async () => {
   const { authMock } = await import('../../test/supabaseMock')
@@ -101,6 +102,33 @@ describe('sign in', () => {
   })
 })
 
+test('"Keep me signed in" is off by default and decides where the session is stored (RR-7)', async () => {
+  authMock.signInWithPassword.mockResolvedValue({ data: { session: fakeSession }, error: null })
+  localStorage.clear()
+  const user = userEvent.setup()
+  renderApp(<App />, '/login')
+  await screen.findByRole('heading', { name: 'Sign in' })
+  const keep = screen.getByLabelText('Keep me signed in on this device')
+  expect(keep).not.toBeChecked()
+  await user.type(screen.getByLabelText('Email'), 'priya@example.test')
+  await user.type(screen.getByLabelText('Password'), 'long-enough-pass')
+  await user.click(keep)
+  await user.click(screen.getByRole('button', { name: 'Sign in' }))
+  await waitFor(() =>
+    expect(authMock.signInWithPassword).toHaveBeenCalledWith({
+      email: 'priya@example.test',
+      password: 'long-enough-pass',
+    }),
+  )
+  expect(localStorage.getItem('meetwise.keepSignedIn')).toBe('1')
+})
+
+test('idle sign-out shows E-AUTH-07 on the sign-in page', async () => {
+  sessionStorage.setItem('meetwise.idleSignedOut', '1')
+  renderApp(<App />, '/login')
+  expect(await screen.findByText('You were signed out after 30 minutes without activity.')).toBeInTheDocument()
+})
+
 test('auth service outage is not reported as a wrong password', async () => {
   authMock.signInWithPassword.mockResolvedValue({ data: {}, error: { status: 502 } })
   const user = userEvent.setup()
@@ -177,4 +205,42 @@ test('shows the demo-mode notice when the API uses simulated providers', async (
   renderApp(<App />, '/settings')
   expect(await screen.findByRole('note')).toHaveTextContent('Demo mode: transcription and notes are simulated')
   vi.unstubAllGlobals()
+})
+
+describe('two-step verification (RR-5)', () => {
+  const mfaSession = (aal: string) => ({
+    access_token: jwtWith({ aal }),
+    user: { id: 'u1', email: 'priya@example.test', factors: [{ id: 'f1', factor_type: 'totp', status: 'verified' }] },
+  })
+
+  test('a password-only session is sent to the code step; a wrong code shows E-AUTH-08', async () => {
+    setSession(mfaSession('aal1'))
+    authMock.mfa.challengeAndVerify.mockResolvedValue({ data: null, error: { status: 422, code: 'mfa_verification_failed' } })
+    const user = userEvent.setup()
+    renderApp(<App />, '/meetings')
+    await screen.findByRole('heading', { name: 'Two-step verification' })
+    expect(screen.getByText('Enter the code from your authenticator app to continue.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Verify' })).toBeDisabled()
+    await user.type(screen.getByLabelText('6-digit code'), '12ab3456')
+    expect(screen.getByLabelText('6-digit code')).toHaveValue('123456')
+    await user.click(screen.getByRole('button', { name: 'Verify' }))
+    expect(authMock.mfa.challengeAndVerify).toHaveBeenCalledWith({ factorId: 'f1', code: '123456' })
+    expect(await screen.findByRole('alert')).toHaveTextContent("That code didn't work.")
+  })
+
+  test('an aal2 session goes straight into the app', async () => {
+    setSession(mfaSession('aal2'))
+    renderApp(<App />, '/mfa')
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Two-step verification' })).not.toBeInTheDocument())
+  })
+
+  test('a breached password at sign-up shows E-AUTH-06', async () => {
+    authMock.signUp.mockResolvedValue({ data: { session: null }, error: { status: 422, code: 'weak_password', reasons: ['pwned'] } })
+    const user = userEvent.setup()
+    renderApp(<App />, '/register')
+    await screen.findByRole('heading', { name: 'Create your account' })
+    await fillRegister(user, { adult: true })
+    await user.click(screen.getByRole('button', { name: 'Create account' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('This password has appeared in a data breach.')
+  })
 })

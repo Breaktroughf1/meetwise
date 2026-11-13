@@ -1,0 +1,24 @@
+# Keeps pinned dependencies current (RR-4). Image digests and lockfiles change only through
+# reviewed pull requests; CI (tests, audits, containers, ZAP) runs on each.
+version: 2
+updates:
+  - package-ecosystem: docker
+    directories: ["/backend", "/frontend"]
+    schedule: { interval: weekly }
+    groups: { base-images: { patterns: ["*"] } }
+  - package-ecosystem: docker-compose
+    directory: /docker
+    schedule: { interval: weekly }
+    groups: { stack-images: { patterns: ["*"] } }
+  - package-ecosystem: uv
+    directory: /backend
+    schedule: { interval: weekly }
+    groups: { python: { patterns: ["*"] } }
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule: { interval: weekly }
+    groups: { frontend: { patterns: ["*"] } }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups: { actions: { patterns: ["*"] } }

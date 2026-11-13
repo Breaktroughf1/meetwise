@@ -9,10 +9,10 @@ them later by changing `.env` values only.
 | `db` | `postgres:16-alpine` | Postgres with Supabase roles (`anon`, `authenticated`, `service_role`, …) | `127.0.0.1:54322` |
 | `auth` | `supabase/gotrue` | Supabase Auth (email/password; email confirmation **off**, DD-06) | via gateway |
 | `storage` | `supabase/storage-api` | File storage (Docker volume). Not public: only the API reaches it | `127.0.0.1:54323` (dev) |
-| `gateway` | `kong:2.8.1` | Public entry for Auth only (`/auth/v1`), rate-limited, CORS locked to the app, admin API blocked | `127.0.0.1:54321` |
-| `api` | `meetwise-api:local` (built) | FastAPI, non-root, read-only filesystem, no capabilities | `127.0.0.1:8000` |
+| `gateway` | `kong:2.8.1` | Auth only (`/auth/v1`), rate-limited per client IP, admin API blocked. The browser reaches it through `web` | `127.0.0.1:54321` (tooling) |
+| `api` | `meetwise-api:local` (built) | FastAPI, non-root, read-only filesystem, no capabilities. The browser reaches it through `web` | `127.0.0.1:8000` (tooling) |
 | `worker` | `meetwise-api:local` | Durable job worker (`python -m app.worker`): transcription and analysis from the `jobs` queue; restarts never lose work | — |
-| `web` | `meetwise-web:local` (built) | Production build on unprivileged nginx with CSP + Trusted Types | `127.0.0.1:5173` |
+| `web` | `meetwise-web:local` (built) | **The app's single origin:** production build on unprivileged nginx (CSP + Trusted Types) that proxies `/api/` and `/auth/v1/` | `127.0.0.1:5173` (+ `5443` with `--https`) |
 | `migrate` | `postgres:16-alpine` | Applies `supabase/migrations/*.sql` once each, then exits | — |
 | `mailpit` | `axllent/mailpit` (MIT) | Catches confirmation and password-reset emails | `127.0.0.1:54324` |
 
@@ -28,6 +28,45 @@ Behind a TLS-inspecting corporate proxy, put its CA certificates in `docker/ca-b
 
 `gen_env.py` generates a random JWT secret, the anon/service-role keys signed with it and a
 Postgres password. It never prints them. The `.env` files are git-ignored.
+
+## Single origin and HTTPS
+
+The browser only ever talks to `http://localhost:5173`: nginx in `web` serves the app and forwards
+`/api/…` to the API and `/auth/v1/…` to the auth gateway. The CSP therefore allows `connect-src 'self'`
+only, and the API and auth ports are needed by tooling (`verify`, tests) only.
+
+```bash
+./meetwise up --https   # also serve https://localhost:5443 (remembered for later commands)
+./meetwise up --http    # back to plain HTTP only
+./meetwise cert         # recreate the certificate
+```
+
+The certificate lives in `docker/certs/` (git-ignored). With [mkcert](https://github.com/FiloSottile/mkcert)
+installed (`mkcert -install` once), browsers trust it; otherwise a self-signed certificate is made
+and the browser warns once. HSTS is not sent on localhost (it would force HTTPS on every local port).
+
+## Malware scanning (optional)
+
+```bash
+./meetwise up --scan      # adds ClamAV; uploads are scanned before they are stored or parsed
+./meetwise up --no-scan   # back to no scanning
+```
+
+Infected files are refused with E-UPL-06. While scanning is on the API **fails closed**: if ClamAV
+is down, uploads are refused (E-GEN-04) rather than stored unscanned. ClamAV needs about 1.5 GB of
+RAM; its signature database is kept in the `clamav-db` volume and refreshed by `freshclam`.
+Quick check: upload a `.txt` file containing the standard EICAR test string.
+
+## Running the backend tests against the stack
+
+Integration tests use the stack's database. Stop the `worker` first, because it would claim the
+jobs the tests create. The suite refuses to start while it is running:
+
+```bash
+docker compose -f docker/docker-compose.yml stop worker
+cd backend && uv run pytest
+docker compose -f docker/docker-compose.yml start worker
+```
 
 ## Everyday commands
 

@@ -32,11 +32,24 @@ class Settings(BaseSettings):
     llm_provider: Literal["gemini", "fake"] = "fake"
     gemini_api_key: SecretStr = SecretStr("")
     gemini_tier: Literal["paid", "free"] = "paid"
-    llm_model: str = "gemini-2.5-flash"
+    # gemini-2.5-flash is retired for new API keys (decision AI-01, 12 Nov 2026).
+    llm_model: str = "gemini-3.5-flash"
+    # Used automatically when the main model is overloaded or unavailable; "" turns it off.
+    llm_fallback_model: str = "gemini-3.1-flash-lite"
+    # One Gemini request; 2 models x 2 attempts must fit in the 5-minute analysis limit (FSD §3).
+    llm_request_timeout_s: float = Field(default=60.0, gt=0)
+
+    # Shown in pg_stat_activity; the Docker worker uses meetwise-worker (monitoring, test guard).
+    db_application_name: str = "meetwise-api"
 
     max_upload_mb: int = Field(default=25, gt=0)
     max_audio_min: int = Field(default=30, gt=0)
     max_transcript_chars: int = Field(default=120_000, gt=0)
+    # RR-5: optional ClamAV scan of uploaded files (compose profile `scan`). Fails closed.
+    malware_scan_enabled: bool = False
+    clamd_host: str = "clamav"
+    clamd_port: int = Field(default=3310, gt=0, lt=65536)
+    clamd_timeout_s: float = Field(default=60.0, gt=0)
     # BR-06: at most this many meetings per user process at once (others wait their turn), and a
     # global cap protecting the machine. In-process limits: one API instance (DD-01).
     max_processing_per_user: int = Field(default=2, gt=0)

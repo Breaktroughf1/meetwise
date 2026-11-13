@@ -1,8 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
+import { useCallback } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router'
 import { getHealth } from '../lib/api'
 import { DEMO_MODE } from '../lib/messages'
 import { useAuth } from '../features/auth/authContext'
+import { IDLE_SIGNED_OUT_KEY, useIdleSignOut } from '../features/auth/useIdleSignOut'
+import { supabase } from '../lib/supabase'
 import { Button } from './ui'
 
 const nav = [
@@ -16,6 +19,16 @@ export function AppShell() {
   const { session, signOut } = useAuth()
   const navigate = useNavigate()
   const health = useQuery({ queryKey: ['health'], queryFn: getHealth, staleTime: 5 * 60_000 })
+
+  const handleIdle = useCallback(() => {
+    try {
+      sessionStorage.setItem(IDLE_SIGNED_OUT_KEY, '1')
+    } catch {
+      /* storage unavailable */
+    }
+    void supabase.auth.signOut({ scope: 'local' }).then(() => navigate('/login', { replace: true }))
+  }, [navigate])
+  useIdleSignOut(Boolean(session), handleIdle)
 
   async function handleSignOut() {
     await signOut()

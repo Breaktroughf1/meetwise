@@ -4,11 +4,16 @@ export const MESSAGES = {
   'E-AUTH-02': 'Please verify your email first.',
   'E-AUTH-03': 'Too many attempts. Try again in a few minutes.',
   'E-AUTH-04': 'Your session has expired. Please sign in again.',
+  'E-AUTH-05': 'Enter the code from your authenticator app to continue.',
+  'E-AUTH-06': 'This password has appeared in a data breach. Choose a different one.',
+  'E-AUTH-08': "That code didn't work. Check your authenticator app and try again.",
+  'E-AUTH-07': 'You were signed out after 30 minutes without activity.',
   'E-UPL-01':
     "This file type isn't supported. Use MP3, WAV or M4A audio, or a TXT, DOCX, VTT or SRT transcript.",
   'E-UPL-02': 'This file is larger than {limit} MB.',
   'E-UPL-03': 'Recordings can be up to {limit} minutes.',
   'E-UPL-04': "We couldn't read this file. It may be damaged.",
+  'E-UPL-06': 'This file was blocked by our malware scan.',
   'E-GEN-01': 'Something went wrong. Reference: {request_id}.',
   'E-GEN-02': "We couldn't find that.",
   'E-GEN-03': 'Some details are missing or invalid. Check them and try again.',
@@ -30,6 +35,10 @@ export const LIMITS = { audioMb: 25, audioMin: 30, transcriptMb: 2, transcriptCh
 
 export const PROVIDER_NOTICE =
   'Audio is transcribed by AssemblyAI and analysed by Google Gemini (paid API; your content is not used to train their models).'
+
+// AI-03: shown instead when Gemini runs on its free tier (GEMINI_TIER=free; MVP/college use only).
+export const PROVIDER_NOTICE_FREE =
+  'Audio is transcribed by AssemblyAI and analysed by Google Gemini on its free tier: Google may use this content to improve its products. Use sample recordings, or recordings everyone has agreed to share.'
 
 export const CONSENT_LABEL =
   'Everyone in this recording knows it is being processed by MeetWise and its AI providers'

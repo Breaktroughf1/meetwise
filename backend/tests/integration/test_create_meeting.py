@@ -188,3 +188,68 @@ async def test_over_long_recording_is_refused_at_upload(api, storage, two_users,
     assert res.json()["error"]["code"] == "E-UPL-03"
     assert res.json()["error"]["message"] == "Recordings can be up to 30 minutes."
     assert storage.objects == {}
+
+
+@pytest.fixture
+def scanner(monkeypatch):
+    """RR-5: malware scanning switched on, with the clamd call replaced by a recorder."""
+    from app.api import meetings as meetings_api
+    from app.core.config import get_settings
+
+    calls: list[bytes] = []
+    verdict: dict[str, object] = {"result": None}
+
+    async def fake_scan(data: bytes, **_kw):
+        calls.append(data)
+        if isinstance(verdict["result"], Exception):
+            raise verdict["result"]
+        return verdict["result"]
+
+    monkeypatch.setenv("MALWARE_SCAN_ENABLED", "true")
+    get_settings.cache_clear()
+    monkeypatch.setattr(meetings_api, "scan_bytes", fake_scan)
+    yield calls, verdict
+    monkeypatch.delenv("MALWARE_SCAN_ENABLED")
+    get_settings.cache_clear()
+
+
+async def test_infected_upload_is_blocked_and_not_stored(
+    api, storage, two_users, auth_header, scanner
+):
+    from app.services.malware_scan import ScanUnavailable
+
+    calls, verdict = scanner
+    a, _ = two_users
+    upload = {"file": ("demo.mp3", MP3, "audio/mpeg")}
+    verdict["result"] = "Eicar-Signature"
+    res = await api.post(
+        "/api/meetings",
+        data=form(source_type="audio", text=None),
+        files=upload,
+        headers=auth_header(a),
+    )
+    assert res.status_code == 422 and res.json()["error"]["code"] == "E-UPL-06"
+    assert calls == [MP3] and storage.objects == {}
+
+    verdict["result"] = ScanUnavailable("down")  # fail closed
+    res = await api.post(
+        "/api/meetings",
+        data=form(source_type="transcript_file", text=None),
+        files={"file": ("notes.txt", TRANSCRIPT.encode(), "text/plain")},
+        headers=auth_header(a),
+    )
+    assert res.status_code == 503 and res.json()["error"]["code"] == "E-GEN-04"
+
+    verdict["result"] = None  # clean file goes through
+    res = await api.post(
+        "/api/meetings",
+        data=form(source_type="audio", text=None),
+        files=upload,
+        headers=auth_header(a),
+    )
+    assert res.status_code == 201, res.text
+    async with service_session() as s:
+        count = (
+            await s.execute(text("select count(*) from meetings where user_id = :u"), {"u": a})
+        ).scalar()
+    assert count == 1  # the blocked uploads left no meeting rows

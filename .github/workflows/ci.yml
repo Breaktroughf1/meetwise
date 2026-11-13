@@ -1,22 +1,39 @@
 name: CI
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
+  workflow_dispatch:
 
 jobs:
+  workflow-lint:
+    # A workflow GitHub cannot parse silently disables every job; fail loudly instead.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uvx --from actionlint-py actionlint .github/workflows/*.yml
+
   secrets-scan:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - uses: gitleaks/gitleaks-action@v2
+      # gitleaks-action needs a paid licence for organisation repos; the MIT-licensed CLI does not.
+      # The tarball is pinned by the sha256 published in the release's checksums.txt.
+      - name: gitleaks (full history)
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_VERSION: 8.28.0
+          GITLEAKS_SHA256: a65b5253807a68ac0cafa4414031fd740aeb55f54fb7e55f386acb52e6a840eb
+        run: |
+          curl -sSfL -o /tmp/gitleaks.tgz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  /tmp/gitleaks.tgz" | sha256sum -c -
+          tar -xzf /tmp/gitleaks.tgz -C /tmp gitleaks
+          /tmp/gitleaks git --config .gitleaks.toml --redact --verbose --no-banner --exit-code 1 .
 
   backend:
     runs-on: ubuntu-latest
-    if: ${{ hashFiles('backend/pyproject.toml') != '' }}
     defaults: { run: { working-directory: backend } }
     steps:
       - uses: actions/checkout@v4
@@ -35,7 +52,6 @@ jobs:
 
   frontend:
     runs-on: ubuntu-latest
-    if: ${{ hashFiles('frontend/package.json') != '' }}
     defaults: { run: { working-directory: frontend } }
     steps:
       - uses: actions/checkout@v4
@@ -80,31 +96,21 @@ jobs:
         run: pnpm audit --audit-level high
 
   zap-baseline:
-    # OWASP ZAP passive baseline against the local stack (follow-up R-8). Reports are uploaded as
-    # an artifact; review new alerts before merging. Does not open issues.
+    # OWASP ZAP against the real local stack (./meetwise up): the passive baseline scans the
+    # single origin served by the web nginx; the API scan replays the app's OpenAPI document
+    # through the same origin. Reports are uploaded as artifacts; review new alerts before merging.
     runs-on: ubuntu-latest
     needs: [database]
     steps:
       - uses: actions/checkout@v4
-      - run: python3 docker/gen_env.py
-      - run: docker compose -f docker/docker-compose.yml up -d --wait db auth storage gateway
-      - run: docker compose -f docker/docker-compose.yml up migrate --exit-code-from migrate
-      - uses: astral-sh/setup-uv@v5
-      - name: Start API (fake providers)
-        working-directory: backend
+      - run: ./meetwise up
+      - name: Export the OpenAPI document (docs stay disabled in the container)
         run: |
-          uv python install 3.12 && uv sync --frozen --no-dev
-          nohup uv run --no-dev uvicorn app.main:app --port 8000 --no-server-header > /tmp/api.log 2>&1 &
-      - uses: pnpm/action-setup@v4
-        with: { package_json_file: frontend/package.json }
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: pnpm, cache-dependency-path: frontend/pnpm-lock.yaml }
-      - name: Build and serve frontend with the production CSP
-        run: |
-          (cd frontend && pnpm install --frozen-lockfile && pnpm build)
-          nohup python3 -I e2e/serve_csp.py "$PWD/frontend/dist" > /tmp/web.log 2>&1 &
-          for i in $(seq 1 30); do curl -sf localhost:8000/api/health && curl -sf localhost:5173/ >/dev/null && break; sleep 2; done
-      - name: ZAP baseline (frontend)
+          docker compose -f docker/docker-compose.yml exec -T api \
+            python -c "import json; from app.main import app; print(json.dumps(app.openapi()))" > zap-openapi.json
+          test -s zap-openapi.json
+          chmod a+rw . zap-openapi.json
+      - name: ZAP baseline (web origin)
         uses: zaproxy/action-baseline@v0.14.0
         with:
           target: http://localhost:5173
@@ -112,15 +118,18 @@ jobs:
           allow_issue_writing: false
           fail_action: false
           artifact_name: zap-frontend
-      - name: ZAP API scan (OpenAPI, dev mode)
+      - name: ZAP API scan (OpenAPI through the web origin)
         uses: zaproxy/action-api-scan@v0.9.0
         with:
-          target: http://localhost:8000/openapi.json
+          target: zap-openapi.json
           format: openapi
+          cmd_options: -O http://localhost:5173
           rules_file_name: .zap/rules.tsv
           allow_issue_writing: false
           fail_action: false
           artifact_name: zap-api
+      - if: failure()
+        run: docker compose -f docker/docker-compose.yml logs --tail 200
 
   containers:
     # Builds the API and web images and runs the whole local stack exactly as ./meetwise up does.

@@ -9,7 +9,10 @@
   FastAPI BackgroundTasks instead of the jobs-table worker; audio uploaded through the API (≤ 25 MB)
   instead of signed direct upload; single LLM call, no chunking (≤ 30 min audio); TXT/paste only.
 - These shortcuts are NOT allowed even for the demo: skipping RLS, logging transcript content,
-  committing secrets, letting code invent owners or dates, or using the Gemini free tier with real recordings.
+  committing secrets, letting code invent owners or dates, or using the Gemini free tier with real recordings
+  without saying so. (Owner decision AI-03: the free tier is allowed for the MVP and college use only when
+  set explicitly with `GEMINI_TIER=free`; the UI then tells users Google may use the content. Production
+  requires the paid tier.)
 
 ## What this is
 MeetWise turns meeting recordings/transcripts into evidence-backed notes: overview, key points,
@@ -33,7 +36,7 @@ Read the relevant spec sections BEFORE writing code. If specs are unclear or con
   `python -m app.worker`). Browser roles have no direct table access.
   The service-role key is used only for storage admin.
 - `supabase/migrations/`: all schema changes as SQL migrations. Never change schema any other way.
-- Providers: speech-to-text (AssemblyAI) and LLM (Gemini 2.5 Flash, paid tier) ONLY via
+- Providers: speech-to-text (AssemblyAI) and LLM (Gemini 3.5 Flash, paid tier, fallback 3.1 Flash-Lite; decision AI-01) ONLY via
   `backend/app/services/providers/`. `FakeProvider` for tests and offline demos.
 - Prompts: `backend/app/prompts/` with a version header; any change bumps the version.
 

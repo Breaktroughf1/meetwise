@@ -40,3 +40,7 @@ supabase/.temp/
 
 # optional local CA bundle for docker builds behind TLS-inspecting proxies
 docker/ca-bundle.local.crt
+# local TLS certificates (./meetwise cert)
+docker/certs/
+docker/.https-enabled
+docker/.scan-enabled

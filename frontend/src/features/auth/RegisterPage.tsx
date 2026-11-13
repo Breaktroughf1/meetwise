@@ -5,8 +5,10 @@ import { Link, useNavigate } from 'react-router'
 import { z } from 'zod'
 import { Alert, Button, Checkbox, TextField } from '../../components/ui'
 import { message, PRIVACY_NOTICE_VERSION, SIGNUP_SUCCESS } from '../../lib/messages'
+import { setKeepSignedIn } from '../../lib/authStorage'
 import { supabase } from '../../lib/supabase'
 import { AuthLayout } from './AuthLayout'
+import { isBreachedPassword } from './mfa'
 
 export const registerSchema = z
   .object({
@@ -40,6 +42,7 @@ export function RegisterPage() {
 
   const onSubmit = handleSubmit(async (values) => {
     setNotice(null)
+    setKeepSignedIn(false) // a new account starts with a tab-scoped session
     const { data, error } = await supabase.auth.signUp({
       email: values.email,
       password: values.password,
@@ -50,6 +53,10 @@ export function RegisterPage() {
     })
     if (error?.status === 429) {
       setNotice({ kind: 'error', text: message('E-AUTH-03') })
+      return
+    }
+    if (isBreachedPassword(error)) {
+      setNotice({ kind: 'error', text: message('E-AUTH-06') })
       return
     }
     if (data.session) {
