@@ -36,17 +36,24 @@ def sniff_audio(data: bytes) -> str | None:
     return None
 
 
-def validate_audio(filename: str, mime: str | None, data: bytes, *, max_mb: int) -> str:
-    """Validate an audio upload and return its normalised extension."""
+def check_audio_upload(filename: str, mime: str | None, size: int, *, max_mb: int) -> str:
+    """DD-02: checks possible before any bytes exist (name, type, declared size). The stored
+    object is checked again in full by validate_audio when the upload is finalised."""
     ext = _ext(filename)
     if ext not in AUDIO_MIME:
         raise AppError("E-UPL-01", 415)
     if (mime or "").split(";")[0].strip().lower() not in AUDIO_MIME[ext]:
         raise AppError("E-UPL-01", 415)
-    if not data:
+    if size <= 0:
         raise AppError("E-UPL-04", 400)
-    if len(data) > max_mb * MB:
+    if size > max_mb * MB:
         raise AppError("E-UPL-02", 413, limit=max_mb)
+    return ext
+
+
+def validate_audio(filename: str, mime: str | None, data: bytes, *, max_mb: int) -> str:
+    """Validate an audio upload and return its normalised extension."""
+    ext = check_audio_upload(filename, mime, len(data), max_mb=max_mb)
     if sniff_audio(data[:64]) != ext:
         raise AppError("E-UPL-04", 400)
     return ext

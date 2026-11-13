@@ -33,6 +33,26 @@ location /api/ {
     add_header X-Proxy "" always;
 }
 
+# DD-02: browsers upload audio straight to storage with a one-time signed URL issued by the API.
+# Only this route of the (otherwise internal) Storage API is exposed, and only for PUT.
+location ^~ /storage/v1/object/upload/sign/ {
+    limit_except PUT { deny all; }
+    access_log off;                     # URLs carry the one-time upload token
+    set $storage_upstream http://storage:5000;
+    rewrite ^/storage/v1/(.*)$ /$1 break;
+    proxy_pass $storage_upstream;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    client_max_body_size 30m;           # the API checks the real limit when finalising
+    proxy_request_buffering off;
+    proxy_read_timeout 120s;
+    proxy_send_timeout 120s;
+    add_header Cache-Control "no-store" always;
+    add_header X-Content-Type-Options "nosniff" always;
+}
+
 location /auth/v1/ {
     set $auth_upstream http://gateway:8000;
     proxy_pass $auth_upstream;
