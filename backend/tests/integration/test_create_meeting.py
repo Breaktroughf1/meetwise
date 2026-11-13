@@ -253,3 +253,46 @@ async def test_infected_upload_is_blocked_and_not_stored(
             await s.execute(text("select count(*) from meetings where user_id = :u"), {"u": a})
         ).scalar()
     assert count == 1  # the blocked uploads left no meeting rows
+
+
+async def test_audio_meeting_stores_cleaned_names_and_terms(
+    api, two_users, auth_header
+) -> None:  # STT-05
+    a, _ = two_users
+    res = await api.post(
+        "/api/meetings",
+        data={
+            **form(source_type="audio", text=None),
+            "terms": ["Supabase", " FastAPI ", "supabase", ""],
+        },
+        files={"file": ("demo.mp3", MP3, "audio/mpeg")},
+        headers=auth_header(a),
+    )
+    assert res.status_code == 201, res.text
+    assert (await fetch_meeting(res.json()["id"])).vocabulary == ["Supabase", "FastAPI"]
+
+
+@pytest.mark.parametrize(
+    "terms",
+    [["x" * 51], ["one two three four five six seven"], [f"term{i}" for i in range(51)]],
+)
+async def test_invalid_terms_are_refused(api, storage, two_users, auth_header, terms) -> None:
+    a, _ = two_users
+    res = await api.post(
+        "/api/meetings",
+        data={**form(source_type="audio", text=None), "terms": terms},
+        files={"file": ("demo.mp3", MP3, "audio/mpeg")},
+        headers=auth_header(a),
+    )
+    assert res.status_code == 422
+    assert res.json()["error"] == {**res.json()["error"], "code": "E-GEN-03", "fields": ["terms"]}
+    assert storage.objects == {}  # refused before the upload is stored
+
+
+async def test_terms_are_ignored_for_transcripts(api, two_users, auth_header) -> None:
+    a, _ = two_users
+    res = await api.post(
+        "/api/meetings", data={**form(), "terms": ["Supabase"]}, headers=auth_header(a)
+    )
+    assert res.status_code == 201, res.text
+    assert (await fetch_meeting(res.json()["id"])).vocabulary == []

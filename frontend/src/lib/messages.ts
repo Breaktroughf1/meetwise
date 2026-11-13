@@ -40,6 +40,10 @@ export const PROVIDER_NOTICE =
 export const PROVIDER_NOTICE_FREE =
   'Audio is transcribed by AssemblyAI and analysed by Google Gemini on its free tier: Google may use this content to improve its products. Use sample recordings, or recordings everyone has agreed to share.'
 
+// STT-05 names and terms field (FSD S-04).
+export const TERMS_HELP = 'Helps the transcript spell names and jargon correctly.'
+export const TERMS_INVALID = 'Use up to 50 names or terms, each up to 50 characters and 6 words.'
+
 export const CONSENT_LABEL =
   'Everyone in this recording knows it is being processed by MeetWise and its AI providers'
 

@@ -114,6 +114,7 @@ export type NewMeetingInput = {
   title: string
   meetingDate: string
   participants: string[]
+  terms?: string[]
   sourceType: 'audio' | 'transcript_file' | 'pasted_text'
   consent: boolean
   file?: File | null
@@ -131,6 +132,7 @@ export async function createMeeting(
   form.set('source_type', input.sourceType)
   form.set('consent', String(input.consent))
   for (const p of input.participants) form.append('participants', p)
+  if (input.sourceType === 'audio') for (const t of input.terms ?? []) form.append('terms', t)
   if (input.sourceType === 'pasted_text') form.set('text', input.text ?? '')
   else if (input.file) form.set('file', input.file)
 

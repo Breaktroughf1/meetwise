@@ -65,7 +65,9 @@ async def transcribe(
             file_path = None
         # A provider job from an interrupted attempt is resumed, not paid for twice (T-08).
         resume_id = meeting.stt_job_id if meeting.status == "transcribing" else None
-        word_hints = build_word_hints(meeting.participants or [])  # STT-05
+        word_hints = build_word_hints(
+            meeting.participants or [], meeting.vocabulary or []
+        )  # STT-05
     if not file_path:
         raise StageFailed("transcribing", "E-STT-01")
 
