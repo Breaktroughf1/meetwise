@@ -86,3 +86,51 @@ def test_settings_defaults() -> None:
     assert s.llm_model == "gemini-3.5-flash" and s.llm_fallback_model == "gemini-3.1-flash-lite"
     # worst case: 2 models x 2 attempts x request timeout + backoff fits the analysis limit
     assert 4 * s.llm_request_timeout_s + 6 < LLM_TIMEOUT_S
+
+
+FREE_METRIC = "generativelanguage.googleapis.com/generate_content_free_tier_requests"
+PAID_METRIC = "generativelanguage.googleapis.com/generate_content_paid_tier_input_token_count"
+QUOTA_TEXT = (
+    "You exceeded your current quota, please check your plan and billing details. "
+    "For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. "
+    "To monitor your current usage, head to: https://ai.dev/rate-limit. \n"
+)
+
+
+def quota_429(metric: str) -> errors.APIError:
+    message = f"{QUOTA_TEXT}* Quota exceeded for metric: {metric}, limit: 20, model: gemini-x"
+    return errors.APIError(
+        429, {"error": {"code": 429, "status": "RESOURCE_EXHAUSTED", "message": message}}
+    )
+
+
+FREE_TIER_429 = quota_429(FREE_METRIC)
+
+
+async def test_free_tier_quota_stops_without_retry_or_fallback(caplog) -> None:
+    from app.services.providers.gemini import FreeTierRejected
+
+    p, models = provider([FREE_TIER_429, response()])
+    with (
+        caplog.at_level("ERROR", logger="meetwise.providers.gemini"),
+        pytest.raises(FreeTierRejected) as exc,
+    ):
+        await p.generate_json("S", "U", MeetingAnalysis)
+    assert exc.value.code == "E-AI-01" and "free tier" in str(exc.value)
+    assert len(models.calls) == 1  # no retry, and the fallback (same key) is not tried
+    record = next(r for r in caplog.records if r.getMessage() == "gemini free tier")
+    assert "generate_content_free_tier_requests" in record.error_detail
+
+
+async def test_paid_quota_429_still_retries_and_falls_back() -> None:
+    paid = quota_429(PAID_METRIC)
+    p, models = provider([paid, paid, response()])
+    assert (await p.generate_json("S", "U", MeetingAnalysis)).model == "gemini-lite"
+    assert len(models.calls) == 3
+
+
+def test_quota_metric_survives_truncation() -> None:
+    from app.services.providers.gemini import safe_api_error
+
+    detail = safe_api_error(FREE_TIER_429)
+    assert detail.startswith(f"429 RESOURCE_EXHAUSTED: [quota: {FREE_METRIC}]")
