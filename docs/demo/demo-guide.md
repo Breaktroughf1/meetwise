@@ -77,6 +77,7 @@ Run the whole script in section 4 **twice**, end to end, without touching the te
 
 - [ ] Docker Desktop running; laptop on mains power; notifications off (Focus mode).
 - [ ] `./meetwise up` → all services healthy; `./meetwise verify` → `16/16 checks passed` (both runs).
+- [ ] AI providers answer: `./meetwise check-ai` (PASS; header shows the model and tier) and `./meetwise check-stt fixtures/audio/demo-sprint-planning.m4a` (PASS with 3 speakers). If either fails, use the seeded backup meeting.
 - [ ] Open http://localhost:5173 and the mail catcher at http://127.0.0.1:54324 in two tabs.
 - [ ] **Presenter account:** register `presenter@example.test` (any password of 10+ characters that is not a common one).
       On the sign-in page tick **Keep me signed in on this device**, so opening extra tabs doesn't ask you to sign in again (see section 6).
