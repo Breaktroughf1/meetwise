@@ -9,9 +9,10 @@ from pydantic import BaseModel
 class ProviderError(Exception):
     """A provider call failed. `code` is an FSD error code; message must not contain content."""
 
-    def __init__(self, code: str, message: str = "") -> None:
+    def __init__(self, code: str, message: str = "", http_status: int | None = None) -> None:
         super().__init__(message or code)
         self.code = code
+        self.http_status = http_status  # provider HTTP status, when there was one
 
 
 @dataclass(frozen=True)

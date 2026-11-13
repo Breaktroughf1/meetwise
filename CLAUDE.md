@@ -33,7 +33,7 @@ Read the relevant spec sections BEFORE writing code. If specs are unclear or con
   `python -m app.worker`). Browser roles have no direct table access.
   The service-role key is used only for storage admin.
 - `supabase/migrations/`: all schema changes as SQL migrations. Never change schema any other way.
-- Providers: speech-to-text (AssemblyAI) and LLM (Gemini 2.5 Flash, paid tier) ONLY via
+- Providers: speech-to-text (AssemblyAI) and LLM (Gemini 3.5 Flash, paid tier, fallback 3.1 Flash-Lite; decision AI-01) ONLY via
   `backend/app/services/providers/`. `FakeProvider` for tests and offline demos.
 - Prompts: `backend/app/prompts/` with a version header; any change bumps the version.
 

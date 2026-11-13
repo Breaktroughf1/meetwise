@@ -182,7 +182,7 @@ def analyse(system: str, user: str) -> tuple[MeetingAnalysis, float, int | None,
     client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
     t0 = time.perf_counter()
     res = client.models.generate_content(
-        model=os.environ.get("LLM_MODEL", "gemini-2.5-flash"),
+        model=os.environ.get("LLM_MODEL", "gemini-3.5-flash"),
         contents=user,
         config=types.GenerateContentConfig(
             system_instruction=system,

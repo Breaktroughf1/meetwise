@@ -21,7 +21,7 @@ flowchart LR
       AU["Auth<br/>issues JWTs"]
     end
     STT["AssemblyAI<br/>speech-to-text"]
-    LLM["Gemini 2.5 Flash<br/>notes as JSON"]
+    LLM["Gemini 3.5 Flash (+ fallback)<br/>notes as JSON"]
 
     W -- "sign in, receive JWT" --> AU
     W -- "REST + JWT" --> API
@@ -44,7 +44,7 @@ The browser never calls an AI provider. AssemblyAI fetches the audio itself thro
 | Auth | Supabase Auth (email/password; Google in R2) | Identity, JWT issuing | Supabase |
 | File storage | Supabase Storage, private bucket `meeting-audio` | Audio and transcript files | Supabase |
 | Speech-to-text | AssemblyAI Universal (batch) via `TranscriptionProvider` | Transcript, timestamps, speaker labels | External API |
-| LLM | Google Gemini 2.5 Flash, paid tier, via `LLMProvider` | Summary, extraction, repair | External API |
+| LLM | Google Gemini 3.5 Flash, paid tier, fallback 3.1 Flash-Lite (AI-01), via `LLMProvider` | Summary, extraction, repair | External API |
 | Monitoring | Sentry (frontend + backend), structured logs | Errors, performance | SaaS free tier |
 
 ## 2. Key flows
@@ -208,7 +208,7 @@ Environment variables: see `backend/.env.example` and `frontend/.env.example`.
 | ADR-002 | Supabase for Postgres, Auth and Storage; RLS enforced even for API queries | Accepted |
 | ADR-003 | Direct-to-storage signed uploads for audio, instead of multipart through the API (avoids request-size, memory and timeout limits on small hosts) | Accepted (demo exception DD-02) |
 | ADR-004 | AssemblyAI primary speech-to-text behind an interface; not OpenAI whisper-1 (shutdown 26 Feb 2027) | Accepted |
-| ADR-005 | Gemini 2.5 Flash paid tier with JSON-schema output; model name in config; re-evaluate Gemini 3 Flash at R1 | Accepted |
+| ADR-005 | Gemini 2.5 Flash paid tier with JSON-schema output; model name in config; re-evaluate Gemini 3 Flash at R1 | Amended by AI-01 (12 Nov 2026): 2.5 Flash retired for new keys; default gemini-3.5-flash + fallback gemini-3.1-flash-lite |
 | ADR-006 | Postgres `jobs` table with an in-process worker loop (R0–R1); separate worker service in R2; no Redis | Accepted (demo exception DD-01) |
 | ADR-007 | Relative dates resolved deterministically in code, not by the LLM | Accepted |
 | ADR-008 | Evidence verified by fuzzy matching in code; unverifiable items flagged | Accepted |
@@ -234,6 +234,8 @@ What the MVP on `develop`/`main` actually runs, where it differs from or extends
 **Product surface beyond the demo plan (CR-002):** password reset (AUTH-03), account deletion + Settings (AUTH-05, S-10 subset), My Tasks (TSK-02, S-08), meetings search and date range (HIS-02), DOCX/VTT/SRT (ING-03).
 
 **Supply chain (RR-4).** Every container image is pinned by tag and digest; Dependabot proposes weekly grouped updates (Docker, Compose, uv, npm, GitHub Actions). CI runs workflow lint, gitleaks (full history), pip-audit/pnpm audit, backend/frontend/database tests, the container stack with `verify`, and a ZAP baseline.
+
+**LLM provider (AI-01).** Default `gemini-3.5-flash`; if it is overloaded or unavailable after 2 attempts, the same request goes to `LLM_FALLBACK_MODEL` (`gemini-3.1-flash-lite`; not on 401/403). Requests time out after 60 s, so 2 models × 2 attempts fit in the 5-minute limit; a full outage is E-AI-02 and the worker retries later. The model that answered is stored with the analysis. Gemini receives a simplified copy of the output schema (refs inlined, limits as description hints) because newer models reject parts of Pydantic's JSON Schema; the full Pydantic model still validates every reply. `./meetwise check-ai` (`--list-models`, `--model`, `--probe`, `--show-output`) diagnoses provider problems without logging content.
 
 **Account protection (RR-5).** Optional TOTP two-step verification (GoTrue MFA); the API checks `aal` on every request through `public.current_user_requires_aal2()` (SECURITY DEFINER, current user only). Breached passwords are refused (GoTrue HIBP, fail open). Optional ClamAV scanning of uploads (`./meetwise up --scan`, clamd INSTREAM in `services/malware_scan.py`, fail closed).
 
