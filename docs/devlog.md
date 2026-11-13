@@ -38,3 +38,4 @@ One line per working session: `- YYYY-MM-DD — Done: … | Next: … | Blocked:
 - 2026-11-12 · AI-DIAG · Probe confirmed the simplified schema works (gemini-3.5-flash, 3.5-flash-lite, 3.1-flash-lite accept the app's request); probe now stops on 404/403 instead of reporting 'accepts'
 - 2026-11-13 · AI-01 · Default LLM gemini-3.5-flash with automatic fallback gemini-3.1-flash-lite (overload/unavailable, not 401/403; 2 attempts per model, 60 s request timeout); answering model stored; check-ai shows fallback, --model tests one model alone
 - 2026-11-13 · RR-6 · CI red since the RR-5 merge (runs 54-63): gitleaks flagged the fake TOTP secret in SettingsPage.test.tsx; allowlisted that exact string. Other 7 jobs were green
+- 2026-11-13 · AI-02 · Fallback confirmed live on the owner's machine (3.5-flash 504/429 → 3.1-flash-lite PASS); quota metric names now kept in logs; free-tier quota stops processing (no retry/fallback)
