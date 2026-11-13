@@ -44,7 +44,8 @@ jobs:
       - run: uv run ruff format --check .
       - name: App imports with runtime dependencies only
         run: uv sync --frozen --no-dev && uv run --no-dev python -c "import app.main" && uv sync --all-extras --dev
-      - run: uv run pytest -q
+      # NFR-08: unit-test coverage floor (the database job measures the full suite).
+      - run: uv run pytest -q --cov --cov-report=term --cov-report=markdown-append:"$GITHUB_STEP_SUMMARY" --cov-fail-under=70
         env:
           APP_ENV: test
           STT_PROVIDER: fake
@@ -62,7 +63,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm test -- --run
+      - name: Tests with coverage (NFR-08 floors in vite.config.ts)
+        run: |
+          pnpm exec vitest run --coverage
+          node -e "const t=require('./coverage/coverage-summary.json').total; console.log('### Frontend coverage\n\n| metric | % |\n| --- | --- |\n' + ['lines','statements','functions','branches'].map(k => '| ' + k + ' | ' + t[k].pct + ' |').join('\n'))" >> "$GITHUB_STEP_SUMMARY"
       - run: pnpm build
 
   database:
@@ -76,7 +80,8 @@ jobs:
       - uses: astral-sh/setup-uv@v5
       - run: uv python install 3.12 && uv sync --dev
         working-directory: backend
-      - run: uv run pytest -q tests/integration
+      # Full suite (unit + integration against the real database): NFR-08 floor 85%.
+      - run: uv run pytest -q --cov --cov-report=term --cov-report=markdown-append:"$GITHUB_STEP_SUMMARY" --cov-fail-under=85
         working-directory: backend
 
   dependency-audit:
