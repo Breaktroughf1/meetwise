@@ -23,6 +23,7 @@ MESSAGES: dict[str, str] = {
     "E-UPL-02": "This file is larger than {limit} MB.",
     "E-UPL-03": "Recordings can be up to {limit} minutes.",
     "E-UPL-04": "We couldn't read this file. It may be damaged.",
+    "E-UPL-05": "You've used this month's processing minutes. They reset on {reset}.",
     "E-UPL-06": "This file was blocked by our malware scan.",
     "E-STT-01": "Transcription failed because of a service problem.",
     "E-STT-02": "Transcription is taking too long.",

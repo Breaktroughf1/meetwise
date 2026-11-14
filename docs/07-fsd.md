@@ -171,7 +171,7 @@ stateDiagram-v2
 | E-UPL-03 | Too long | "Recordings can be up to 60 minutes." (use the configured limit) | Trim the recording |
 | E-UPL-04 | File content doesn't match its type, or is corrupted | "We couldn't read this file. It may be damaged." | Re-export the file |
 | E-UPL-06 | Malware scan found a threat (optional scanning, RR-5) | "This file was blocked by our malware scan." | Use a different file |
-| E-UPL-05 | Monthly cap reached (R2) | "You've used this month's processing minutes." | See the reset date |
+| E-UPL-05 | Monthly audio-minute cap reached (BR-18; API 429; checked at upload and before processing) | "You've used this month's processing minutes. They reset on {reset}." (date of the 1st of next month, IST) | Wait for the reset; transcripts and pasted text still work |
 | E-STT-01 | Provider error after retries | "Transcription failed because of a service problem." | Retry |
 | E-STT-02 | Timeout | "Transcription is taking too long." | Retry |
 | E-STT-03 | No speech detected | "We couldn't detect speech in this recording." | Check the file |

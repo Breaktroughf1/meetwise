@@ -60,6 +60,7 @@ from app.services.storage import (
 )
 from app.services.stt_hints import MAX_HINTS, clean_hint
 from app.services.transcript_text import parse_transcript_text
+from app.services.usage import check_audio_cap
 
 router = APIRouter(prefix="/meetings", tags=["meetings"])
 log = logging.getLogger("meetwise.api.meetings")
@@ -180,6 +181,13 @@ async def create_meeting(
         data = await _read_limited(file, settings.max_upload_mb * MB)
         ext = validate_audio(file.filename, file.content_type, data, max_mb=settings.max_upload_mb)
         seconds = check_audio_duration(data, ext, max_min=settings.max_audio_min)  # ING-05
+        await check_audio_cap(  # OPS-02 / BR-18
+            session,
+            user.id,
+            cap_minutes=settings.monthly_audio_minutes,
+            today=today_ist(),
+            new_seconds=seconds or 0,
+        )
         await _malware_scan(data, settings)
         path = f"{user.id}/{meeting_id}/{uuid.uuid4()}.{ext}"  # BR-03
         row |= {
@@ -257,6 +265,9 @@ async def request_upload(
     ext = check_audio_upload(
         body.filename, body.content_type, body.size_bytes, max_mb=settings.max_upload_mb
     )
+    await check_audio_cap(  # OPS-02: refuse early when this month's minutes are used up
+        session, user.id, cap_minutes=settings.monthly_audio_minutes, today=today_ist()
+    )
     meeting_id = uuid.uuid4()
     path = f"{user.id}/{meeting_id}/{uuid.uuid4()}.{ext}"  # BR-03
     await session.execute(
@@ -319,6 +330,13 @@ async def finalize_upload(
             max_mb=settings.max_upload_mb,
         )
         seconds = check_audio_duration(data, ext_of_name, max_min=settings.max_audio_min)
+        await check_audio_cap(  # OPS-02 / BR-18; the draft itself is not counted
+            session,
+            user.id,
+            cap_minutes=settings.monthly_audio_minutes,
+            today=today_ist(),
+            new_seconds=seconds or 0,
+        )
         await _malware_scan(data, settings)
     except AppError:
         await _discard_draft(meeting.id, path or "", storage)

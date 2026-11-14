@@ -49,6 +49,8 @@ class Settings(BaseSettings):
 
     max_upload_mb: int = Field(default=50, gt=0)
     max_audio_min: int = Field(default=60, gt=0)  # AI-08: long meetings are chunked
+    # OPS-02 / BR-18: audio minutes per user per calendar month (IST); 0 = no cap.
+    monthly_audio_minutes: int = Field(default=300, ge=0)
     max_transcript_chars: int = Field(default=120_000, gt=0)
     # RR-5: optional ClamAV scan of uploaded files (compose profile `scan`). Fails closed.
     malware_scan_enabled: bool = False
