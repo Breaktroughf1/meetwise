@@ -28,7 +28,7 @@ Layout: a left sidebar (Dashboard, Meetings, My Tasks, Settings) that collapses 
 ### S-01 Sign in / Register
 
 - **Register fields:** email; password (≥ 10 characters, with a show/hide toggle); confirm password; checkbox "I am 18 or older" (required); checkbox "I have read the Privacy Notice" (required, linked). Pass `adult_confirmed: true` and `privacy_notice_version` in Supabase sign-up metadata (the DB trigger requires it). Passwords found in known data breaches are refused (E-AUTH-06).
-- **Behaviour:** submit stays disabled until valid. On success: "Check your inbox to verify your email." (demo: email confirmation off → go straight to the dashboard). A duplicate email shows the same neutral message (no account enumeration).
+- **Behaviour:** submit stays disabled until valid. On success: "Check your inbox to verify your email." Email confirmation is on (DD-06 paid); the confirmation link signs the user in and opens the dashboard. Local development can switch it off with `MAILER_AUTOCONFIRM=true`. A duplicate email shows the same neutral message (no account enumeration).
 - **Sign in:** email and password; "Keep me signed in on this device" checkbox (off by default: the session ends when the tab closes or after 30 minutes without activity, E-AUTH-07; on: kept on this device, ended by the server after 7 days unused or 30 days); "Forgot password?" link. Errors: E-AUTH-01 (invalid credentials), E-AUTH-02 (unverified), E-AUTH-03 (too many attempts).
 
 ### S-03 Dashboard
@@ -179,6 +179,13 @@ stateDiagram-v2
 | E-GEN-03 | Request fails validation (API 422; field names only, no values) | "Some details are missing or invalid. Check them and try again." | Fix the fields |
 | E-GEN-04 | Action not allowed in the current state (e.g. Retry when not failed, retry limit reached), or the malware scanner is unavailable while scanning is on (API 503, fails closed) | "This can't be done right now." | — |
 | E-GEN-05 | Rate limit on cost-bearing actions (API 429; uploads 20/h, retries 10/h per user) | "Too many requests. Try again in a few minutes." | Wait (Retry-After) |
+
+**Auth emails** (DD-06; templates in `supabase/templates/`, plain HTML without images or tracking; sender "MeetWise"):
+
+| Email | Subject | Body |
+| --- | --- | --- |
+| Sign-up confirmation | "Confirm your MeetWise account" | Heading "Confirm your email". "Click the button below to confirm your email address and start using MeetWise." Button "Confirm my email". "Or paste this link into your browser:" + link. "This link expires in 1 hour. If you didn't create a MeetWise account, you can ignore this email." Footer "MeetWise · evidence-backed meeting notes". |
+| Password reset (AUTH-03) | "Reset your MeetWise password" | Heading "Reset your password". "Someone asked to reset the password for your MeetWise account. Click the button below to choose a new one." Button "Choose a new password". "Or paste this link into your browser:" + link. "This link expires in 1 hour and works once. If you didn't ask for this, ignore this email; your password stays the same." Same footer. |
 
 **MVP informational messages** (not errors; shown as notices): sign-up pending verification "Check your inbox to verify your email."; password-reset request "If an account exists for that email, we've sent a link to reset your password. It expires in 1 hour."; invalid reset link "This reset link is invalid or has expired. Request a new one."; after a reset "Your password has been changed. Sign in with your new password."; after account deletion "Your account and all its meetings, notes and files have been deleted."; demo mode "Demo mode: transcription and notes are simulated with sample data. Add AssemblyAI and Gemini keys in backend/.env for real results."
 

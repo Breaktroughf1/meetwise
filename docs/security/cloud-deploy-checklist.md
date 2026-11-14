@@ -66,6 +66,9 @@ Until the pilot (M7) the hosted beta runs as `APP_ENV=staging` with the Gemini *
 - [ ] Verify the sending domain (SPF, DKIM) in Resend; create an API key restricted to sending.
 - [ ] Supabase → Auth → SMTP: host `smtp.resend.com`, port `465`, user `resend`, password = the
       Resend API key, sender e.g. `MeetWise <no-reply@your-domain>`.
+- [ ] Supabase → Auth → Email Templates: paste `supabase/templates/confirmation.html` into **Confirm
+      signup** and `supabase/templates/recovery.html` into **Reset password**; subjects
+      "Confirm your MeetWise account" and "Reset your MeetWise password" (FSD "Auth emails").
 - [ ] Send a test confirmation and password reset to a real inbox (issue #27).
 
 ## 5. Providers and monitoring

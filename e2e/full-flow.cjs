@@ -3,6 +3,7 @@
 // production build with the real CSP and proxies /api and /auth/v1. Playwright (Apache-2.0).
 // Usage: node e2e/full-flow.cjs <out-dir> fixtures/transcripts/demo-sprint-planning.txt <file.mp3> "$PWD"
 const { chromium } = require('playwright');
+const { confirmSignup } = require('./mailpit.cjs');
 const fs = require('fs'); const path = require('path'); const { execSync } = require('child_process');
 const [dir, fixture, mp3, repo] = process.argv.slice(2);
 const results = []; const errors = [];
@@ -23,6 +24,7 @@ async function newUser(browser, label) {
   if (!(await p.getByRole('button', { name: 'Create account' }).isDisabled())) throw new Error('18+ gate not enforced');
   await p.getByLabel('I am 18 or older').check();
   await p.getByRole('button', { name: 'Create account' }).click();
+  await confirmSignup(p, email); // DD-06: confirmation email from Mailpit
   await p.getByRole('heading', { name: 'Dashboard' }).waitFor();
   return { ctx, p, email };
 }

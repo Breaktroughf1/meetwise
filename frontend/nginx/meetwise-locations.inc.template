@@ -53,6 +53,15 @@ location ^~ /storage/v1/object/upload/sign/ {
     add_header X-Content-Type-Options "nosniff" always;
 }
 
+# DD-06: auth email templates for the local auth service (GoTrue fetches them over HTTP).
+# Static, no secrets; the Supabase cloud project has its own copy in the dashboard.
+location /email-templates/ {
+    alias /usr/share/nginx/email-templates/;
+    add_header Cache-Control "no-store" always;
+    add_header Content-Security-Policy "default-src 'none'" always;
+    add_header X-Content-Type-Options "nosniff" always;
+}
+
 location /auth/v1/ {
     set $auth_upstream http://gateway:8000;
     proxy_pass $auth_upstream;

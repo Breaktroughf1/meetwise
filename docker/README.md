@@ -77,18 +77,20 @@ docker compose -f docker/docker-compose.yml down           # stop (keeps data)
 docker compose -f docker/docker-compose.yml down -v        # reset: wipes DB and storage volumes
 ```
 
-## Testing email confirmation (follow-up R-4)
+## Email confirmation (DD-06)
 
-Confirmation is **off** for the demo (DD-06). To test the real flow locally:
+Confirmation is **on**. After signing up, open Mailpit at http://127.0.0.1:54324 and click
+**Confirm my email**; the link signs you in. Signing in before confirming shows E-AUTH-02 with
+**Resend link**. The emails use the templates in `supabase/templates/` (served to the local auth
+service by the web image).
+
+To skip confirmation while developing:
 
 ```bash
-echo "MAILER_AUTOCONFIRM=false" >> docker/.env
-docker compose -f docker/docker-compose.yml up -d --force-recreate auth
+echo "MAILER_AUTOCONFIRM=true" >> docker/.env && ./meetwise up
 ```
 
-Sign up in the app, open http://127.0.0.1:54324 (Mailpit) and click the link; it signs you in.
-Signing in before confirming shows E-AUTH-02 with **Resend link**. Remove the line from
-`docker/.env` and recreate `auth` to switch back.
+Remove the line and run `./meetwise up` again to switch it back on.
 
 ## Moving to a real Supabase project
 
