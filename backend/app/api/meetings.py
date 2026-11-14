@@ -12,6 +12,7 @@ from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy import text as sql_text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import limits
 from app.core.config import Settings, get_settings
 from app.core.db import get_user_session, service_session
 from app.core.errors import AppError, message_for, not_found
@@ -387,6 +388,8 @@ async def list_meetings(
     content=true, `q` searches inside transcripts and notes instead, best match first, each
     result with a snippet (HIS-03)."""
     if content and q and q.strip():
+        # Full-text search is the heaviest read query: its own per-user limit (audit v3).
+        await limits.limiter.acheck(f"search:{user.id}", SEARCH_LIMIT_PER_HOUR, 3600)
         return await _content_search(session, user, q.strip(), date_from, date_to)
     open_tasks = (
         select(ActionItem.meeting_id, func.count().label("n"))
@@ -418,6 +421,7 @@ async def list_meetings(
     )
 
 
+SEARCH_LIMIT_PER_HOUR = 600  # ~1 search every 6 s for an hour (searches are debounced 300 ms)
 HIT_START, HIT_END = "\u27e6", "\u27e7"  # ⟦ ⟧: marks hits in snippets (rendered as plain text)
 CONTENT_SEARCH_SQL = sql_text(
     """
