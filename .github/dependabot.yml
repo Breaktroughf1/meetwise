@@ -6,6 +6,12 @@ updates:
     directories: ["/backend", "/frontend"]
     schedule: { interval: weekly }
     groups: { base-images: { patterns: ["*"] } }
+    # Stay on supported lines (issue #29): Python 3.12 until every dependency ships wheels for a
+    # newer one; Node LTS releases only (even majors); nginx stable (even minors).
+    ignore:
+      - { dependency-name: python, versions: [">=3.13"] }
+      - { dependency-name: node, versions: [">=25"] }
+      - { dependency-name: nginxinc/nginx-unprivileged, versions: ["1.31.x", "1.33.x"] }
   - package-ecosystem: docker-compose
     directory: /docker
     schedule: { interval: weekly }
