@@ -1,15 +1,21 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Alert, Button } from '../../components/ui'
-import { exportMarkdown } from '../../lib/api'
+import { exportMarkdown, regenerateMeeting } from '../../lib/api'
 import type { MeetingDetail } from '../../lib/types'
 import { DELETE_BODY, useDeleteMeeting } from './useDeleteMeeting'
 
+export const REGENERATE_TITLE = 'Regenerate the notes?'
+export const REGENERATE_BODY =
+  'MeetWise will analyse the transcript again. AI items you have not confirmed or edited will be replaced; items you confirmed or edited are kept.'
+
 export function MeetingActions({ meeting }: { meeting: MeetingDetail }) {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const [confirming, setConfirming] = useState(false)
+  const [regenerating, setRegenerating] = useState(false)
   const [copied, setCopied] = useState(false)
   const remove = useDeleteMeeting(() => navigate('/', { replace: true }))
   const completed = meeting.status === 'completed'
@@ -35,7 +41,16 @@ export function MeetingActions({ meeting }: { meeting: MeetingDetail }) {
       setTimeout(() => setCopied(false), 2500)
     },
   })
-  const error = download.error ?? copy.error ?? remove.error
+  const regenerate = useMutation({
+    mutationFn: () => regenerateMeeting(meeting.id),
+    onSuccess: (status) => {
+      setRegenerating(false)
+      queryClient.setQueryData(['meeting-status', meeting.id], status)
+      queryClient.setQueryData(['meeting', meeting.id], { ...meeting, status: status.status })
+    },
+    onError: () => setRegenerating(false),
+  })
+  const error = download.error ?? copy.error ?? remove.error ?? regenerate.error
 
   return (
     <div className="flex flex-col items-start gap-2 sm:items-end">
@@ -53,6 +68,11 @@ export function MeetingActions({ meeting }: { meeting: MeetingDetail }) {
             </Button>
           </>
         )}
+        {completed && (
+          <Button variant="secondary" onClick={() => setRegenerating(true)}>
+            <span aria-hidden="true">↻</span> Regenerate analysis
+          </Button>
+        )}
         <Button variant="ghost" onClick={() => setConfirming(true)}>
           Delete
         </Button>
@@ -61,6 +81,17 @@ export function MeetingActions({ meeting }: { meeting: MeetingDetail }) {
         {copied ? 'Markdown copied to the clipboard' : ''}
       </span>
       {error && <Alert kind="error">{(error as Error).message}</Alert>}
+      {regenerating && (
+        <ConfirmDialog
+          title={REGENERATE_TITLE}
+          body={REGENERATE_BODY}
+          confirmLabel="Regenerate"
+          busy={regenerate.isPending}
+          busyLabel="Starting…"
+          onConfirm={() => regenerate.mutate()}
+          onCancel={() => setRegenerating(false)}
+        />
+      )}
       {confirming && (
         <ConfirmDialog
           title={`Delete “${meeting.title}”?`}

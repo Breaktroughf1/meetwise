@@ -17,6 +17,7 @@ const api = vi.hoisted(() => ({
   getMeetingStatus: vi.fn(),
   getTranscript: vi.fn(),
   retryMeeting: vi.fn(),
+  regenerateMeeting: vi.fn(),
 }))
 vi.mock('../../lib/api', async (orig) => ({
   ...(await orig<typeof import('../../lib/api')>()),
@@ -98,4 +99,26 @@ test('unknown or foreign meeting shows not found', async () => {
   api.getMeeting.mockRejectedValue(new ApiError(404, 'E-GEN-02', "We couldn't find that."))
   renderApp(<App />, '/meetings/nope')
   expect(await screen.findByRole('heading', { name: "We couldn't find that." })).toBeInTheDocument()
+})
+
+test('Regenerate warns first, then starts a new analysis (AI-11)', async () => {
+  api.getMeeting.mockResolvedValue(meetingFixture())
+  api.regenerateMeeting.mockResolvedValue({
+    status: 'analyzing', stage: 'analyzing', error_code: null, error_message: null, progress: 70, attempts: 0,
+  })
+  api.getMeetingStatus.mockResolvedValue({
+    status: 'analyzing', stage: 'analyzing', error_code: null, error_message: null, progress: 70, attempts: 0,
+  })
+  const user = userEvent.setup()
+  renderApp(<App />, '/meetings/m1')
+  await user.click(await screen.findByRole('button', { name: /Regenerate analysis/ }))
+  const dialog = screen.getByRole('alertdialog', { name: 'Regenerate the notes?' })
+  expect(dialog).toHaveTextContent('items you confirmed or edited are kept')
+  await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+  expect(api.regenerateMeeting).not.toHaveBeenCalled()
+
+  await user.click(screen.getByRole('button', { name: /Regenerate analysis/ }))
+  await user.click(screen.getByRole('button', { name: 'Regenerate' }))
+  expect(api.regenerateMeeting).toHaveBeenCalledWith('m1')
+  expect(await screen.findByRole('list', { name: 'Processing steps' })).toBeInTheDocument()
 })

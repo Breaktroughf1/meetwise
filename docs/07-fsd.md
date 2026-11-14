@@ -57,6 +57,7 @@ Client checks run first: extension, size and (audio) duration via the browser's 
 ### S-05 Meeting detail
 
 - **Header:** title (editable inline), meeting date, duration, source file name, status badge, and a menu: *Regenerate analysis*, *Export*, *Delete*.
+- **Regenerate analysis (AI-11):** confirmation dialog "Regenerate the notes?" — "MeetWise will analyse the transcript again. AI items you have not confirmed or edited will be replaced; items you confirmed or edited are kept." Buttons *Cancel* and *Regenerate*. Only for a completed meeting; the page then shows the processing view until the new notes are ready.
 - **Processing view:** while status ≠ completed, a stepper (Uploaded → Transcribing → Analysing → Done) with elapsed time. On *failed*: error message (catalogue section 5) plus **Retry**.
 - **AI banner (REV-07):** shown while any item has needs_review=true or is unconfirmed: "AI-generated notes may contain errors. Review owners, dates and decisions before sharing."
 - **Tabs:** *Notes* (default) and *Transcript*.
@@ -178,7 +179,7 @@ stateDiagram-v2
 | E-GEN-02 | Unknown resource, or one the user does not own (API 404) | "We couldn't find that." | Back to dashboard |
 | E-GEN-03 | Request fails validation (API 422; field names only, no values) | "Some details are missing or invalid. Check them and try again." | Fix the fields |
 | E-GEN-04 | Action not allowed in the current state (e.g. Retry when not failed, retry limit reached), or the malware scanner is unavailable while scanning is on (API 503, fails closed) | "This can't be done right now." | — |
-| E-GEN-05 | Rate limit on cost-bearing actions (API 429; uploads 20/h, retries 10/h per user) | "Too many requests. Try again in a few minutes." | Wait (Retry-After) |
+| E-GEN-05 | Rate limit on cost-bearing actions (API 429; uploads 20/h, retries 10/h, regenerations 10/h per user) | "Too many requests. Try again in a few minutes." | Wait (Retry-After) |
 
 **Auth emails** (DD-06; templates in `supabase/templates/`, plain HTML without images or tracking; sender "MeetWise"):
 

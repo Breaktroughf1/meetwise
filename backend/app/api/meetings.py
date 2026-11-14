@@ -614,6 +614,43 @@ async def retry_meeting(
     )
 
 
+@router.post(
+    "/{meeting_id}/regenerate",
+    status_code=202,
+    response_model=MeetingStatus,
+    dependencies=[Depends(rate_limit("regenerate", 10, 3600))],
+)
+async def regenerate_analysis(
+    meeting_id: uuid.UUID,
+    user: CurrentUser = Depends(get_current_user),
+    session: AsyncSession = Depends(get_user_session),
+) -> MeetingStatus:
+    """AI-11: run the analysis again on the current transcript. The worker replaces only AI
+    items that are unconfirmed and unedited; the rest are kept and de-duplicated (BR-14)."""
+    m = await get_owned_meeting(session, user, meeting_id)
+    # Atomic check-and-set: only a completed meeting, and never twice at once.
+    started = (
+        await session.execute(
+            update(Meeting)
+            .where(Meeting.id == m.id, Meeting.status == "completed")
+            .values(status="analyzing", error_code=None, error_stage=None)
+            .returning(Meeting.attempts)
+            .execution_options(synchronize_session=False)
+        )
+    ).scalar_one_or_none()
+    if started is None:
+        raise AppError("E-GEN-04", 409)
+    await jobs.enqueue(session, m.id, jobs.ANALYZE)
+    return MeetingStatus(
+        status="analyzing",
+        stage="analyzing",
+        error_code=None,
+        error_message=None,
+        progress=PROGRESS["analyzing"],
+        attempts=started,
+    )
+
+
 @router.delete("/{meeting_id}", status_code=204)
 async def delete_meeting(
     meeting_id: uuid.UUID,
