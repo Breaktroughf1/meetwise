@@ -110,6 +110,13 @@ export function RegisterPage() {
           error={errors.privacy?.message}
           {...register('privacy')}
         />
+        <p className="text-xs text-slate-600">
+          By creating an account you agree to the{' '}
+          <Link to="/terms" target="_blank" rel="noopener noreferrer" className="text-indigo-700 underline">
+            Terms of use
+          </Link>
+          .
+        </p>
         <Button type="submit" className="w-full" disabled={!isValid || isSubmitting}>
           {isSubmitting ? 'Creating account…' : 'Create account'}
         </Button>

@@ -97,6 +97,10 @@ Profile (display name); **Two-step verification** (RR-5: set up with an authenti
 
 When the deployment enables it (`VITE_GOOGLE_AUTH=true` plus Google in Supabase Auth), S-01 sign-in and sign-up show "or" and *Continue with Google*. A first Google sign-in has no profile yet: every API call answers E-AUTH-09 and the app opens **Welcome** (`/welcome`): heading "Welcome to MeetWise", the E-AUTH-09 text, the same checkboxes as sign-up ("I am 18 or older", "I have read the Privacy Notice") and *Continue* (disabled until both are ticked); the profile is created and the user lands on the dashboard.
 
+### Privacy notice, terms and grievance contact (PRV-04, built in M7 as drafts)
+
+`/privacy` (version v0.2, stored at sign-up as `privacy_notice_version`) has sections What we collect, Why, Who processes it (AssemblyAI and Google per the provider notice; Supabase, Render, Vercel, Resend; may be outside India), How long we keep it, People in your meetings, Your rights, Security and incidents, Grievance contact. `/terms` covers responsibilities (18+, participants' consent, lawful use, account security), AI-generated notes (no warranty), your content, suspension and changes, contact. Sign-up adds "By creating an account you agree to the Terms of use." Settings has "Privacy and terms" with both links and the grievance contact. The grievance contact comes from `VITE_GRIEVANCE_NAME` / `VITE_GRIEVANCE_EMAIL`; until set: "The grievance officer and contact address will be published here before launch." Both texts are drafts for the owner's legal review.
+
 ### Email reminders (ENG-01, built in M7)
 
 - **Digest:** at 08:00 IST (worker; at most once a day per person) to people with tasks due today or overdue — their own meetings' tasks and workspace tasks linked to them — and a confirmed email address. Subject "Your MeetWise tasks for today"; body "Tasks due today or overdue:" then one line per task ("{task} (due {date}[, overdue]) - {meeting title}", at most 20), "Open MeetWise" ({app}/tasks) and "Stop these emails" (signed link). Plain text and simple HTML, no images or tracking.

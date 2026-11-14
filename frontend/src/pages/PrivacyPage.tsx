@@ -1,26 +1,107 @@
 import { useQuery } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
+import { Link } from 'react-router'
 import { getHealth } from '../lib/api'
-import { PROVIDER_NOTICE, PROVIDER_NOTICE_FREE } from '../lib/messages'
+import { GRIEVANCE_EMAIL, GRIEVANCE_NAME, GRIEVANCE_PENDING } from '../lib/legal'
+import { PRIVACY_NOTICE_VERSION, PROVIDER_NOTICE, PROVIDER_NOTICE_FREE } from '../lib/messages'
 
-// Draft privacy notice v0.1 (docs/15-security-privacy-rai.md). To be reviewed before any launch.
+function Part({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section>
+      <h2 className="mt-6 text-lg font-semibold text-slate-900">{title}</h2>
+      <div className="mt-2 space-y-2">{children}</div>
+    </section>
+  )
+}
+
+export function GrievanceContact() {
+  return GRIEVANCE_EMAIL ? (
+    <p>
+      Grievance officer: {GRIEVANCE_NAME || 'MeetWise grievance officer'},{' '}
+      <a className="text-indigo-700 underline" href={`mailto:${GRIEVANCE_EMAIL}`}>
+        {GRIEVANCE_EMAIL}
+      </a>
+      . We reply within 7 days and resolve within 90 days at the latest.
+    </p>
+  ) : (
+    <p>{GRIEVANCE_PENDING}</p>
+  )
+}
+
+/** PRV-04: privacy notice (DPDP-aligned draft, docs/15 §4). Needs the owner's legal review and
+ * the grievance contact before launch. */
 export function PrivacyPage() {
   // AI-03: never claim "not used to train" while Gemini runs on its free tier.
   const health = useQuery({ queryKey: ['health'], queryFn: getHealth, staleTime: 5 * 60_000 })
   const notice = health.data?.llm_tier === 'free' ? PROVIDER_NOTICE_FREE : PROVIDER_NOTICE
   return (
     <main className="mx-auto max-w-2xl p-6">
-      <h1 className="text-2xl font-semibold">Privacy Notice (draft v0.1)</h1>
-      <div className="mt-4 space-y-3 text-sm leading-6 text-slate-700">
-        <p>
-          MeetWise turns meeting recordings and transcripts you upload into notes. We collect your
-          email, your confirmation that you are 18 or older, and the meetings you upload.
-        </p>
-        <p>
-          {notice} Files are kept in private storage that only your account can access.
-        </p>
-        <p>
-          Audio is deleted 30 days after processing by default. Transcripts and notes stay until you
-          delete the meeting. Only upload meetings whose participants know they are being recorded.
+      <h1 className="text-2xl font-semibold">Privacy Notice</h1>
+      <p className="mt-1 text-sm text-slate-600">Version {PRIVACY_NOTICE_VERSION} (draft, to be reviewed before launch)</p>
+      <div className="mt-2 text-sm leading-6 text-slate-700">
+        <Part title="What we collect">
+          <p>
+            Your email address and password (handled by our sign-in provider), your confirmation that you
+            are 18 or older, and the meetings you upload: recordings or transcripts, the notes MeetWise
+            creates, and your edits. If you join a workspace, its members see your name or email address.
+          </p>
+          <p>
+            We also record product events without any meeting content (for example "notes viewed" or
+            "export: PDF"), linked to a pseudonymous code instead of your account, to improve MeetWise.
+          </p>
+        </Part>
+        <Part title="Why">
+          <p>
+            Only to provide MeetWise: transcribe meetings, write notes, find and share them, remind you of
+            tasks you chose to receive reminders for, and keep the service secure. No advertising, and we
+            do not sell your data.
+          </p>
+        </Part>
+        <Part title="Who processes it">
+          <p>
+            {notice} Data is stored with Supabase (database, sign-in and file storage); the app runs on
+            Render and Vercel; emails are sent through Resend. These providers process data on our behalf
+            and may do so outside India.
+          </p>
+        </Part>
+        <Part title="How long we keep it">
+          <p>
+            Recordings are deleted 30 days after processing by default (you can choose 7 days or keep them
+            in Settings). Transcripts and notes stay until you delete the meeting or your account. Share
+            links stop working when they expire or you turn them off. Product events are deleted after
+            180 days.
+          </p>
+        </Part>
+        <Part title="People in your meetings">
+          <p>
+            Only upload meetings whose participants know they are being recorded and transcribed. You are
+            responsible for this when you upload. A participant can ask for a meeting to be removed through
+            the grievance contact below.
+          </p>
+        </Part>
+        <Part title="Your rights">
+          <p>
+            You can see and correct everything in MeetWise, delete any meeting, turn off reminder emails,
+            and delete your account (Settings), which deletes all your meetings, notes and files. Withdrawing
+            consent means deleting your account. MeetWise is only for people aged 18 or older.
+          </p>
+        </Part>
+        <Part title="Security and incidents">
+          <p>
+            Data is encrypted in transit and at rest, each account can only reach its own data, and access
+            is logged without meeting content. If a breach affects you, we will tell you without delay and
+            report it as the law requires.
+          </p>
+        </Part>
+        <Part title="Grievance contact">
+          <GrievanceContact />
+        </Part>
+        <p className="mt-6">
+          See also the{' '}
+          <Link to="/terms" className="text-indigo-700 underline">
+            Terms of use
+          </Link>
+          .
         </p>
       </div>
     </main>

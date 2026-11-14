@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { Spinner } from '../../components/Spinner'
 import { Alert, Button, TextField } from '../../components/ui'
 import { deleteMe, getMe, updateMe } from '../../lib/api'
@@ -10,6 +10,7 @@ import { supabase } from '../../lib/supabase'
 import { RemindersSection } from './RemindersSection'
 import { RetentionSection } from './RetentionSection'
 import { TwoStepSection } from './TwoStepSection'
+import { GrievanceContact } from '../../pages/PrivacyPage'
 
 export function SettingsPage() {
   const navigate = useNavigate()
@@ -98,6 +99,27 @@ export function SettingsPage() {
       <RetentionSection profile={profile} />
 
       <RemindersSection profile={profile} />
+
+      <section aria-labelledby="legal-title" className="rounded-xl border border-slate-200 bg-white p-5">
+        <h2 id="legal-title" className="text-lg font-semibold">
+          Privacy and terms
+        </h2>
+        <ul className="mt-2 space-y-1 text-sm">
+          <li>
+            <Link to="/privacy" className="text-indigo-700 underline">
+              Privacy Notice
+            </Link>
+          </li>
+          <li>
+            <Link to="/terms" className="text-indigo-700 underline">
+              Terms of use
+            </Link>
+          </li>
+        </ul>
+        <div className="mt-2 text-sm text-slate-700">
+          <GrievanceContact />
+        </div>
+      </section>
 
       <section aria-labelledby="delete-title" className="rounded-xl border border-red-200 bg-white p-5">
         <h2 id="delete-title" className="text-lg font-semibold text-red-800">
