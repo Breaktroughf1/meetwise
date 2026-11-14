@@ -115,14 +115,49 @@ async function createMeeting(p, title, mode, payload) {
   await p.getByRole('button', { name: /Confirm all/ }).click();
   await p.waitForFunction(() => !document.body.innerText.includes('Confirm all')); ok('Confirm all');
 
-  // export + print
-  const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: /Download Markdown/ }).click()]);
+  // export preview (S-09) + print
+  await p.getByRole('button', { name: /^.?\s*Export$/ }).click();
+  const exportDialog = p.getByRole('dialog', { name: 'Export notes' });
+  const [dl] = await Promise.all([p.waitForEvent('download'), exportDialog.getByRole('button', { name: /Download Markdown/ }).click()]);
   const md = fs.readFileSync(await dl.path(), 'utf8');
   const tasks = md.split('## Action items')[1].split('## Open questions')[0];
   if (!dl.suggestedFilename().startsWith('meetwise-')) throw new Error('filename ' + dl.suggestedFilename());
   if (!md.includes('Please review the transcript')) throw new Error('disclaimer');
   if (tasks.includes('(unconfirmed)') || !md.split('## Decisions')[1].includes('(unconfirmed)')) throw new Error('confirmation markers');
   ok('Markdown download (server filename, disclaimer, confirmed tasks unmarked, unconfirmed decisions marked)');
+  const [pdfDl] = await Promise.all([p.waitForEvent('download'), exportDialog.getByRole('button', { name: /Download PDF/ }).click()]);
+  const pdfBytes = fs.readFileSync(await pdfDl.path());
+  if (!/^meeting-notes-\d{4}-\d{2}-\d{2}-.+\.pdf$/.test(pdfDl.suggestedFilename())) throw new Error('pdf filename ' + pdfDl.suggestedFilename());
+  if (pdfBytes.subarray(0, 5).toString() !== '%PDF-') throw new Error('not a PDF');
+  ok('PDF download (EXP-01 filename, valid PDF)');
+  await p.keyboard.press('Escape');
+
+  // REV-02 edit the overview (autosave), REV-05 edit the transcript, AI-11 regenerate
+  await p.getByRole('button', { name: 'Edit overview' }).click();
+  const overviewBox = p.getByRole('textbox', { name: 'Overview' });
+  await overviewBox.fill('Our own overview, written by the team.');
+  await p.getByText('All changes saved').waitFor({ timeout: 5000 });
+  await p.getByRole('button', { name: 'Done' }).click();
+  await p.reload(); await p.getByRole('heading', { name: 'Action items' }).waitFor();
+  if (!(await p.getByText('Our own overview, written by the team.').count())) throw new Error('overview edit not saved');
+  if (!(await p.getByRole('region', { name: 'Overview' }).getByText('Edited').count())) throw new Error('Edited chip');
+  ok('overview edit autosaves and shows Edited (REV-02)');
+  await p.getByRole('tab', { name: 'Transcript' }).click();
+  await p.getByRole('button', { name: /Edit transcript/ }).click();
+  const firstSeg = p.locator('textarea[id^="seg-edit-"]').first();
+  const originalText = await firstSeg.inputValue();
+  await firstSeg.fill('Edited first line of the meeting.');
+  await p.getByRole('button', { name: 'Save changes' }).click();
+  await p.getByText('Edited first line of the meeting.').waitFor();
+  await p.getByRole('checkbox', { name: 'View original' }).check();
+  await p.getByText(originalText.slice(0, 30)).first().waitFor();
+  ok('transcript edit keeps the original (REV-05, TC-25)');
+  await p.getByRole('tab', { name: 'Notes' }).click();
+  await p.getByRole('button', { name: /Regenerate analysis/ }).click();
+  await p.getByRole('button', { name: 'Regenerate', exact: true }).click();
+  await p.getByRole('heading', { name: 'Action items' }).waitFor({ timeout: 30000 });
+  if (!(await p.getByText('Our own overview, written by the team.').count())) throw new Error('edited overview lost on regenerate');
+  ok('regenerate completes and keeps the edited overview (AI-11)');
   await p.emulateMedia({ media: 'print' }); await p.pdf({ path: path.join(dir, 'e2e-notes.pdf') }); await p.emulateMedia({ media: 'screen' }); ok('print to PDF renders');
 
   // failure + retry

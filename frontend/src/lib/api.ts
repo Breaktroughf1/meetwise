@@ -318,11 +318,21 @@ export const getDashboard = () => apiFetch<Dashboard>('/api/dashboard')
 export const deleteMeeting = (id: string) =>
   apiFetch<void>(`/api/meetings/${id}`, { method: 'DELETE' })
 
-/** Markdown export (FSD §6) as text plus the server's suggested file name. */
-export async function exportMarkdown(id: string): Promise<{ text: string; filename: string }> {
-  const res = await fetch(`${BASE_URL}/api/meetings/${id}/export?format=md`, {
-    headers: await authHeader(),
-  })
+export type ExportFormat = 'md' | 'pdf' | 'chat'
+const EXPORT_FALLBACK_NAME: Record<ExportFormat, string> = {
+  md: 'meetwise-notes.md',
+  pdf: 'meeting-notes.pdf',
+  chat: 'meetwise-notes.txt',
+}
+
+/** Export (FSD §6, S-09): Markdown, PDF or chat text, plus the server's suggested file name. */
+export async function exportMeeting(
+  id: string,
+  format: ExportFormat,
+  includeUnconfirmed = true,
+): Promise<{ blob: Blob; filename: string }> {
+  const qs = `format=${format}${includeUnconfirmed ? '' : '&include_unconfirmed=false'}`
+  const res = await fetch(`${BASE_URL}/api/meetings/${id}/export?${qs}`, { headers: await authHeader() })
   if (!res.ok) {
     let body: ErrorBody = {}
     try {
@@ -333,7 +343,21 @@ export async function exportMarkdown(id: string): Promise<{ text: string; filena
     throw new ApiError(res.status, body.error?.code ?? 'E-GEN-01', body.error?.message ?? 'Something went wrong. Reference: -.')
   }
   const match = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')
-  return { text: await res.text(), filename: match?.[1] ?? 'meetwise-notes.md' }
+  return { blob: await res.blob(), filename: match?.[1] ?? EXPORT_FALLBACK_NAME[format] }
+}
+
+/** Markdown export as text (EXP-02). */
+export async function exportMarkdown(
+  id: string,
+  includeUnconfirmed = true,
+): Promise<{ text: string; filename: string }> {
+  const { blob, filename } = await exportMeeting(id, 'md', includeUnconfirmed)
+  return { text: await blob.text(), filename }
+}
+
+/** Chat-friendly text (EXP-03). */
+export async function exportChatText(id: string, includeUnconfirmed = true): Promise<string> {
+  return (await exportMeeting(id, 'chat', includeUnconfirmed)).blob.text()
 }
 
 export type Profile = {

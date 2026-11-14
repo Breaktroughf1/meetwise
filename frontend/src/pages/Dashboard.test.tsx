@@ -67,8 +67,10 @@ test('meeting page exports Markdown and includes printable notes with the discla
   const writeText = vi.fn().mockResolvedValue(undefined)
   Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
   renderApp(<App />, '/meetings/m1')
-  await user.click(await screen.findByRole('button', { name: /Copy Markdown/ }))
+  await user.click(await screen.findByRole('button', { name: /Export/ }))
+  await user.click(screen.getByRole('button', { name: /Copy Markdown/ }))
   await waitFor(() => expect(writeText).toHaveBeenCalledWith('# Notes'))
+  expect(api.exportMarkdown).toHaveBeenCalledWith('m1', true)
   expect(document.querySelector('.print-area')).toHaveTextContent(
     'Please review the transcript, decisions, owners and deadlines',
   )

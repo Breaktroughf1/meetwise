@@ -95,7 +95,7 @@ Relationships: profiles 1–n meetings; meetings 1–n transcript_segments, anal
 | POST / PATCH / DELETE | `/meetings/{id}/decisions[/{did}]` | Create, edit, confirm, delete decisions | REV-02, REV-04 | ✔ (PATCH confirm); M2 create/edit/delete |
 | POST / PATCH / DELETE | `/meetings/{id}/action-items[/{aid}]` | Create, edit, confirm, delete tasks | REV-03, REV-04, TSK-01 | ✔ |
 | GET | `/action-items?status=&due=&owner=` | My Tasks | TSK-02 | ✔ |
-| GET | `/meetings/{id}/export?format=pdf\|md\|chat` | Export | EXP-01..03 | ✔ (md only; PDF via browser print) |
+| GET | `/meetings/{id}/export?format=pdf\|md\|chat` | Export (PDF: ReportLab, server-side; chat: plain text) | EXP-01..03 | ✔ md; M2 pdf + chat |
 | GET | `/dashboard` | Stat cards and recent meetings | HIS-05 | ✔ |
 | GET / PATCH / DELETE | `/me` | Profile, retention, account deletion | AUTH-05, PRV-01 | ✔ (profile, display name, deletion with `{confirm: "DELETE"}`; no retention setting) |
 | GET | `/me/export` | Download my data (R3) | PRV-03 | — |

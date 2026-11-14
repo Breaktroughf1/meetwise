@@ -35,7 +35,9 @@ from app.schemas.meetings import (
 from app.services import jobs
 from app.services.document_parser import parse_transcript_file
 from app.services.evidence import verify_evidence
+from app.services.export_chat import render_chat
 from app.services.export_md import ExportDecision, ExportMeeting, ExportTask, render_markdown
+from app.services.export_pdf import pdf_filename, render_pdf
 from app.services.file_validation import (
     MB,
     TRANSCRIPT_MAX_MB,
@@ -738,36 +740,47 @@ async def delete_meeting(
 )
 async def export_meeting(
     meeting_id: uuid.UUID,
-    format: Annotated[Literal["md"], Query()] = "md",
+    format: Annotated[Literal["md", "pdf", "chat"], Query()] = "md",
     include_unconfirmed: bool = True,
     user: CurrentUser = Depends(get_current_user),
     session: AsyncSession = Depends(get_user_session),
     settings: Settings = Depends(get_settings),
 ) -> Response:
-    """Markdown export (EXP-02). Demo: PDF is produced by the browser's print dialog."""
+    """Markdown (EXP-02), PDF (EXP-01) or chat text (EXP-03); same content, plain text only."""
     detail = await get_meeting(meeting_id, user=user, session=session, settings=settings)
     if detail.analysis is None:
         raise AppError("E-GEN-04", 409)
-    md = render_markdown(
-        ExportMeeting(
-            title=detail.title,
-            meeting_date=detail.meeting_date,
-            duration_seconds=detail.duration_seconds,
-            participants=detail.participants,
-            overview=detail.analysis.overview,
-            key_points=[t.model_dump() for t in detail.analysis.key_points],
-            decisions=[
-                ExportDecision(d.decision_text, d.evidence, d.start_ms, d.confirmed)
-                for d in detail.decisions
-            ],
-            tasks=[
-                ExportTask(t.task_text, t.owner, t.due_date, t.due_date_text, t.status, t.confirmed)
-                for t in detail.action_items
-            ],
-            open_questions=detail.analysis.open_questions,
-        ),
-        include_unconfirmed=include_unconfirmed,
+    export = ExportMeeting(
+        title=detail.title,
+        meeting_date=detail.meeting_date,
+        duration_seconds=detail.duration_seconds,
+        participants=detail.participants,
+        overview=detail.analysis.overview,
+        key_points=[t.model_dump() for t in detail.analysis.key_points],
+        decisions=[
+            ExportDecision(d.decision_text, d.evidence, d.start_ms, d.confirmed)
+            for d in detail.decisions
+        ],
+        tasks=[
+            ExportTask(t.task_text, t.owner, t.due_date, t.due_date_text, t.status, t.confirmed)
+            for t in detail.action_items
+        ],
+        open_questions=detail.analysis.open_questions,
     )
+    if format == "pdf":
+        pdf = render_pdf(export, include_unconfirmed=include_unconfirmed)
+        filename = pdf_filename(detail.title, detail.meeting_date)
+        return Response(
+            pdf,
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+    if format == "chat":
+        return Response(
+            render_chat(export, include_unconfirmed=include_unconfirmed),
+            media_type="text/plain; charset=utf-8",
+        )
+    md = render_markdown(export, include_unconfirmed=include_unconfirmed)
     filename = f"meetwise-{detail.meeting_date.isoformat()}-{str(detail.id)[:8]}.md"
     return Response(
         md,

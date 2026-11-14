@@ -86,7 +86,7 @@ Table with Task · Meeting (link) · Owner · Due · Status. Filters: status (de
 
 ### S-09 Export preview
 
-Shows the rendered notes. Buttons: **Download PDF**, **Download Markdown**, **Copy Markdown**, **Copy for chat**. Option: "Include unconfirmed items" (default on, marked "(unconfirmed)"). Demo: PDF via browser print with a print stylesheet.
+Dialog "Export notes", opened from the *Export* button in the S-05 header. Shows the rendered notes (region "Export preview"). Buttons: **Download PDF**, **Download Markdown**, **Copy Markdown**, **Copy for chat**. Option: "Include unconfirmed items (marked “(unconfirmed)”)" (default on; unticked, the preview and every export leave out unconfirmed decisions and tasks). After copying, a status line reads "Markdown copied to the clipboard" or "Chat text copied to the clipboard". Escape or *Close export* closes it. Built in M2: the PDF is generated on the server (EXP-01, file `meeting-notes-YYYY-MM-DD-<slug>.pdf`); chat text uses *asterisks* for headings and neutralises formatting characters inside the content (EXP-03). Browser print of the page still works.
 
 ### S-10 Settings
 

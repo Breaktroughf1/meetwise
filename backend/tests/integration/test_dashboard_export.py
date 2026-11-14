@@ -82,4 +82,26 @@ async def test_markdown_export(api, two_users, auth_header) -> None:
     ).text
     assert "(unconfirmed)" not in only_confirmed
     assert (await api.get(f"/api/meetings/{mid}/export", headers=auth_header(b))).status_code == 404
-    assert (await api.get(f"/api/meetings/{mid}/export?format=pdf", headers=h)).status_code == 422
+    assert (await api.get(f"/api/meetings/{mid}/export?format=docx", headers=h)).status_code == 422
+
+
+async def test_pdf_and_chat_exports(api, two_users, auth_header) -> None:  # EXP-01, EXP-03
+    a, b = two_users
+    h = auth_header(a)
+    mid = await completed(api, h)
+    res = await api.get(f"/api/meetings/{mid}/export?format=pdf", headers=h)
+    assert res.status_code == 200 and res.headers["content-type"] == "application/pdf"
+    assert res.content.startswith(b"%PDF-")
+    disposition = res.headers["content-disposition"]
+    assert (
+        'filename="meeting-notes-' in disposition and "-capstone-sprint-planning.pdf" in disposition
+    )
+
+    chat = await api.get(f"/api/meetings/{mid}/export?format=chat", headers=h)
+    assert chat.status_code == 200 and chat.headers["content-type"].startswith("text/plain")
+    assert chat.text.startswith("*Capstone sprint planning*") and "*Action items*" in chat.text
+    assert "content-disposition" not in chat.headers  # copied, not downloaded
+
+    for fmt in ("pdf", "chat"):
+        r = await api.get(f"/api/meetings/{mid}/export?format={fmt}", headers=auth_header(b))
+        assert r.status_code == 404
