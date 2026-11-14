@@ -1,4 +1,4 @@
-"""Action items and decisions on a meeting (REV-02..04, TSK-01). Ownership via RLS + 404."""
+"""Notes, decisions and action items on a meeting (REV-02..04, TSK-01). Ownership via RLS + 404."""
 
 import uuid
 from datetime import timedelta
@@ -8,15 +8,25 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.meetings import action_item_out, get_owned_meeting, like_pattern, today_ist
+from app.api.meetings import (
+    action_item_out,
+    analysis_out,
+    decision_out,
+    get_owned_meeting,
+    like_pattern,
+    today_ist,
+)
 from app.core.db import get_user_session
 from app.core.errors import AppError, not_found
 from app.core.security import CurrentUser, get_current_user
-from app.models import ActionItem, Decision, Meeting, TranscriptSegment
+from app.models import ActionItem, Analysis, Decision, Meeting, TranscriptSegment
 from app.schemas.meetings import (
     ActionItemCreate,
     ActionItemOut,
     ActionItemPatch,
+    AnalysisOut,
+    AnalysisPatch,
+    DecisionCreate,
     DecisionOut,
     DecisionPatch,
     TaskList,
@@ -150,17 +160,85 @@ async def update_decision(
             d.needs_review = False
     await session.flush()
     await session.refresh(d)
-    return DecisionOut(
-        id=d.id,
-        decision_text=d.decision_text,
-        evidence=d.evidence,
-        segment_idx=d.segment_idx,
-        start_ms=await _start_ms(session, meeting_id, d.segment_idx),
-        needs_review=d.needs_review,
-        confirmed=d.confirmed,
-        edited_by_user=d.edited_by_user,
-        source=d.source,
+    return decision_out(d, {d.segment_idx: await _start_ms(session, meeting_id, d.segment_idx)})  # type: ignore[dict-item]
+
+
+@router.post("/decisions", status_code=201, response_model=DecisionOut)
+async def create_decision(
+    meeting_id: uuid.UUID,
+    body: DecisionCreate,
+    user: CurrentUser = Depends(get_current_user),
+    session: AsyncSession = Depends(get_user_session),
+) -> DecisionOut:
+    """REV-02: a decision the user adds. It has no AI evidence; it counts as reviewed."""
+    await get_owned_meeting(session, user, meeting_id)
+    d = Decision(
+        meeting_id=meeting_id,
+        decision_text=body.decision_text.strip(),
+        source="user",
+        confirmed=True,
+        needs_review=False,
+        edited_by_user=True,
     )
+    session.add(d)
+    await session.flush()
+    await session.refresh(d)
+    return decision_out(d, {})
+
+
+@router.delete("/decisions/{decision_id}", status_code=204)
+async def delete_decision(
+    meeting_id: uuid.UUID,
+    decision_id: uuid.UUID,
+    user: CurrentUser = Depends(get_current_user),
+    session: AsyncSession = Depends(get_user_session),
+) -> None:
+    await get_owned_meeting(session, user, meeting_id)
+    result = await session.execute(
+        delete(Decision).where(Decision.id == decision_id, Decision.meeting_id == meeting_id)
+    )
+    if not result.rowcount:  # type: ignore[attr-defined]
+        raise not_found()
+
+
+@router.patch("/analysis", response_model=AnalysisOut)
+async def update_analysis(
+    meeting_id: uuid.UUID,
+    body: AnalysisPatch,
+    user: CurrentUser = Depends(get_current_user),
+    session: AsyncSession = Depends(get_user_session),
+) -> AnalysisOut:
+    """REV-02: edit the overview, key points or open questions of the current analysis. Edited
+    sections are marked and survive a regenerate (AI-11)."""
+    await get_owned_meeting(session, user, meeting_id)
+    analysis = (
+        await session.execute(
+            select(Analysis)
+            .where(Analysis.meeting_id == meeting_id, Analysis.is_current.is_(True))
+            .order_by(Analysis.created_at.desc())
+            .limit(1)
+            .with_for_update()
+        )
+    ).scalar_one_or_none()
+    if analysis is None:
+        raise AppError("E-GEN-04", 409)  # no notes yet (still processing or failed)
+    changes = body.model_dump(exclude_unset=True, exclude_none=True)
+    if not changes:
+        raise AppError("E-GEN-03", 422, fields=["overview", "key_points", "open_questions"])
+    edited = set(analysis.edited_sections or [])
+    if "overview" in changes:
+        analysis.overview = changes["overview"].strip()
+    if "key_points" in changes:
+        analysis.key_points = [
+            {"topic": t["topic"].strip(), "points": [p.strip() for p in t["points"]]}
+            for t in changes["key_points"]
+        ]
+    if "open_questions" in changes:
+        analysis.open_questions = [q.strip() for q in changes["open_questions"]]
+    analysis.edited_sections = sorted(edited | set(changes))
+    await session.flush()
+    await session.refresh(analysis)
+    return analysis_out(analysis)
 
 
 tasks_router = APIRouter(prefix="/action-items", tags=["tasks"])

@@ -177,8 +177,25 @@ async def analyze(meeting_id: uuid.UUID, *, llm: LLMProvider | None = None) -> N
 
 
 async def persist_analysis(meeting_id: uuid.UUID, outcome: AnalysisOutcome, *, provider: str):
-    """Replace AI items that are unconfirmed and unedited; keep the rest (BR-14)."""
+    """Replace AI items that are unconfirmed and unedited; keep the rest (BR-14). Sections the
+    user edited in the previous analysis (REV-02) are carried over, not overwritten."""
     async with service_session() as s:
+        previous = (
+            await s.execute(
+                select(Analysis)
+                .where(Analysis.meeting_id == meeting_id, Analysis.is_current.is_(True))
+                .order_by(Analysis.created_at.desc())
+                .limit(1)
+            )
+        ).scalar_one_or_none()
+        kept = set(previous.edited_sections or []) if previous else set()
+        sections = {
+            "overview": outcome.overview,
+            "key_points": outcome.key_points,
+            "open_questions": outcome.open_questions,
+        }
+        for name in kept & sections.keys():
+            sections[name] = getattr(previous, name)
         await s.execute(
             update(Analysis).where(Analysis.meeting_id == meeting_id).values(is_current=False)
         )
@@ -203,9 +220,10 @@ async def persist_analysis(meeting_id: uuid.UUID, outcome: AnalysisOutcome, *, p
         s.add(
             Analysis(
                 meeting_id=meeting_id,
-                overview=outcome.overview,
-                key_points=outcome.key_points,
-                open_questions=outcome.open_questions,
+                overview=sections["overview"],
+                key_points=sections["key_points"],
+                open_questions=sections["open_questions"],
+                edited_sections=sorted(kept),
                 provider=provider,
                 model=outcome.model,
                 prompt_version=outcome.prompt_version,

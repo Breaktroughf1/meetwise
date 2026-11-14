@@ -2,7 +2,7 @@
 
 import uuid
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
@@ -59,6 +59,7 @@ class AnalysisOut(BaseModel):
     model: str
     prompt_version: str
     created_at: datetime
+    edited_sections: list[str] = []
 
 
 class DecisionOut(BaseModel):
@@ -147,6 +148,27 @@ class ActionItemPatch(BaseModel):
     due_date: date | None = None
     status: Literal["pending", "in_progress", "completed"] | None = None
     confirmed: bool | None = None
+
+
+Point = Annotated[str, Field(min_length=1, max_length=400)]
+
+
+class TopicIn(BaseModel):
+    topic: str = Field(min_length=1, max_length=150)
+    points: list[Point] = Field(min_length=1, max_length=5)
+
+
+class AnalysisPatch(BaseModel):
+    """REV-02: any provided section replaces the current one and is marked edited. Same bounds
+    as the AI output schema."""
+
+    overview: str | None = Field(default=None, min_length=1, max_length=3000)
+    key_points: list[TopicIn] | None = Field(default=None, max_length=10)
+    open_questions: list[Point] | None = Field(default=None, max_length=30)
+
+
+class DecisionCreate(BaseModel):
+    decision_text: str = Field(min_length=1, max_length=400)
 
 
 class DecisionPatch(BaseModel):

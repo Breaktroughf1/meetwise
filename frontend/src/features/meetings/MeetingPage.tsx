@@ -132,6 +132,7 @@ export function MeetingPage({ slots = {} }: { slots?: MeetingPageSlots }) {
             {tab === 'notes' ? (
               <NotesTab
                 meeting={m}
+                editable
                 onOpenEvidence={openEvidence}
                 decisionActions={(did) => {
                   const d = m.decisions.find((x) => x.id === did)

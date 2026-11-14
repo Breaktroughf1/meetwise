@@ -87,12 +87,12 @@ Relationships: profiles 1–n meetings; meetings 1–n transcript_segments, anal
 | GET | `/meetings/{id}/status` | `{status, stage, error_code, progress}` | OPS-01 | ✔ |
 | GET | `/meetings/{id}/transcript` | Segments (with original text if edited) | STT-02, REV-05 | ✔ |
 | PATCH | `/meetings/{id}` | Title, date, participants, speaker_names | ING-01, STT-04 | — |
-| PATCH | `/meetings/{id}/analysis` | Overview, key points, open questions | REV-02 | if time |
+| PATCH | `/meetings/{id}/analysis` | Overview, key points, open questions; marks `edited_sections` (kept on regenerate) | REV-02 | M2 |
 | PATCH | `/meetings/{id}/transcript` | Edit segments | REV-05 | — |
 | POST | `/meetings/{id}/retry` | Retry the failed stage | OPS-01 | ✔ |
 | POST | `/meetings/{id}/regenerate` | Re-run analysis (BR-14); completed meetings only, 10/h | AI-11 | M2 |
 | DELETE | `/meetings/{id}` | Delete meeting and files | HIS-04 | ✔ |
-| POST / PATCH / DELETE | `/meetings/{id}/decisions[/{did}]` | Create, edit, confirm, delete decisions | REV-02, REV-04 | ✔ (PATCH confirm) |
+| POST / PATCH / DELETE | `/meetings/{id}/decisions[/{did}]` | Create, edit, confirm, delete decisions | REV-02, REV-04 | ✔ (PATCH confirm); M2 create/edit/delete |
 | POST / PATCH / DELETE | `/meetings/{id}/action-items[/{aid}]` | Create, edit, confirm, delete tasks | REV-03, REV-04, TSK-01 | ✔ |
 | GET | `/action-items?status=&due=&owner=` | My Tasks | TSK-02 | ✔ |
 | GET | `/meetings/{id}/export?format=pdf\|md\|chat` | Export | EXP-01..03 | ✔ (md only; PDF via browser print) |

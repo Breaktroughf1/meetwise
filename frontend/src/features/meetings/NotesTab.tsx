@@ -3,6 +3,13 @@ import { NeedsReviewChip, NotSpecified, TaskStatusText } from '../../components/
 import { formatDate } from '../../lib/dates'
 import type { MeetingDetail } from '../../lib/types'
 import { Evidence } from './Evidence'
+import {
+  AddDecision,
+  DecisionEditControls,
+  KeyPointsEditor,
+  OpenQuestionsEditor,
+  OverviewEditor,
+} from './NotesEditors'
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   const id = `sec-${title.toLowerCase().replace(/\s+/g, '-')}`
@@ -25,37 +32,55 @@ export function NotesTab({
   onOpenEvidence,
   decisionActions,
   actionItems,
+  editable = false,
 }: {
   meeting: MeetingDetail
+  editable?: boolean
   onOpenEvidence: (idx: number) => void
   decisionActions?: (decisionId: string) => ReactNode
   actionItems?: ReactNode
 }) {
   const a = meeting.analysis
   if (!a) return <Empty>No notes yet.</Empty>
+  const keyPoints =
+    a.key_points.length === 0 ? (
+      <Empty>No key points.</Empty>
+    ) : (
+      <div className="space-y-3">
+        {a.key_points.map((t, i) => (
+          <div key={i}>
+            <h3 className="text-sm font-semibold">{t.topic}</h3>
+            <ul className="mt-1 list-disc space-y-1 pl-5 text-sm">
+              {t.points.map((p, j) => (
+                <li key={j}>{p}</li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    )
+  const openQuestions =
+    a.open_questions.length === 0 ? (
+      <Empty>No open questions.</Empty>
+    ) : (
+      <ul className="list-disc space-y-1 pl-5 text-sm">
+        {a.open_questions.map((q, i) => (
+          <li key={i}>{q}</li>
+        ))}
+      </ul>
+    )
   return (
     <div className="space-y-4">
       <Section title="Overview">
-        <p className="text-sm leading-6 whitespace-pre-line">{a.overview}</p>
+        {editable ? (
+          <OverviewEditor meeting={meeting} />
+        ) : (
+          <p className="text-sm leading-6 whitespace-pre-line">{a.overview}</p>
+        )}
       </Section>
 
       <Section title="Key points">
-        {a.key_points.length === 0 ? (
-          <Empty>No key points.</Empty>
-        ) : (
-          <div className="space-y-3">
-            {a.key_points.map((t, i) => (
-              <div key={i}>
-                <h3 className="text-sm font-semibold">{t.topic}</h3>
-                <ul className="mt-1 list-disc space-y-1 pl-5 text-sm">
-                  {t.points.map((p, j) => (
-                    <li key={j}>{p}</li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-        )}
+        {editable ? <KeyPointsEditor meeting={meeting} view={keyPoints} /> : keyPoints}
       </Section>
 
       <Section title="Decisions">
@@ -74,11 +99,15 @@ export function NotesTab({
                     </div>
                   )}
                 </div>
-                {decisionActions?.(d.id)}
+                <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
+                  {decisionActions?.(d.id)}
+                  {editable && <DecisionEditControls meetingId={meeting.id} decision={d} />}
+                </div>
               </li>
             ))}
           </ol>
         )}
+        {editable && <AddDecision meetingId={meeting.id} />}
       </Section>
 
       <Section title="Action items">
@@ -103,15 +132,7 @@ export function NotesTab({
       </Section>
 
       <Section title="Open questions">
-        {a.open_questions.length === 0 ? (
-          <Empty>No open questions.</Empty>
-        ) : (
-          <ul className="list-disc space-y-1 pl-5 text-sm">
-            {a.open_questions.map((q, i) => (
-              <li key={i}>{q}</li>
-            ))}
-          </ul>
-        )}
+        {editable ? <OpenQuestionsEditor meeting={meeting} view={openQuestions} /> : openQuestions}
       </Section>
     </div>
   )

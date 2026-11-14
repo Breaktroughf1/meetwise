@@ -474,34 +474,36 @@ async def get_meeting(
         attempts=m.attempts,
         created_at=m.created_at,
         processed_at=m.processed_at,
-        analysis=(
-            AnalysisOut(
-                overview=analysis.overview,
-                key_points=analysis.key_points,
-                open_questions=analysis.open_questions,
-                provider=analysis.provider,
-                model=analysis.model,
-                prompt_version=analysis.prompt_version,
-                created_at=analysis.created_at,
-            )
-            if analysis
-            else None
-        ),
-        decisions=[
-            DecisionOut(
-                id=d.id,
-                decision_text=d.decision_text,
-                evidence=d.evidence,
-                segment_idx=d.segment_idx,
-                start_ms=starts.get(d.segment_idx),
-                needs_review=d.needs_review,
-                confirmed=d.confirmed,
-                edited_by_user=d.edited_by_user,
-                source=d.source,
-            )
-            for d in decisions
-        ],
+        analysis=analysis_out(analysis) if analysis else None,
+        decisions=[decision_out(d, starts) for d in decisions],
         action_items=[action_item_out(a, starts) for a in items],
+    )
+
+
+def analysis_out(analysis: Analysis) -> AnalysisOut:
+    return AnalysisOut(
+        overview=analysis.overview,
+        key_points=analysis.key_points,
+        open_questions=analysis.open_questions,
+        provider=analysis.provider,
+        model=analysis.model,
+        prompt_version=analysis.prompt_version,
+        created_at=analysis.created_at,
+        edited_sections=list(analysis.edited_sections or []),
+    )
+
+
+def decision_out(d: Decision, starts: dict[int, int | None]) -> DecisionOut:
+    return DecisionOut(
+        id=d.id,
+        decision_text=d.decision_text,
+        evidence=d.evidence,
+        segment_idx=d.segment_idx,
+        start_ms=starts.get(d.segment_idx),  # type: ignore[arg-type]
+        needs_review=d.needs_review,
+        confirmed=d.confirmed,
+        edited_by_user=d.edited_by_user,
+        source=d.source,
     )
 
 

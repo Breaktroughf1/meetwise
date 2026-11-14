@@ -1,6 +1,7 @@
 import { SUPABASE_ANON_KEY, supabase } from './supabase'
 import type {
   ActionItem,
+  Analysis,
   Decision,
   MeetingCreated,
   MeetingDetail,
@@ -273,6 +274,31 @@ export const confirmDecision = (meetingId: string, decisionId: string) =>
     method: 'PATCH',
     body: JSON.stringify({ confirmed: true }),
   })
+
+/** REV-02: edit sections of the current analysis; each sent section is marked edited. */
+export const patchAnalysis = (
+  meetingId: string,
+  patch: Partial<Pick<Analysis, 'overview' | 'key_points' | 'open_questions'>>,
+) =>
+  apiFetch<Analysis>(`/api/meetings/${meetingId}/analysis`, {
+    method: 'PATCH',
+    body: JSON.stringify(patch),
+  })
+
+export const createDecision = (meetingId: string, decisionText: string) =>
+  apiFetch<Decision>(`/api/meetings/${meetingId}/decisions`, {
+    method: 'POST',
+    body: JSON.stringify({ decision_text: decisionText }),
+  })
+
+export const editDecision = (meetingId: string, decisionId: string, decisionText: string) =>
+  apiFetch<Decision>(`/api/meetings/${meetingId}/decisions/${decisionId}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ decision_text: decisionText }),
+  })
+
+export const deleteDecision = (meetingId: string, decisionId: string) =>
+  apiFetch<void>(`/api/meetings/${meetingId}/decisions/${decisionId}`, { method: 'DELETE' })
 
 export type Dashboard = {
   meetings: number
