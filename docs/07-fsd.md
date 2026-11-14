@@ -93,6 +93,10 @@ Dialog "Export notes", opened from the *Export* button in the S-05 header. Shows
 
 Profile (display name); **Two-step verification** (RR-5: set up with an authenticator app via QR code or key plus a 6-digit code; turn off; once on, sign-in asks for a code on `/mfa` and the API refuses password-only sessions with E-AUTH-05); Audio retention (7 days / 30 days default / keep; built in M3, PRV-01: section "Audio retention", radio options "7 days", "30 days (default)", "Keep until I delete the meeting" under the legend "Delete recordings this long after they are processed. Transcripts and notes are kept."; saves on change and shows "Saved"); **Download my data** (R3); **Delete account** (type DELETE to confirm; signs out); links to the privacy notice and grievance contact.
 
+### Sign in with Google (AUTH-06, built in M5)
+
+When the deployment enables it (`VITE_GOOGLE_AUTH=true` plus Google in Supabase Auth), S-01 sign-in and sign-up show "or" and *Continue with Google*. A first Google sign-in has no profile yet: every API call answers E-AUTH-09 and the app opens **Welcome** (`/welcome`): heading "Welcome to MeetWise", the E-AUTH-09 text, the same checkboxes as sign-up ("I am 18 or older", "I have read the Privacy Notice") and *Continue* (disabled until both are ticked); the profile is created and the user lands on the dashboard.
+
 ### S-11 Workspaces (TEAM-01..04, built in M5)
 
 - **Workspaces** (`/workspaces`, nav "Workspaces"): intro "Share meetings with your team. Members can read the workspace's meetings and update the tasks linked to them."; list of my workspaces (name · Admin/Member · n members), or "You are not in any workspace yet."; form "New workspace name" + *Create workspace* (1–80 characters; the creator becomes admin).
@@ -176,6 +180,7 @@ stateDiagram-v2
 | E-AUTH-06 | Password found in a known data breach (sign-up, password change) | "This password has appeared in a data breach. Choose a different one." | Choose another password |
 | E-AUTH-07 | Tab session idle for 30 minutes (signed out in the browser, RR-7) | "You were signed out after 30 minutes without activity." | Sign in |
 | E-AUTH-08 | Wrong or expired two-step verification code | "That code didn't work. Check your authenticator app and try again." | Try again |
+| E-AUTH-09 | Google sign-in (AUTH-06) before the 18+ and privacy-notice confirmation (API 403) | "Confirm your age and accept the Privacy Notice to finish setting up your account." | Welcome step (`/welcome`) |
 | E-UPL-01 | Unsupported type | "This file type isn't supported. Use MP3, WAV or M4A audio, or a TXT, DOCX, VTT or SRT transcript." | Choose another file |
 | E-UPL-02 | Too large | "This file is larger than 50 MB." (use the configured limit) | Compress or trim; upload a transcript |
 | E-UPL-03 | Too long | "Recordings can be up to 60 minutes." (use the configured limit) | Trim the recording |

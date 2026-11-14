@@ -16,6 +16,9 @@ MESSAGES: dict[str, str] = {
     "E-AUTH-03": "Too many attempts. Try again in a few minutes.",
     "E-AUTH-04": "Your session has expired. Please sign in again.",
     "E-AUTH-05": "Enter the code from your authenticator app to continue.",
+    "E-AUTH-09": (
+        "Confirm your age and accept the Privacy Notice to finish setting up your account."
+    ),
     "E-UPL-01": (
         "This file type isn't supported. Use MP3, WAV or M4A audio, "
         "or a TXT, DOCX, VTT or SRT transcript."

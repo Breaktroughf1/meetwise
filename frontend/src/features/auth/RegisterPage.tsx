@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form'
 import { Link, useNavigate } from 'react-router'
 import { z } from 'zod'
 import { Alert, Button, Checkbox, TextField } from '../../components/ui'
+import { GoogleSignIn } from './GoogleSignIn'
 import { message, PRIVACY_NOTICE_VERSION, SIGNUP_SUCCESS } from '../../lib/messages'
 import { setKeepSignedIn } from '../../lib/authStorage'
 import { supabase } from '../../lib/supabase'
@@ -113,6 +114,7 @@ export function RegisterPage() {
           {isSubmitting ? 'Creating account…' : 'Create account'}
         </Button>
       </form>
+      <GoogleSignIn />
       <p className="mt-4 text-sm text-slate-600">
         Already have an account?{' '}
         <Link to="/login" className="font-medium text-indigo-700 underline">

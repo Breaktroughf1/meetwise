@@ -10,7 +10,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
-from app.core.db import get_user_session, service_session
+from app.core.db import get_user_session, service_session, user_session
 from app.core.errors import AppError
 from app.core.limits import rate_limit
 from app.core.security import CurrentUser, get_current_user
@@ -35,6 +35,13 @@ class ProfilePatch(BaseModel):
 
     display_name: str | None = Field(default=None, max_length=80)
     audio_retention_days: Literal[7, 30, -1] | None = None
+
+
+class Onboarding(BaseModel):
+    """AUTH-06 Welcome step (same confirmations as the sign-up form, FSD S-01)."""
+
+    adult_confirmed: Literal[True]
+    privacy_notice_version: str = Field(min_length=1, max_length=20)
 
 
 class DeleteAccount(BaseModel):
@@ -62,6 +69,22 @@ async def _profile(session: AsyncSession, user: CurrentUser) -> Profile:
         meetings=meetings,
         audio_retention_days=row.audio_retention_days,
     )
+
+
+@router.post(
+    "/onboarding", status_code=204, dependencies=[Depends(rate_limit("onboarding", 10, 3600))]
+)
+async def complete_onboarding(
+    body: Onboarding, user: CurrentUser = Depends(get_current_user)
+) -> None:
+    """Creates the profile of a Google sign-up once they confirm they are 18 or older and accept
+    the privacy notice (AUTH-06). Idempotent; never changes an existing profile."""
+    async with user_session(user) as session:
+        ok = await session.scalar(
+            text("select public.complete_onboarding(:v)"), {"v": body.privacy_notice_version}
+        )
+    if not ok:
+        raise AppError("E-AUTH-04", 401)
 
 
 @router.get("", response_model=Profile)
