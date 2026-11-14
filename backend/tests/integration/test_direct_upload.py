@@ -76,7 +76,7 @@ async def test_full_direct_upload_flow(api, storage, two_users, auth_header) -> 
     ("overrides", "code", "status"),
     [
         ({"filename": "notes.pdf", "content_type": "application/pdf"}, "E-UPL-01", 415),
-        ({"size_bytes": 26 * 1024 * 1024}, "E-UPL-02", 413),
+        ({"size_bytes": 51 * 1024 * 1024}, "E-UPL-02", 413),
         ({"size_bytes": 0}, "E-UPL-04", 400),
         ({"consent": False}, "E-GEN-03", 422),
         ({"terms": ["x" * 51]}, "E-GEN-03", 422),

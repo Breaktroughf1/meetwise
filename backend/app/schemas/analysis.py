@@ -40,3 +40,11 @@ class MeetingAnalysis(BaseModel):
     decisions: list[Decision] = Field(max_length=50)
     action_items: list[ActionItem] = Field(max_length=100)
     open_questions: list[Question] = Field(max_length=30)
+
+
+class CombinedNotes(BaseModel):
+    """AI-08 combine step: overview and key points for a meeting analysed in parts. Decisions,
+    action items and open questions are merged in code (services/chunking.py)."""
+
+    overview: str = Field(max_length=3000)
+    key_points: list[Topic] = Field(max_length=10)

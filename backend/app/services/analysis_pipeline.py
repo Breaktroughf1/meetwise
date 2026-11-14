@@ -1,4 +1,4 @@
-"""Analysis pipeline (docs/08 §5.2, demo: single call, no chunking — DD-03).
+"""Analysis pipeline (docs/08 §5.2): one call, or chunk + combine for long meetings (AI-08).
 
 LLM call → Pydantic validation (+ repair retry) → code-side checks that the LLM cannot override:
 evidence fuzzy-match, deterministic date resolution, owner-in-transcript check, low confidence →
@@ -10,12 +10,19 @@ import re
 from dataclasses import dataclass, field
 from datetime import date
 
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
-from app.schemas.analysis import MeetingAnalysis
+from app.schemas.analysis import CombinedNotes, MeetingAnalysis
+from app.services.chunking import merged_analysis, plan_chunks
 from app.services.date_resolver import resolve_due_date
 from app.services.evidence import verify_evidence
-from app.services.prompts import PromptSegment, build_messages, load_prompt
+from app.services.prompts import (
+    COMBINE_PROMPT,
+    PromptSegment,
+    build_combine_messages,
+    build_messages,
+    load_prompt,
+)
 from app.services.providers.base import LLMProvider
 
 log = logging.getLogger("meetwise.analysis")
@@ -134,6 +141,71 @@ def check_analysis(
     return decisions, items
 
 
+async def _generate_valid[M: BaseModel](
+    llm: LLMProvider,
+    system: str,
+    user: str,
+    schema: type[M],
+    *,
+    prompt_version: str,
+    max_repairs: int,
+    usage: dict[str, int],
+) -> tuple[M, str]:
+    """One schema-constrained call plus up to `max_repairs` repair calls (docs/08 §5.2 pass 3).
+    Adds token counts and calls to `usage`; returns the parsed output and the model used."""
+    message = user
+    for attempt in range(max_repairs + 1):
+        result = await llm.generate_json(system, message, schema)
+        usage["calls"] += 1
+        usage["input"] += result.input_tokens or 0
+        usage["output"] += result.output_tokens or 0
+        try:
+            return schema.model_validate_json(result.text), result.model
+        except ValidationError as exc:
+            log.warning(
+                "analysis output invalid",
+                extra={
+                    "attempt": attempt + 1,
+                    "model": result.model,
+                    "prompt_version": prompt_version,
+                    "finish_reason": result.finish_reason,
+                    "output_chars": len(result.text),
+                    "error_detail": _error_summary(exc),
+                },
+            )
+            if attempt == max_repairs:
+                raise AnalysisInvalid(_error_summary(exc)) from exc
+            message = _repair_message(user, result.text, exc)
+    raise AssertionError("unreachable")
+
+
+def planned_calls(segments: list[PromptSegment]) -> int:
+    """LLM calls a meeting needs without repairs: one per chunk, plus the combine step."""
+    n = len(plan_chunks(segments))
+    return n + (1 if n > 1 else 0)
+
+
+def _part_note(i: int, n: int, chunk: list[PromptSegment]) -> str:
+    return (
+        f"This transcript is part {i} of {n} of a longer meeting (segments {chunk[0].idx}"
+        f" to {chunk[-1].idx}; indices are from the full transcript). Parts overlap slightly."
+        " Summarise and extract only what this part supports."
+    )
+
+
+def _partial_notes_text(parts: list[MeetingAnalysis]) -> str:
+    blocks = []
+    for i, p in enumerate(parts, 1):
+        topics = "\n".join(
+            f"- {t.topic}: " + " | ".join(" ".join(pt.split()) for pt in t.points)
+            for t in p.key_points
+        )
+        blocks.append(
+            f"Part {i} overview: {' '.join(p.overview.split())}\nPart {i} topics:\n{topics}"
+        )
+    return "\n\n".join(blocks)
+
+
 async def run_analysis(
     llm: LLMProvider,
     *,
@@ -143,39 +215,48 @@ async def run_analysis(
     segments: list[PromptSegment],
     max_repairs: int = MAX_REPAIRS,
 ) -> AnalysisOutcome:
+    """Single call for most meetings; chunk + combine + code merge for long ones (AI-08)."""
     template = load_prompt()
-    system, user = build_messages(
-        template,
-        title=title,
-        meeting_date=meeting_date,
-        participants=participants,
-        segments=segments,
-    )
-    tokens_in = tokens_out = calls = 0
-    message = user
-    for attempt in range(max_repairs + 1):
-        result = await llm.generate_json(system, message, MeetingAnalysis)
-        calls += 1
-        tokens_in += result.input_tokens or 0
-        tokens_out += result.output_tokens or 0
-        try:
-            analysis = MeetingAnalysis.model_validate_json(result.text)
-            break
-        except ValidationError as exc:
-            log.warning(
-                "analysis output invalid",
-                extra={
-                    "attempt": attempt + 1,
-                    "model": result.model,
-                    "prompt_version": template.version,
-                    "finish_reason": result.finish_reason,
-                    "output_chars": len(result.text),
-                    "error_detail": _error_summary(exc),
-                },
-            )
-            if attempt == max_repairs:
-                raise AnalysisInvalid(_error_summary(exc)) from exc
-            message = _repair_message(user, result.text, exc)
+    usage = {"calls": 0, "input": 0, "output": 0}
+    chunks = plan_chunks(segments)
+    details = {"title": title, "meeting_date": meeting_date, "participants": participants}
+
+    parts: list[MeetingAnalysis] = []
+    model = llm.model
+    for i, chunk in enumerate(chunks, 1):
+        note = _part_note(i, len(chunks), chunk) if len(chunks) > 1 else ""
+        system, user = build_messages(template, segments=chunk, part_note=note, **details)
+        part, model = await _generate_valid(
+            llm,
+            system,
+            user,
+            MeetingAnalysis,
+            prompt_version=template.version,
+            max_repairs=max_repairs,
+            usage=usage,
+        )
+        parts.append(part)
+
+    prompt_version = template.version
+    if len(parts) == 1:
+        analysis = parts[0]
+    else:
+        combine = load_prompt(COMBINE_PROMPT)
+        system, user = build_combine_messages(
+            combine, partial_notes=_partial_notes_text(parts), **details
+        )
+        combined, model = await _generate_valid(
+            llm,
+            system,
+            user,
+            CombinedNotes,
+            prompt_version=combine.version,
+            max_repairs=max_repairs,
+            usage=usage,
+        )
+        analysis = merged_analysis(parts, combined.overview, combined.key_points)
+        prompt_version = f"{template.version}+{combine.version}"
+        log.info("long meeting analysed in parts", extra={"chunks": len(parts)})
 
     decisions, items = check_analysis(
         analysis, segments=segments, participants=participants, meeting_date=meeting_date
@@ -186,9 +267,10 @@ async def run_analysis(
         open_questions=[q.strip() for q in analysis.open_questions if q.strip()],
         decisions=decisions,
         action_items=items,
-        model=result.model,
-        prompt_version=template.version,
-        input_tokens=tokens_in,
-        output_tokens=tokens_out,
-        llm_calls=calls,
+        model=model,
+        prompt_version=prompt_version,
+        input_tokens=usage["input"],
+        output_tokens=usage["output"],
+        llm_calls=usage["calls"],
+        extra={"chunks": len(parts)},
     )

@@ -140,9 +140,9 @@ class MeetingAnalysis(BaseModel):
 
 **5.2 Passes (target design)**
 
-1. **Prepare.** Format segments as `[idx] [mm:ss] Speaker: text`, mapping speaker names. Count tokens. If over 25,000 tokens, split into chunks of ~12,000 tokens with a 1,000-token overlap. *(Demo: no chunking; 30-minute cap.)*
-2. **Pass 1, summarise.** Per chunk: a partial overview and topics. Then a combine step produces `overview` + `key_points`. *(Demo: a single call returns the whole `MeetingAnalysis`.)*
-3. **Pass 2, extract.** Per chunk: decisions, action items and open questions, with `segment_idx`. Merge, then de-duplicate by text similarity ≥ 0.9, keeping the latest commitment when a task is reassigned or changed.
+1. **Prepare.** Format segments as `[idx] [mm:ss] Speaker: text`, mapping speaker names. Count tokens. If over 25,000 tokens, split into chunks of ~12,000 tokens with a 1,000-token overlap. *(Built in M2, AI-08: `services/chunking.py`; tokens estimated at ~4 characters per token; chunks split at segment boundaries; 60-minute cap.)*
+2. **Pass 1, summarise.** Per chunk: a partial overview and topics. Then a combine step produces `overview` + `key_points`. *(Built: each chunk returns a full `MeetingAnalysis` with prompt `analysis-v1.2`, which tells the model which part it is reading; the combine step `combine-v1.0` turns the partial overviews and topics into one overview and key-point list. A meeting under the threshold is still one call.)*
+3. **Pass 2, extract.** Per chunk: decisions, action items and open questions, with `segment_idx`. Merge, then de-duplicate by text similarity ≥ 0.9, keeping the latest commitment when a task is reassigned or changed. *(Built: merged in code, a later near-duplicate replaces the earlier one in place; then the pass-3 checks run once against the full transcript.)*
 4. **Pass 3, validate (code, not LLM).** Pydantic validation. On failure, one *repair* call sends the error and the invalid JSON (max 2 attempts; demo: 1). Then:
     - evidence fuzzy-match against the segments (RapidFuzz `partial_ratio` ≥ 85, else `needs_review=true`) — `services/evidence.py`;
     - date resolution with `services/date_resolver.py` (BR-08; rules in FSD §4) — if the LLM returned a relative `due_date_text` and no `due_date`, the resolver may fill `due_date`; if the LLM returned a `due_date` but the text is relative, discard the LLM date and use the resolver;

@@ -31,7 +31,7 @@ export const SIGNUP_SUCCESS = 'Check your inbox to verify your email.'
 export const PRIVACY_NOTICE_VERSION = 'v0.1'
 
 // Demo limits (docs/demo/00-mvp-demo-plan.md §2); the server re-checks everything (BR-01..04).
-export const LIMITS = { audioMb: 25, audioMin: 30, transcriptMb: 2, transcriptChars: 120_000 }
+export const LIMITS = { audioMb: 50, audioMin: 60, transcriptMb: 2, transcriptChars: 120_000 }
 
 export const PROVIDER_NOTICE =
   'Audio is transcribed by AssemblyAI and analysed by Google Gemini (paid API; your content is not used to train their models).'

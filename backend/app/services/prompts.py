@@ -18,7 +18,8 @@ class PromptTemplate:
     user: str
 
 
-CURRENT_PROMPT = "analysis-v1.1"
+CURRENT_PROMPT = "analysis-v1.2"
+COMBINE_PROMPT = "combine-v1.0"
 
 
 @lru_cache
@@ -47,7 +48,9 @@ def _mmss(ms: int | None) -> str:
 
 def _defang(text: str) -> str:
     """Keep user-supplied text from closing or opening a data delimiter (BR-19)."""
-    return re.sub(r"</?\s*(transcript|meeting_details)\s*>", r"[\1]", text, flags=re.I)
+    return re.sub(
+        r"</?\s*(transcript|meeting_details|partial_notes)\s*>", r"[\1]", text, flags=re.I
+    )
 
 
 _PLACEHOLDER = re.compile(r"\{(\w+)\}")
@@ -66,6 +69,7 @@ def build_messages(
     meeting_date: date,
     participants: list[str],
     segments: list[PromptSegment],
+    part_note: str = "",
 ) -> tuple[str, str]:
     """System prompt: rules + the validated meeting date only. Everything user-supplied (title,
     participant names, transcript) goes in the user message inside delimiters (CLAUDE.md rule 4,
@@ -74,11 +78,36 @@ def build_messages(
         f"[{s.idx}] [{_mmss(s.start_ms)}] {_defang(s.speaker or 'Unknown')}: {_defang(s.text)}"
         for s in segments
     )
+    return _build(template, title, meeting_date, participants, lines, part_note)
+
+
+def build_combine_messages(
+    template: PromptTemplate,
+    *,
+    title: str,
+    meeting_date: date,
+    participants: list[str],
+    partial_notes: str,
+) -> tuple[str, str]:
+    """AI-08 combine step: the per-part notes (AI output derived from the transcript, so still
+    untrusted) go in the user message inside <partial_notes>."""
+    return _build(template, title, meeting_date, participants, _defang(partial_notes), "")
+
+
+def _build(
+    template: PromptTemplate,
+    title: str,
+    meeting_date: date,
+    participants: list[str],
+    lines: str,
+    part_note: str,
+) -> tuple[str, str]:
     user_values = {
         "title": _defang(" ".join(title.split())),
         "participants": _defang(", ".join(" ".join(p.split()) for p in participants))
         or "Not listed",
         "numbered_segments": lines,
+        "part_note": part_note,
     }
     system = _fill(
         template.system,

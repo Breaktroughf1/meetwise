@@ -29,7 +29,7 @@ Format: `YYYY-MM-DD · ID · Decision · Why · Who`. Architecture decisions als
 | --- | --- | --- | --- |
 | DD-01 | FastAPI BackgroundTasks for processing — **paid 10 Nov (T-08)** | Durable `jobs` table + worker loop (ADR-006) | Sprint 1 |
 | DD-02 | Audio uploaded through the API (≤ 25 MB); the worker downloads it from storage and uploads it to AssemblyAI's upload endpoint (works with local storage) — **paid 14 Nov (M1 #26)**: signed direct uploads; the multipart audio path remains for local use and is refused in staging/production | Signed direct-to-storage upload (ADR-003) | Sprint 1 |
-| DD-03 | Single LLM call, no chunking (≤ 30 min) | Chunk + merge pipeline (docs/08 §5.2), 60-min cap | Sprint 2 |
+| DD-03 | Single LLM call, no chunking (≤ 30 min) — **paid 14 Nov (M2 #40)**: chunk + combine + code merge (AI-08), 60-min / 50 MB cap | Chunk + merge pipeline (docs/08 §5.2), 60-min cap | Sprint 2 |
 | DD-04 | TXT/paste only — **paid 10 Nov (T-07)** | DOCX/VTT/SRT parsers (ING-03) | Sprint 1 |
 | DD-05 | No ffprobe duration check (client-side + provider duration) — **paid 10 Nov (T-07, tinytag)** | Server duration check (ING-05) | Sprint 1 |
 | DD-06 | Email confirmation off in Supabase — **paid 14 Nov (M1 #27)**: on by default, branded templates, Resend SMTP in the cloud | Turn on before any external user | Before pilot |

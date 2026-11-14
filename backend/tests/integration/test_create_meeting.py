@@ -171,12 +171,15 @@ async def test_over_long_recording_is_refused_at_upload(api, storage, two_users,
     import io
     import wave
 
+    from app.core.config import get_settings
+
+    limit = get_settings().max_audio_min  # backend/.env may override the default (60)
     buf = io.BytesIO()
     with wave.open(buf, "wb") as w:
         w.setnchannels(1)
         w.setsampwidth(1)
         w.setframerate(4000)
-        w.writeframes(b"\x80" * (4000 * 31 * 60))  # 31 minutes, ~7.4 MB
+        w.writeframes(b"\x80" * (4000 * (limit + 1) * 60))  # 1 byte per sample: ~14.6 MB at 60
     a, _ = two_users
     res = await api.post(
         "/api/meetings",
@@ -186,7 +189,7 @@ async def test_over_long_recording_is_refused_at_upload(api, storage, two_users,
     )
     assert res.status_code == 400
     assert res.json()["error"]["code"] == "E-UPL-03"
-    assert res.json()["error"]["message"] == "Recordings can be up to 30 minutes."
+    assert res.json()["error"]["message"] == f"Recordings can be up to {limit} minutes."
     assert storage.objects == {}
 
 
