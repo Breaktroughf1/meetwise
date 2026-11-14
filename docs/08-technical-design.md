@@ -107,6 +107,7 @@ Relationships: profiles 1–n meetings; meetings 1–n transcript_segments, anal
 | POST / GET / DELETE | `/meetings/{id}/share-links[/{lid}]` | Read-only links (1/7/30 days; token returned once, SHA-256 stored; revoke) | EXP-04 | M6 |
 | GET | `/shared/{token}` | Public notes (no auth; service role by token hash; notes only; no-store, noindex; 60/min per IP) | EXP-04 | M6 |
 | GET / PUT | `/meetings/{id}/feedback` | My rating (up/down) + comment, one per meeting | ENG-02 | M6 |
+| POST | `/reminders/unsubscribe` | Signed one-click opt-out (HMAC with `LINK_SECRET`; no auth; 30/h per IP) | ENG-01 | M7 |
 | GET | `/search?q=` | Semantic search: pgvector cosine over `segment_embeddings` (Gemini `gemini-embedding-001`, 768 dims, computed after each analysis); RLS via `semantic_segments()` | SRCH-01 | M6 |
 | POST | `/ask` | Answer from the 12 nearest excerpts with prompt `qa-v1.0`; citations verified against the excerpts, else `found=false` | SRCH-02 | M6 |
 

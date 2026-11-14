@@ -21,6 +21,7 @@ export function WorkspacePage() {
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ['workspace', id] })
   const [email, setEmail] = useState('')
   const [link, setLink] = useState<string | null>(null)
+  const [emailedTo, setEmailedTo] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
   const [removing, setRemoving] = useState<WorkspaceMember | null>(null)
 
@@ -28,6 +29,7 @@ export function WorkspacePage() {
     mutationFn: () => createInvite(id, email.trim()),
     onSuccess: (inv) => {
       setLink(`${window.location.origin}/invite/${inv.token}`)
+      setEmailedTo(inv.emailed ? inv.email : null)
       setEmail('')
       setCopied(false)
       refresh()
@@ -120,6 +122,7 @@ export function WorkspacePage() {
           </form>
           {link && (
             <div className="mt-3 rounded-md border border-slate-200 bg-slate-50 p-3">
+              {emailedTo && <p className="mb-2 text-sm text-slate-700">We also emailed the link to {emailedTo}.</p>}
               <TextField label="Invitation link" value={link} readOnly onFocus={(e) => e.currentTarget.select()} />
               <Button
                 variant="secondary"

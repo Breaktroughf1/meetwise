@@ -6,17 +6,21 @@ import hashlib
 import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
+from html import escape
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.core.db import get_user_session
 from app.core.errors import AppError, not_found
 from app.core.limits import rate_limit
 from app.core.security import CurrentUser, get_current_user
 from app.models import Workspace, WorkspaceInvite, WorkspaceMember
+from app.services.email import EmailError, send_email
+from app.services.email import enabled as email_enabled
 
 router = APIRouter(prefix="/workspaces", tags=["workspaces"])
 invites_router = APIRouter(prefix="/workspace-invites", tags=["workspaces"])
@@ -65,6 +69,7 @@ class InviteCreate(BaseModel):
 
 class InviteCreated(InviteOut):
     token: str  # shown once; the link is {app}/invite/{token}
+    emailed: bool = False  # sent to the address when the API has an email sender (ENG-01 infra)
 
 
 class AcceptInvite(BaseModel):
@@ -227,9 +232,37 @@ async def create_invite(
     )
     session.add(invite)
     await session.flush()
+    emailed = await _email_invite(session, workspace_id, invite.email, token)
     return InviteCreated(
-        id=invite.id, email=invite.email, expires_at=invite.expires_at, token=token
+        id=invite.id, email=invite.email, expires_at=invite.expires_at, token=token, emailed=emailed
     )
+
+
+async def _email_invite(
+    session: AsyncSession, workspace_id: uuid.UUID, email: str, token: str
+) -> bool:
+    """Sends the invitation to the invited address when the API has an email sender."""
+    if not email_enabled():
+        return False
+    name = await session.scalar(select(Workspace.name).where(Workspace.id == workspace_id))
+    origins = get_settings().cors_origins
+    link = f"{origins[0] if origins else ''}/invite/{token}"
+    subject = "You're invited to a MeetWise workspace"
+    body = (
+        f'You were invited to the MeetWise workspace "{name}".\n\nJoin: {link}\n\n'
+        "The link works once, for this email address, and expires in 7 days. "
+        "If you weren't expecting this, ignore this email."
+    )
+    html = (
+        f"<p>You were invited to the MeetWise workspace <strong>{escape(name or '')}</strong>.</p>"
+        f'<p><a href="{escape(link)}">Join the workspace</a></p>'
+        "<p>The link works once, for this email address, and expires in 7 days. "
+        "If you weren't expecting this, ignore this email.</p>"
+    )
+    try:
+        return await send_email(email, subject, body, html, kind="invite")
+    except EmailError:
+        return False  # the admin can still copy the link
 
 
 @router.delete("/{workspace_id}/invites/{invite_id}", status_code=204)

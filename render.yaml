@@ -63,6 +63,14 @@ services:
         sync: false              # optional; scrubbed error reports
       - key: ANALYTICS_SALT
         sync: false              # ENG-03 pseudonymous analytics hashes (long random string)
+      - key: EMAIL_PROVIDER
+        value: resend            # ENG-01 reminders + workspace invitations (PLAN-01 Q3)
+      - key: EMAIL_FROM
+        sync: false              # e.g. MeetWise <no-reply@your-domain> (verified in Resend)
+      - key: RESEND_API_KEY
+        sync: false
+      - key: LINK_SECRET
+        sync: false              # signs unsubscribe links (long random string)
 
 # Pilot (M7, paid plan): add the dedicated job worker and set WORKER_ENABLED=false on the API.
 # Copy every envVar of meetwise-api except PORT and WORKER_ENABLED.
