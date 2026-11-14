@@ -58,9 +58,10 @@ services:
       GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
       GOTRUE_JWT_ADMIN_ROLES: service_role
       GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
-      # Demo: confirmation OFF (DD-06). Set MAILER_AUTOCONFIRM=false in docker/.env to require it.
+      # Email confirmation ON (DD-06 paid). Emails land in Mailpit. To skip confirmation while
+      # developing, put MAILER_AUTOCONFIRM=true in docker/.env and run ./meetwise up.
       # All auth emails (confirmation, password reset) land in Mailpit: http://127.0.0.1:54324
-      GOTRUE_MAILER_AUTOCONFIRM: ${MAILER_AUTOCONFIRM:-true}
+      GOTRUE_MAILER_AUTOCONFIRM: ${MAILER_AUTOCONFIRM:-false}
       GOTRUE_SMTP_HOST: mailpit
       GOTRUE_SMTP_PORT: "1025"
       GOTRUE_SMTP_ADMIN_EMAIL: no-reply@meetwise.local
@@ -69,6 +70,9 @@ services:
       GOTRUE_MAILER_SUBJECTS_CONFIRMATION: Confirm your MeetWise account
       GOTRUE_MAILER_URLPATHS_RECOVERY: /auth/v1/verify
       GOTRUE_MAILER_SUBJECTS_RECOVERY: Reset your MeetWise password
+      # Branded templates (supabase/templates, FSD "Auth emails"), served by the web image.
+      GOTRUE_MAILER_TEMPLATES_CONFIRMATION: http://web:8080/email-templates/confirmation.html
+      GOTRUE_MAILER_TEMPLATES_RECOVERY: http://web:8080/email-templates/recovery.html
       GOTRUE_MAILER_OTP_EXP: "3600"          # email links valid for 1 hour (AUTH-03)
       GOTRUE_SECURITY_REFRESH_TOKEN_ROTATION_ENABLED: "true"
       # A rotated refresh token is accepted again only within 10 s (parallel tabs); later reuse
