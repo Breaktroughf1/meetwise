@@ -1,0 +1,194 @@
+"""Scoring for the AI evaluation (docs/14 §4.1, §4.4). Pure functions, no I/O.
+
+Matching: candidate matches by token overlap (Dice coefficient on normalised content words) at
+or above MATCH_THRESHOLD, then one-to-one greedy by score. docs/14 §4.4 asks a human to confirm
+candidate matches: run.py writes them to a review sheet; the automatic numbers are the
+pre-review estimate.
+"""
+
+import re
+from dataclasses import dataclass, field
+from datetime import date
+
+MATCH_THRESHOLD = 0.6
+_STOP = set(
+    "a an the to of for and or on in at by with from this that these those is are be will we i you "
+    "he she they it our your their my can could should would do does did up as".split()
+)
+
+
+def normalise(text: str) -> str:
+    """Lowercase, punctuation removed, whitespace collapsed (WER normalisation, docs/14 §4.1)."""
+    return " ".join(re.sub(r"[^\w\s']", " ", text.lower()).replace("'", "").split())
+
+
+def content_tokens(text: str) -> set[str]:
+    return {t for t in normalise(text).split() if t not in _STOP}
+
+
+def overlap(a: str, b: str) -> float:
+    """Dice coefficient of content-word sets: 2|A∩B| / (|A|+|B|)."""
+    ta, tb = content_tokens(a), content_tokens(b)
+    if not ta or not tb:
+        return 0.0
+    return 2 * len(ta & tb) / (len(ta) + len(tb))
+
+
+def word_error_rate(reference: str, hypothesis: str) -> float:
+    """WER = (S + D + I) / N on normalised words (Levenshtein over words)."""
+    ref, hyp = normalise(reference).split(), normalise(hypothesis).split()
+    if not ref:
+        return 0.0 if not hyp else 1.0
+    prev = list(range(len(hyp) + 1))
+    for i, r in enumerate(ref, 1):
+        cur = [i] + [0] * len(hyp)
+        for j, h in enumerate(hyp, 1):
+            cur[j] = min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (r != h))
+        prev = cur
+    return prev[-1] / len(ref)
+
+
+@dataclass(frozen=True)
+class Match:
+    ref: int
+    pred: int
+    score: float
+
+
+def match_items(
+    refs: list[str], preds: list[str], threshold: float = MATCH_THRESHOLD
+) -> list[Match]:
+    """One-to-one matches, best scores first; each reference matches at most one prediction."""
+    pairs = sorted(
+        (
+            Match(i, j, s)
+            for i, r in enumerate(refs)
+            for j, p in enumerate(preds)
+            if (s := overlap(r, p)) >= threshold
+        ),
+        key=lambda m: -m.score,
+    )
+    used_r: set[int] = set()
+    used_p: set[int] = set()
+    out = []
+    for m in pairs:
+        if m.ref not in used_r and m.pred not in used_p:
+            out.append(m)
+            used_r.add(m.ref)
+            used_p.add(m.pred)
+    return sorted(out, key=lambda m: m.ref)
+
+
+@dataclass
+class PRF:
+    tp: int
+    fp: int
+    fn: int
+
+    @property
+    def precision(self) -> float:
+        return self.tp / (self.tp + self.fp) if self.tp + self.fp else 1.0
+
+    @property
+    def recall(self) -> float:
+        return self.tp / (self.tp + self.fn) if self.tp + self.fn else 1.0
+
+    @property
+    def f1(self) -> float:
+        p, r = self.precision, self.recall
+        return 2 * p * r / (p + r) if p + r else 0.0
+
+
+def prf(n_ref: int, n_pred: int, matches: list[Match]) -> PRF:
+    return PRF(tp=len(matches), fp=n_pred - len(matches), fn=n_ref - len(matches))
+
+
+def _person(name: str | None) -> str | None:
+    return normalise(name) or None if name else None
+
+
+def owner_correct(ref_owner: str | None, pred_owner: str | None) -> bool:
+    """Correct null counts (docs/14 §4.1). Names match if one is a token subset of the other
+    ("Ravi" vs "Ravi Kumar")."""
+    r, p = _person(ref_owner), _person(pred_owner)
+    if r is None or p is None:
+        return r is None and p is None
+    rt, pt = set(r.split()), set(p.split())
+    return rt <= pt or pt <= rt
+
+
+def date_correct(
+    ref_date: date | None, ref_text: str | None, pred_date: date | None, pred_text: str | None
+) -> bool:
+    """ISO date equal, or correctly null (and the original words kept when there were any)."""
+    if ref_date is not None:
+        return pred_date == ref_date
+    if pred_date is not None:
+        return False
+    return not ref_text or bool(pred_text and pred_text.strip())
+
+
+@dataclass
+class MeetingScore:
+    meeting: str
+    actions: PRF
+    decisions: PRF
+    owner_accuracy: float | None
+    date_accuracy: float | None
+    suggestions_as_decisions: int
+    unsupported_evidence: float  # automatic proxy for the faithfulness audit
+    wer: float | None = None
+    matches: dict[str, list[Match]] = field(default_factory=dict)
+
+
+def score_meeting(
+    meeting: str,
+    reference: dict,
+    predicted: dict,
+    *,
+    evidence_ok: list[bool],
+    wer: float | None = None,
+) -> MeetingScore:
+    """reference: gold notes (eval/README.md); predicted: decisions/action_items as stored
+    (decision_text, task_text, owner, due_date, due_date_text). evidence_ok: one flag per
+    predicted decision and action item, from services/evidence.py."""
+    r_act, p_act = reference.get("action_items", []), predicted.get("action_items", [])
+    r_dec, p_dec = reference.get("decisions", []), predicted.get("decisions", [])
+    act = match_items([r["task"] for r in r_act], [p["task_text"] for p in p_act])
+    dec = match_items([r["decision"] for r in r_dec], [p["decision_text"] for p in p_dec])
+
+    owners = [owner_correct(r_act[m.ref].get("owner"), p_act[m.pred].get("owner")) for m in act]
+    dates = [
+        date_correct(
+            _as_date(r_act[m.ref].get("due_date")),
+            r_act[m.ref].get("due_date_text"),
+            _as_date(p_act[m.pred].get("due_date")),
+            p_act[m.pred].get("due_date_text"),
+        )
+        for m in act
+    ]
+    matched_dec = {m.pred for m in dec}
+    suggestions = reference.get("not_decisions", [])
+    sugg = sum(
+        1
+        for j, p in enumerate(p_dec)
+        if j not in matched_dec
+        and any(overlap(s, p["decision_text"]) >= MATCH_THRESHOLD for s in suggestions)
+    )
+    return MeetingScore(
+        meeting=meeting,
+        actions=prf(len(r_act), len(p_act), act),
+        decisions=prf(len(r_dec), len(p_dec), dec),
+        owner_accuracy=sum(owners) / len(owners) if owners else None,
+        date_accuracy=sum(dates) / len(dates) if dates else None,
+        suggestions_as_decisions=sugg,
+        unsupported_evidence=(evidence_ok.count(False) / len(evidence_ok)) if evidence_ok else 0.0,
+        wer=wer,
+        matches={"action_items": act, "decisions": dec},
+    )
+
+
+def _as_date(value) -> date | None:
+    if value is None or isinstance(value, date):
+        return value
+    return date.fromisoformat(str(value))
