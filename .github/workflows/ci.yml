@@ -71,6 +71,10 @@ jobs:
 
   database:
     runs-on: ubuntu-latest
+    env:
+      # Only db/auth/storage/gateway run here: no Mailpit or web (email templates), so sign-ups skip
+      # email confirmation. The containers job runs the full stack with confirmation on (DD-06).
+      MAILER_AUTOCONFIRM: "true"
     steps:
       - uses: actions/checkout@v4
       - run: python3 docker/gen_env.py
