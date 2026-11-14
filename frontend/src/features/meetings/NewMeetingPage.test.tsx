@@ -41,7 +41,7 @@ async function open(opts: Parameters<typeof userEvent.setup>[0] = {}) {
 test('shows the provider notice and demo limits', async () => {
   await open()
   expect(screen.getByText(/transcribed by AssemblyAI and analysed by Google Gemini/)).toBeInTheDocument()
-  expect(screen.getByText('MP3, WAV, M4A up to 25 MB and 30 minutes')).toBeInTheDocument()
+  expect(screen.getByText('MP3, WAV, M4A up to 50 MB and 60 minutes')).toBeInTheDocument()
 })
 
 test('free Gemini tier shows the free-tier notice instead (AI-03)', async () => {
@@ -61,9 +61,9 @@ test('rejects an unsupported audio file type on the client', async () => {
 test('rejects a file over the size limit', async () => {
   const user = await open()
   const big = new File(['x'], 'talk.mp3', { type: 'audio/mpeg' })
-  Object.defineProperty(big, 'size', { value: 26 * 1024 * 1024 })
+  Object.defineProperty(big, 'size', { value: 51 * 1024 * 1024 })
   await user.upload(document.querySelector('input[type=file]') as HTMLInputElement, big)
-  expect(await screen.findByRole('alert')).toHaveTextContent('This file is larger than 25 MB.')
+  expect(await screen.findByRole('alert')).toHaveTextContent('This file is larger than 50 MB.')
 })
 
 test('paste flow needs consent, then uploads and opens the meeting (TC-09)', async () => {

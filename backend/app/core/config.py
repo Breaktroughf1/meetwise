@@ -47,8 +47,8 @@ class Settings(BaseSettings):
     # Shown in pg_stat_activity; the Docker worker uses meetwise-worker (monitoring, test guard).
     db_application_name: str = "meetwise-api"
 
-    max_upload_mb: int = Field(default=25, gt=0)
-    max_audio_min: int = Field(default=30, gt=0)
+    max_upload_mb: int = Field(default=50, gt=0)
+    max_audio_min: int = Field(default=60, gt=0)  # AI-08: long meetings are chunked
     max_transcript_chars: int = Field(default=120_000, gt=0)
     # RR-5: optional ClamAV scan of uploaded files (compose profile `scan`). Fails closed.
     malware_scan_enabled: bool = False

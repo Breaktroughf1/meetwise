@@ -54,9 +54,9 @@ services:
       - key: LLM_FALLBACK_MODEL
         value: gemini-3.1-flash-lite
       - key: MAX_UPLOAD_MB
-        value: "25"
+        value: "50"
       - key: MAX_AUDIO_MIN
-        value: "30"
+        value: "60"              # AI-08: long meetings are analysed in parts
       - key: SENTRY_DSN
         sync: false              # optional; scrubbed error reports
 

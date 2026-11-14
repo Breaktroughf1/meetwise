@@ -283,7 +283,7 @@ async def test_demo_fixture_matches_reference_notes() -> None:  # TC-33 (fake LL
         "firebase" in d.decision_text.lower() and "not" not in d.decision_text.lower()
         for d in out.decisions
     )
-    assert out.prompt_version == "analysis-v1.1"
+    assert out.prompt_version == "analysis-v1.2"
 
 
 async def test_user_entered_metadata_is_data_not_instructions() -> None:  # prompt v1.1, R-6

@@ -19,7 +19,12 @@ from app.core.config import get_settings
 from app.core.db import service_session
 from app.models import ActionItem, Analysis, Decision, Meeting, TranscriptSegment
 from app.services import providers
-from app.services.analysis_pipeline import AnalysisInvalid, AnalysisOutcome, run_analysis
+from app.services.analysis_pipeline import (
+    AnalysisInvalid,
+    AnalysisOutcome,
+    planned_calls,
+    run_analysis,
+)
 from app.services.prompts import PromptSegment
 from app.services.providers.base import LLMProvider, ProviderError, TranscriptionProvider
 from app.services.providers.gemini import estimate_cost
@@ -32,7 +37,7 @@ STT_TIMEOUT_S = 20 * 60  # FSD §3
 MIN_WORDS_SPEECH = 20  # BR-04
 POLL_INTERVAL_S = 3.0
 MIN_WORDS_ANALYSIS = 50  # E-AI-03
-LLM_TIMEOUT_S = 5 * 60  # FSD §3
+LLM_TIMEOUT_S = 5 * 60  # FSD §3, per planned LLM call (a long meeting makes several, AI-08)
 
 
 class StageFailed(Exception):
@@ -120,7 +125,7 @@ async def transcribe(
 
 
 async def analyze(meeting_id: uuid.UUID, *, llm: LLMProvider | None = None) -> None:
-    """Analysis step (D-08): one LLM call + code-side checks, persisted in one transaction."""
+    """Analysis step: LLM call(s) + code-side checks, persisted in one transaction."""
     llm = llm or providers.get_llm_provider(get_settings())
     async with service_session() as s:
         meeting = (await s.execute(select(Meeting).where(Meeting.id == meeting_id))).scalar_one()
@@ -150,7 +155,7 @@ async def analyze(meeting_id: uuid.UUID, *, llm: LLMProvider | None = None) -> N
                 participants=list(participants),
                 segments=segments,
             ),
-            timeout=LLM_TIMEOUT_S,
+            timeout=LLM_TIMEOUT_S * planned_calls(segments),
         )
     except ProviderError as exc:
         raise StageFailed("analyzing", exc.code, str(exc)) from exc
