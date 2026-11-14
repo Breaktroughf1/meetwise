@@ -152,7 +152,7 @@ services:
     restart: "no"
 
   gateway:
-    image: kong:2.8.1@sha256:1b53405d8680a09d6f44494b7990bf7da2ea43f84a258c59717d4539abf09f6d
+    image: kong:3.9.3@sha256:92035d16d7ff86b7bc12fb1d0090d29357d924238b1880f78735f3f2fea6b631
     restart: unless-stopped
     depends_on:
       auth: { condition: service_healthy }
