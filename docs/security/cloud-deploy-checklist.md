@@ -74,6 +74,9 @@ Until the pilot (M7) the hosted beta runs as `APP_ENV=staging` with the Gemini *
       signup** and `supabase/templates/recovery.html` into **Reset password**; subjects
       "Confirm your MeetWise account" and "Reset your MeetWise password" (FSD "Auth emails").
 - [ ] Send a test confirmation and password reset to a real inbox (issue #27).
+- [ ] Render: `EMAIL_PROVIDER=resend`, `EMAIL_FROM` (the verified sender), `RESEND_API_KEY` (sending
+      access only) and a long random `LINK_SECRET`; check that a reminder digest and a workspace
+      invitation arrive (ENG-01).
 
 ## 5. Providers and monitoring
 

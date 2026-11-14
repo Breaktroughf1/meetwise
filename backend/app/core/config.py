@@ -42,6 +42,14 @@ class Settings(BaseSettings):
     embedding_model: str = "gemini-embedding-001"  # SRCH-01 (768 dimensions)
     # ENG-03: salt for pseudonymous analytics user hashes (any long random string; secret).
     analytics_salt: SecretStr = SecretStr("")
+    # ENG-01 email (reminders, workspace invitations): "smtp" (local Mailpit), "resend" (cloud,
+    # PLAN-01 Q3) or "none". LINK_SECRET signs unsubscribe links.
+    email_provider: Literal["none", "smtp", "resend"] = "none"
+    email_from: str = "MeetWise <no-reply@meetwise.local>"
+    smtp_host: str = "mailpit"
+    smtp_port: int = 1025
+    resend_api_key: SecretStr = SecretStr("")
+    link_secret: SecretStr = SecretStr("")
     # Used automatically when the main model is overloaded or unavailable; "" turns it off.
     llm_fallback_model: str = "gemini-3.1-flash-lite"
     # One Gemini request; 2 models x 2 attempts must fit in the 5-minute analysis limit (FSD §3).

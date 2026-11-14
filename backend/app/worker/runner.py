@@ -29,6 +29,7 @@ from app.services.analytics import purge_old_events, track
 from app.services.drafts import purge_stale_drafts
 from app.services.processing import StageFailed, _set, analyze, transcribe
 from app.services.providers import get_stt_provider
+from app.services.reminders import send_daily_reminders
 from app.services.retention import purge_expired_audio
 from app.services.storage import get_storage
 
@@ -199,6 +200,7 @@ class Worker:
                     if time.monotonic() - self.last_retention > RETENTION_EVERY_S:
                         await purge_expired_audio(get_storage())  # PRV-01 / BR-17
                         await purge_old_events()  # ENG-03: 180-day analytics retention
+                        await send_daily_reminders()  # ENG-01: from 08:00 IST, once a day
                         self.last_retention = time.monotonic()
                     await self.tick()
                     with contextlib.suppress(OSError):

@@ -29,6 +29,7 @@ class Profile(BaseModel):
     created_at: datetime
     meetings: int
     audio_retention_days: int = 30  # PRV-01: 7, 30 or -1 (keep)
+    reminders_enabled: bool = True  # ENG-01 daily digest
 
 
 class ProfilePatch(BaseModel):
@@ -36,6 +37,7 @@ class ProfilePatch(BaseModel):
 
     display_name: str | None = Field(default=None, max_length=80)
     audio_retention_days: Literal[7, 30, -1] | None = None
+    reminders_enabled: bool | None = None
 
 
 class Onboarding(BaseModel):
@@ -53,7 +55,8 @@ async def _profile(session: AsyncSession, user: CurrentUser) -> Profile:
     row = (
         await session.execute(
             text(
-                "select display_name, created_at, audio_retention_days from profiles where id = :id"
+                "select display_name, created_at, audio_retention_days, reminders_enabled"
+                " from profiles where id = :id"
             ),
             {"id": user.id},
         )
@@ -69,6 +72,7 @@ async def _profile(session: AsyncSession, user: CurrentUser) -> Profile:
         created_at=row.created_at,
         meetings=meetings,
         audio_retention_days=row.audio_retention_days,
+        reminders_enabled=row.reminders_enabled,
     )
 
 
@@ -108,6 +112,11 @@ async def update_me(
         name = " ".join((changes["display_name"] or "").split()) or None
         await session.execute(
             text("update profiles set display_name = :n where id = :id"), {"n": name, "id": user.id}
+        )
+    if changes.get("reminders_enabled") is not None:  # ENG-01
+        await session.execute(
+            text("update profiles set reminders_enabled = :r where id = :id"),
+            {"r": changes["reminders_enabled"], "id": user.id},
         )
     if changes.get("audio_retention_days") is not None:  # PRV-01
         await session.execute(

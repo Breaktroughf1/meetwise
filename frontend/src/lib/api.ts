@@ -384,6 +384,7 @@ export type Profile = {
   created_at: string
   meetings: number
   audio_retention_days: RetentionDays
+  reminders_enabled: boolean
 }
 /** PRV-01: days after processing until audio is deleted; -1 keeps it. */
 export type RetentionDays = 7 | 30 | -1
@@ -405,7 +406,7 @@ export const createWorkspace = (name: string) =>
   apiFetch<WorkspaceSummary>('/api/workspaces', { method: 'POST', body: JSON.stringify({ name }) })
 export const getWorkspace = (id: string) => apiFetch<WorkspaceDetail>(`/api/workspaces/${id}`)
 export const createInvite = (id: string, email: string) =>
-  apiFetch<WorkspaceInvite & { token: string }>(`/api/workspaces/${id}/invites`, {
+  apiFetch<WorkspaceInvite & { token: string; emailed: boolean }>(`/api/workspaces/${id}/invites`, {
     method: 'POST',
     body: JSON.stringify({ email }),
   })
@@ -484,3 +485,16 @@ export type Feedback = { rating: 'up' | 'down'; comment: string | null }
 export const getFeedback = (meetingId: string) => apiFetch<Feedback | null>(`/api/meetings/${meetingId}/feedback`)
 export const sendFeedback = (meetingId: string, body: Feedback) =>
   apiFetch<Feedback>(`/api/meetings/${meetingId}/feedback`, { method: 'PUT', body: JSON.stringify(body) })
+
+// ENG-01 reminders
+export const updateReminders = (reminders_enabled: boolean) =>
+  apiFetch<Profile>('/api/me', { method: 'PATCH', body: JSON.stringify({ reminders_enabled }) })
+/** Public: the signed link from the email (no session needed). */
+export async function unsubscribeReminders(u: string, t: string): Promise<void> {
+  const res = await fetch(`${BASE_URL}/api/reminders/unsubscribe`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ u, t }),
+  })
+  if (!res.ok) throw new ApiError(res.status, 'E-GEN-02', "We couldn't find that.")
+}

@@ -97,6 +97,13 @@ Profile (display name); **Two-step verification** (RR-5: set up with an authenti
 
 When the deployment enables it (`VITE_GOOGLE_AUTH=true` plus Google in Supabase Auth), S-01 sign-in and sign-up show "or" and *Continue with Google*. A first Google sign-in has no profile yet: every API call answers E-AUTH-09 and the app opens **Welcome** (`/welcome`): heading "Welcome to MeetWise", the E-AUTH-09 text, the same checkboxes as sign-up ("I am 18 or older", "I have read the Privacy Notice") and *Continue* (disabled until both are ticked); the profile is created and the user lands on the dashboard.
 
+### Email reminders (ENG-01, built in M7)
+
+- **Digest:** at 08:00 IST (worker; at most once a day per person) to people with tasks due today or overdue — their own meetings' tasks and workspace tasks linked to them — and a confirmed email address. Subject "Your MeetWise tasks for today"; body "Tasks due today or overdue:" then one line per task ("{task} (due {date}[, overdue]) - {meeting title}", at most 20), "Open MeetWise" ({app}/tasks) and "Stop these emails" (signed link). Plain text and simple HTML, no images or tracking.
+- **Opt-out:** `/unsubscribe?u=&t=` (no sign-in): "Reminder emails" — "Stop the daily email about tasks due today or overdue?" *Stop reminder emails* → "You won't get reminder emails any more. You can turn them back on in Settings." Invalid link: "This link is not valid. You can turn reminder emails off in Settings."
+- **Settings (S-10):** section "Email reminders" with "Email me at 8:00 (IST) when I have tasks due today or overdue" (on by default), "Saved".
+- **Workspace invitations** are also emailed to the invited address when email is configured: subject "You're invited to a MeetWise workspace"; S-11 then adds "We also emailed the link to {email}." above the link.
+
 ### S-12 Shared notes and S-13 Ask (built in M6)
 
 - **Share (EXP-04, S-05 owner action *Share*):** dialog "Share read-only notes" — "Anyone with the link can read these notes until it expires: no account needed. The transcript and audio are never shared." — "Link expires after" (1 day / 7 days / 30 days) + *Create link* → read-only "Share link" + *Copy link* ("Link copied"); "Active links" with "Expires {date}" and *Turn off*. Escape or *Close sharing* closes it.

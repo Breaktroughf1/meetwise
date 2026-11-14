@@ -7,6 +7,7 @@ import { WorkspacesPage } from './features/workspaces/WorkspacesPage'
 import { WelcomePage } from './features/auth/WelcomePage'
 import { AskPage } from './features/ask/AskPage'
 import { SharedNotesPage } from './features/sharing/SharedNotesPage'
+import { UnsubscribePage } from './features/settings/UnsubscribePage'
 import { ProtectedRoute, PublicOnlyRoute } from './features/auth/ProtectedRoute'
 import { RegisterPage } from './features/auth/RegisterPage'
 import { ResetPage } from './features/auth/ResetPage'
@@ -33,6 +34,7 @@ export default function App() {
       <Route path="/mfa" element={<MfaPage />} />
       <Route path="/privacy" element={<PrivacyPage />} />
       <Route path="/s/:token" element={<SharedNotesPage />} />
+      <Route path="/unsubscribe" element={<UnsubscribePage />} />
       <Route element={<ProtectedRoute />}>
         <Route path="/welcome" element={<WelcomePage />} />
         <Route element={<AppShell />}>

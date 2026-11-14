@@ -44,6 +44,7 @@ beforeEach(() => {
   api.getMe.mockResolvedValue({
     id: 'u1', email: 'p@example.test', display_name: null, created_at: '2026-11-10T00:00:00Z', meetings: 1,
     audio_retention_days: 30,
+    reminders_enabled: true,
   })
   authMock.mfa.listFactors.mockResolvedValue({ data: { all: [] }, error: null })
   api.listWorkspaces.mockResolvedValue([{ id: 'w1', name: 'Team', role: 'admin', members: 2 }])

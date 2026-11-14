@@ -16,6 +16,10 @@ x-app-env: &app-env
   SUPABASE_JWT_ISSUER: http://127.0.0.1:54321/auth/v1
   STORAGE_URL: http://storage:5000
   STORAGE_PUBLIC_URL: /storage/v1   # DD-02: direct uploads through the web origin
+  # ENG-01: reminder and invitation emails go to Mailpit locally (http://127.0.0.1:54324).
+  EMAIL_PROVIDER: smtp
+  SMTP_HOST: mailpit
+  SMTP_PORT: "1025"
 
 services:
   db:
