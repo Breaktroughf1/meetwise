@@ -91,7 +91,7 @@ Dialog "Export notes", opened from the *Export* button in the S-05 header. Shows
 
 ### S-10 Settings
 
-Profile (display name); **Two-step verification** (RR-5: set up with an authenticator app via QR code or key plus a 6-digit code; turn off; once on, sign-in asks for a code on `/mfa` and the API refuses password-only sessions with E-AUTH-05); Audio retention (7 days / 30 days default / keep); **Download my data** (R3); **Delete account** (type DELETE to confirm; signs out); links to the privacy notice and grievance contact.
+Profile (display name); **Two-step verification** (RR-5: set up with an authenticator app via QR code or key plus a 6-digit code; turn off; once on, sign-in asks for a code on `/mfa` and the API refuses password-only sessions with E-AUTH-05); Audio retention (7 days / 30 days default / keep; built in M3, PRV-01: section "Audio retention", radio options "7 days", "30 days (default)", "Keep until I delete the meeting" under the legend "Delete recordings this long after they are processed. Transcripts and notes are kept."; saves on change and shows "Saved"); **Download my data** (R3); **Delete account** (type DELETE to confirm; signs out); links to the privacy notice and grievance contact.
 
 ## 3. Processing state machine
 
