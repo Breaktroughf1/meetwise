@@ -58,3 +58,11 @@ export function ConfirmedChip() {
 export function NotSpecified() {
   return <span className="text-slate-500 italic">Not specified</span>
 }
+
+export function EditedChip() {
+  return (
+    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-slate-300 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-700">
+      <span aria-hidden="true">✎</span>Edited
+    </span>
+  )
+}

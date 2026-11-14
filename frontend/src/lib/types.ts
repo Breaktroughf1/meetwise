@@ -33,6 +33,7 @@ export type Analysis = {
   model: string
   prompt_version: string
   created_at: string
+  edited_sections: ('overview' | 'key_points' | 'open_questions')[]
 }
 
 export type Decision = {

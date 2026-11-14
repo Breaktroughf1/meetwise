@@ -88,6 +88,7 @@ class Analysis(Base):
     output_tokens: Mapped[int | None]
     cost_usd: Mapped[Decimal | None]
     is_current: Mapped[bool] = mapped_column(default=True)
+    edited_sections: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list)  # REV-02
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 

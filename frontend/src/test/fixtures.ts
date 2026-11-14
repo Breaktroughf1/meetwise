@@ -24,6 +24,7 @@ export function meetingFixture(overrides: Partial<MeetingDetail> = {}): MeetingD
       model: 'fake-llm',
       prompt_version: 'analysis-v1.0',
       created_at: '2026-11-14T10:02:00Z',
+      edited_sections: [],
     },
     decisions: [
       {
