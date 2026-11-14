@@ -89,6 +89,10 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}, retried 
       // the route guard then sends the user to /mfa (RR-5).
       await supabase.auth.refreshSession()
     }
+    if (res.status === 403 && e.code === 'E-AUTH-09' && window.location.pathname !== '/welcome') {
+      // AUTH-06: a Google sign-up must confirm 18+ and the privacy notice first.
+      window.location.assign('/welcome')
+    }
     throw new ApiError(
       res.status,
       e.code ?? 'E-GEN-01',
@@ -413,4 +417,11 @@ export const acceptInvite = (token: string) =>
   apiFetch<{ workspace_id: string }>('/api/workspace-invites/accept', {
     method: 'POST',
     body: JSON.stringify({ token }),
+  })
+
+/** AUTH-06 Welcome step: creates the profile of a Google sign-up. */
+export const completeOnboarding = (privacyNoticeVersion: string) =>
+  apiFetch<void>('/api/me/onboarding', {
+    method: 'POST',
+    body: JSON.stringify({ adult_confirmed: true, privacy_notice_version: privacyNoticeVersion }),
   })

@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { z } from 'zod'
 import { Alert, Button, Checkbox, TextField } from '../../components/ui'
+import { GoogleSignIn } from './GoogleSignIn'
 import {
   ACCOUNT_DELETED,
   ACCOUNT_DELETED_KEY,
@@ -118,6 +119,7 @@ export function LoginPage() {
           {isSubmitting ? 'Signing in…' : 'Sign in'}
         </Button>
       </form>
+      <GoogleSignIn />
       <p className="mt-4 text-sm">
         <Link to="/reset" className="font-medium text-indigo-700 underline">
           Forgot password?

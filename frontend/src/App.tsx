@@ -4,6 +4,7 @@ import { LoginPage } from './features/auth/LoginPage'
 import { AcceptInvitePage } from './features/workspaces/AcceptInvitePage'
 import { WorkspacePage } from './features/workspaces/WorkspacePage'
 import { WorkspacesPage } from './features/workspaces/WorkspacesPage'
+import { WelcomePage } from './features/auth/WelcomePage'
 import { ProtectedRoute, PublicOnlyRoute } from './features/auth/ProtectedRoute'
 import { RegisterPage } from './features/auth/RegisterPage'
 import { ResetPage } from './features/auth/ResetPage'
@@ -30,6 +31,7 @@ export default function App() {
       <Route path="/mfa" element={<MfaPage />} />
       <Route path="/privacy" element={<PrivacyPage />} />
       <Route element={<ProtectedRoute />}>
+        <Route path="/welcome" element={<WelcomePage />} />
         <Route element={<AppShell />}>
           <Route index element={<DashboardPage />} />
           <Route path="/meetings" element={<MeetingsPage />} />

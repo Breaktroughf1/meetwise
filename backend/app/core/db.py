@@ -96,12 +96,14 @@ async def get_user_session(
             await session.execute(
                 text(
                     "select exists(select 1 from profiles where id = :id),"
-                    " public.current_user_requires_aal2()"
+                    " public.current_user_requires_aal2(), public.needs_onboarding()"
                 ),
                 {"id": user.id},
             )
         ).one()
         if not row[0]:
+            if row[2]:  # AUTH-06: Google sign-up that has not passed the Welcome step yet
+                raise AppError("E-AUTH-09", 403)
             raise AppError("E-AUTH-04", 401)
         if row[1] and user.claims.get("aal") != "aal2":
             raise AppError("E-AUTH-05", 403)

@@ -58,6 +58,12 @@ services:
       GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
       GOTRUE_JWT_ADMIN_ROLES: service_role
       GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      # AUTH-06 sign in with Google: off unless GOOGLE_AUTH_ENABLED=true plus a Google OAuth client
+      # (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET in docker/.env; redirect URI below).
+      GOTRUE_EXTERNAL_GOOGLE_ENABLED: ${GOOGLE_AUTH_ENABLED:-false}
+      GOTRUE_EXTERNAL_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOTRUE_EXTERNAL_GOOGLE_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOTRUE_EXTERNAL_GOOGLE_REDIRECT_URI: ${SITE_URL:-http://localhost:5173}/auth/v1/callback
       # Email confirmation ON (DD-06 paid). Emails land in Mailpit. To skip confirmation while
       # developing, put MAILER_AUTOCONFIRM=true in docker/.env and run ./meetwise up.
       # All auth emails (confirmation, password reset) land in Mailpit: http://127.0.0.1:54324
@@ -242,6 +248,7 @@ services:
         VITE_SUPABASE_URL: ""     # same origin (/auth/v1 via the web nginx)
         VITE_SUPABASE_ANON_KEY: ${ANON_KEY}
         VITE_SENTRY_DSN: ${VITE_SENTRY_DSN:-}
+        VITE_GOOGLE_AUTH: ${GOOGLE_AUTH_ENABLED:-false}
     image: meetwise-web:local
     restart: unless-stopped
     depends_on:

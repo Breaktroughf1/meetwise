@@ -28,6 +28,10 @@ Until the pilot (M7) the hosted beta runs as `APP_ENV=staging` with the Gemini *
 - [ ] Auth → Email: minimum password length **10** (FSD S-01); "Confirm email" **on**, with Resend
       SMTP (section 4, issue #27).
 - [ ] Auth → anonymous sign-ins **off**; MFA: TOTP **enabled** (RR-5; the API enforces aal2).
+- [ ] Optional, AUTH-06: Auth → Providers → Google **on** with a Google Cloud OAuth client (web
+      application; authorised redirect URI `https://<ref>.supabase.co/auth/v1/callback`); then set
+      `VITE_GOOGLE_AUTH=true` on Vercel. First Google sign-ins go through the Welcome step (18+ and
+      privacy notice) before a profile exists.
 - [ ] Auth → leaked-password protection (HIBP) on, where the plan offers it (RR-5).
 - [ ] Auth → sessions: access token expiry **900 s**; refresh-token rotation on, reuse interval
       **10 s**; inactivity timeout 7 days and time-box 30 days where the plan offers it (RR-7).
