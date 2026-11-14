@@ -151,5 +151,18 @@ jobs:
         run: |
           test "$(docker compose -f docker/docker-compose.yml exec -T api id -u)" = "10001"
           ! docker compose -f docker/docker-compose.yml exec -T api touch /app/probe
+      # M3 accessibility pass: axe-core (from the frontend's dev dependencies) on the main screens
+      # in a real browser, colour contrast included.
+      - uses: pnpm/action-setup@v6
+        with: { package_json_file: frontend/package.json }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: pnpm, cache-dependency-path: frontend/pnpm-lock.yaml }
+      - run: pnpm install --frozen-lockfile
+        working-directory: frontend
+      - name: Accessibility (axe) on the running stack
+        run: |
+          npm install --prefix e2e --no-save --no-package-lock playwright@1.63.0
+          npx --prefix e2e playwright install --with-deps chromium
+          node e2e/a11y.cjs
       - if: failure()
         run: docker compose -f docker/docker-compose.yml logs --tail 200
