@@ -210,7 +210,11 @@ async def update_analysis(
 ) -> AnalysisOut:
     """REV-02: edit the overview, key points or open questions of the current analysis. Edited
     sections are marked and survive a regenerate (AI-11)."""
-    await get_owned_meeting(session, user, meeting_id)
+    m = await get_owned_meeting(session, user, meeting_id)
+    if m.status != "completed":
+        # During a regenerate the worker carries edited sections over from the analysis it read
+        # first; an edit made meanwhile would be lost silently, so it is refused (audit v3).
+        raise AppError("E-GEN-04", 409)
     analysis = (
         await session.execute(
             select(Analysis)

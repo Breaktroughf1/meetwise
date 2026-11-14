@@ -182,7 +182,7 @@ stateDiagram-v2
 | E-GEN-02 | Unknown resource, or one the user does not own (API 404) | "We couldn't find that." | Back to dashboard |
 | E-GEN-03 | Request fails validation (API 422; field names only, no values) | "Some details are missing or invalid. Check them and try again." | Fix the fields |
 | E-GEN-04 | Action not allowed in the current state (e.g. Retry when not failed, retry limit reached), or the malware scanner is unavailable while scanning is on (API 503, fails closed) | "This can't be done right now." | — |
-| E-GEN-05 | Rate limit on cost-bearing actions (API 429; uploads 20/h, retries 10/h, regenerations 10/h per user) | "Too many requests. Try again in a few minutes." | Wait (Retry-After) |
+| E-GEN-05 | Rate limit on cost-bearing actions (API 429; uploads 20/h, retries 10/h, regenerations 10/h, searches inside meetings 600/h per user) | "Too many requests. Try again in a few minutes." | Wait (Retry-After) |
 
 **Auth emails** (DD-06; templates in `supabase/templates/`, plain HTML without images or tracking; sender "MeetWise"):
 

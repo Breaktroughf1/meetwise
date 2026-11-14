@@ -111,3 +111,12 @@ async def test_regenerate_keeps_edited_sections(api, two_users, auth_header) -> 
     analysis = (await api.get(f"/api/meetings/{mid}", headers=h)).json()["analysis"]
     assert analysis["overview"] == "Mine." and analysis["edited_sections"] == ["overview"]
     assert analysis["open_questions"] == ["New AI question?"]  # not edited: replaced
+
+
+async def test_no_note_edits_while_regenerating(api, two_users, auth_header) -> None:  # audit v3
+    a, _ = two_users
+    h = auth_header(a)
+    mid = await processed(api, h)
+    assert (await api.post(f"/api/meetings/{mid}/regenerate", headers=h)).status_code == 202
+    res = await api.patch(f"/api/meetings/{mid}/analysis", json={"overview": "x"}, headers=h)
+    assert res.status_code == 409 and res.json()["error"]["code"] == "E-GEN-04"
