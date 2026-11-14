@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
 from sqlalchemy import delete, func, insert, select, update
+from sqlalchemy import text as sql_text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings, get_settings
@@ -378,10 +379,15 @@ async def list_meetings(
     q: Annotated[str | None, Query(max_length=100)] = None,
     date_from: Annotated[date | None, Query(alias="from")] = None,
     date_to: Annotated[date | None, Query(alias="to")] = None,
+    content: bool = False,
     user: CurrentUser = Depends(get_current_user),
     session: AsyncSession = Depends(get_user_session),
 ) -> MeetingList:
-    """Own meetings, newest first; optional title search and date range (HIS-02, T-18)."""
+    """Own meetings, newest first; optional title search and date range (HIS-02, T-18). With
+    content=true, `q` searches inside transcripts and notes instead, best match first, each
+    result with a snippet (HIS-03)."""
+    if content and q and q.strip():
+        return await _content_search(session, user, q.strip(), date_from, date_to)
     open_tasks = (
         select(ActionItem.meeting_id, func.count().label("n"))
         .where(ActionItem.status.in_(OPEN_STATUSES))
@@ -408,6 +414,102 @@ async def list_meetings(
                 created_at=m.created_at,
             )
             for m, n in rows.all()
+        ]
+    )
+
+
+HIT_START, HIT_END = "\u27e6", "\u27e7"  # ⟦ ⟧: marks hits in snippets (rendered as plain text)
+CONTENT_SEARCH_SQL = sql_text(
+    """
+    with q as (select websearch_to_tsquery('english', :q) as query),
+    hits as (
+      select s.meeting_id, s.text as body,
+             ts_rank(to_tsvector('english', s.text), q.query) as rank
+        from public.transcript_segments s, q
+       where to_tsvector('english', s.text) @@ q.query
+      union all
+      select d.meeting_id, d.decision_text,
+             ts_rank(to_tsvector('english', d.decision_text), q.query)
+        from public.decisions d, q
+       where to_tsvector('english', d.decision_text) @@ q.query
+      union all
+      select t.meeting_id, t.task_text, ts_rank(to_tsvector('english', t.task_text), q.query)
+        from public.action_items t, q
+       where to_tsvector('english', t.task_text) @@ q.query
+      union all
+      select n.meeting_id, n.body, ts_rank(to_tsvector('english', n.body), q.query)
+        from (
+          select a.meeting_id,
+                 concat_ws(' ', a.overview,
+                   (select string_agg(concat_ws(' ', k ->> 'topic', (
+                       select string_agg(p, ' ')
+                         from jsonb_array_elements_text(k -> 'points') p)), ' ')
+                      from jsonb_array_elements(a.key_points) k),
+                   (select string_agg(oq, ' ') from jsonb_array_elements_text(a.open_questions) oq)
+                 ) as body
+            from public.analyses a
+           where a.is_current
+        ) n, q
+       where to_tsvector('english', n.body) @@ q.query
+      union all
+      select m.id, m.title, ts_rank(to_tsvector('english', m.title), q.query) * 2
+        from public.meetings m, q
+       where to_tsvector('english', m.title) @@ q.query
+    ),
+    best as (
+      select distinct on (meeting_id) meeting_id, body, rank
+        from hits order by meeting_id, rank desc
+    )
+    select b.meeting_id, b.rank,
+           ts_headline('english', b.body, q.query,
+             'StartSel=\u27e6, StopSel=\u27e7, MaxWords=30, MinWords=10, MaxFragments=1') as snippet
+      from best b, q
+     order by b.rank desc
+     limit 50
+    """
+)
+
+
+async def _content_search(
+    session: AsyncSession,
+    user: CurrentUser,
+    q: str,
+    date_from: date | None,
+    date_to: date | None,
+) -> MeetingList:
+    """HIS-03. Runs in the user's session, so RLS limits every table to their own rows; the
+    meeting filters below are a second layer (and drop drafts)."""
+    hits = (await session.execute(CONTENT_SEARCH_SQL, {"q": q})).all()
+    if not hits:
+        return MeetingList(items=[])
+    snippets = {h.meeting_id: " ".join((h.snippet or "").split()) for h in hits}
+    order = {h.meeting_id: i for i, h in enumerate(hits)}
+    open_tasks = (
+        select(ActionItem.meeting_id, func.count().label("n"))
+        .where(ActionItem.status.in_(OPEN_STATUSES))
+        .group_by(ActionItem.meeting_id)
+        .subquery()
+    )
+    rows = await session.execute(
+        select(Meeting, func.coalesce(open_tasks.c.n, 0))
+        .outerjoin(open_tasks, open_tasks.c.meeting_id == Meeting.id)
+        .where(Meeting.id.in_(list(order)), *_meeting_filters(user, None, date_from, date_to))
+    )
+    found = sorted(rows.all(), key=lambda r: order[r[0].id])
+    return MeetingList(
+        items=[
+            MeetingSummary(
+                id=m.id,
+                title=m.title,
+                meeting_date=m.meeting_date,
+                status=m.status,
+                source_type=m.source_type,
+                duration_seconds=m.duration_seconds,
+                open_tasks=n,
+                created_at=m.created_at,
+                snippet=snippets.get(m.id),
+            )
+            for m, n in found
         ]
     )
 

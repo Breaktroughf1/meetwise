@@ -82,7 +82,7 @@ Relationships: profiles 1–n meetings; meetings 1–n transcript_segments, anal
 | GET | `/health` | Public health and version | OPS-04 | ✔ |
 | POST | `/meetings` | Create meeting; JSON for audio (returns signed upload URL) or multipart for a transcript. **Demo: multipart for everything** | ING-01..06 | ✔ |
 | POST | `/meetings/{id}/process` | Validate the stored file and enqueue processing | ING-05, STT-01 | — |
-| GET | `/meetings?q=&from=&to=&page=` | List or search own meetings | HIS-01..03 | ✔ (title + date filters; no paging) |
+| GET | `/meetings?q=&from=&to=&content=` | List or search own meetings; `content=true` = Postgres full-text search with `ts_headline` snippet (hits marked ⟦ ⟧) | HIS-01..03 | ✔ title + dates; M3 full text |
 | GET | `/meetings/{id}` | Meeting, current analysis, decisions, action items | REV-01 | ✔ |
 | GET | `/meetings/{id}/status` | `{status, stage, error_code, progress}` | OPS-01 | ✔ |
 | GET | `/meetings/{id}/transcript` | Segments (with original text if edited) | STT-02, REV-05 | ✔ |

@@ -79,7 +79,7 @@ Fields: Task (required, ≤ 300 characters), Owner (free text with suggestions f
 
 ### S-07 Meetings
 
-Table with Title · Date · Duration · Status · Open tasks · actions (Open, Delete). Search box (title, debounced 300 ms), date-range filter, pagination of 20. R1 adds a *Search inside meetings* toggle for full-text search with snippets.
+Table with Title · Date · Duration · Status · Open tasks · actions (Open, Delete). Search box (title, debounced 300 ms), date-range filter, pagination of 20. R1 adds a *Search inside meetings* toggle for full-text search with snippets. *(Built in M3, HIS-03: checkbox "Search inside meetings (transcripts and notes)"; the search label then reads "Search inside meetings"; results are ordered by relevance and show a snippet under the title with the matching words highlighted (icon-free `mark`, plain text, screen-reader prefix "Match:"). Searches transcripts (current, edited text), the current notes, decisions, tasks and titles; date filters still apply.)*
 
 ### S-08 My Tasks
 

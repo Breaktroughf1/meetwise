@@ -82,7 +82,23 @@ test('meetings search is debounced and sent to the API', async () => {
   const user = userEvent.setup()
   renderApp(<App />, '/meetings')
   await user.type(await screen.findByLabelText('Search by title'), 'sprint')
-  await waitFor(() => expect(api.listMeetings).toHaveBeenLastCalledWith({ q: 'sprint', from: undefined, to: undefined }))
+  await waitFor(() => expect(api.listMeetings).toHaveBeenLastCalledWith({ q: 'sprint', from: undefined, to: undefined, content: undefined }))
   expect(api.listMeetings).not.toHaveBeenCalledWith(expect.objectContaining({ q: 's' }))
   expect(screen.getByRole('button', { name: 'Clear filters' })).toBeInTheDocument()
+})
+
+test('search inside meetings shows highlighted snippets (HIS-03)', async () => {
+  api.listMeetings.mockResolvedValue({
+    items: [{ ...summary, snippet: 'Firebase makes that \u27e6harder\u27e7 for us <b>x</b>' }],
+  })
+  const user = userEvent.setup()
+  renderApp(<App />, '/meetings')
+  await user.click(await screen.findByRole('checkbox', { name: /Search inside meetings/ }))
+  await user.type(screen.getByLabelText('Search inside meetings'), 'harder')
+  await waitFor(() =>
+    expect(api.listMeetings).toHaveBeenLastCalledWith({ q: 'harder', from: undefined, to: undefined, content: 'true' }),
+  )
+  const mark = await screen.findByText('harder', { selector: 'mark' })
+  expect(mark.parentElement).toHaveTextContent('Firebase makes that harder for us <b>x</b>') // plain text
+  expect(document.querySelector('b')).toBeNull()
 })
