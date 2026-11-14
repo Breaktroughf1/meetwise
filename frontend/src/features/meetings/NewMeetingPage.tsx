@@ -5,7 +5,7 @@ import { Controller, useForm, useWatch } from 'react-hook-form'
 import { Link, useNavigate } from 'react-router'
 import { z } from 'zod'
 import { Alert, Button, Checkbox, TextField } from '../../components/ui'
-import { ApiError, createMeeting, getHealth } from '../../lib/api'
+import { ApiError, createMeeting, getHealth, listWorkspaces } from '../../lib/api'
 import { addDays, isoDate } from '../../lib/dates'
 import {
   CONSENT_LABEL,
@@ -56,6 +56,8 @@ export function NewMeetingPage() {
   const [fileError, setFileError] = useState<string | null>(null)
   const [dragging, setDragging] = useState(false)
   const [progress, setProgress] = useState<number | null>(null)
+  const [space, setSpace] = useState('') // TEAM-03: '' = Personal
+  const workspaces = useQuery({ queryKey: ['workspaces'], queryFn: listWorkspaces })
 
   const {
     register,
@@ -82,6 +84,7 @@ export function NewMeetingPage() {
           consent: values.consent === true,
           file,
           text: values.text,
+          workspaceId: space || null,
         },
         setProgress,
       ),
@@ -158,6 +161,30 @@ export function NewMeetingPage() {
           error={errors.meetingDate?.message}
           {...register('meetingDate')}
         />
+        {(workspaces.data?.length ?? 0) > 0 && (
+          <div>
+            <label htmlFor="meeting-space" className="block text-sm font-medium text-slate-800">
+              Space
+            </label>
+            <select
+              id="meeting-space"
+              value={space}
+              onChange={(e) => setSpace(e.target.value)}
+              aria-describedby="meeting-space-hint"
+              className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+            >
+              <option value="">Personal (only you)</option>
+              {workspaces.data!.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.name} (workspace)
+                </option>
+              ))}
+            </select>
+            <p id="meeting-space-hint" className="mt-1 text-xs text-slate-500">
+              Workspace members can read the meeting; only you can edit it.
+            </p>
+          </div>
+        )}
         <Controller
           control={control}
           name="participants"

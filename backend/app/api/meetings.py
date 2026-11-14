@@ -8,7 +8,7 @@ from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
-from sqlalchemy import delete, func, insert, select, update
+from sqlalchemy import delete, func, insert, or_, select, update
 from sqlalchemy import text as sql_text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -18,7 +18,16 @@ from app.core.db import get_user_session, service_session
 from app.core.errors import AppError, message_for, not_found
 from app.core.limits import rate_limit
 from app.core.security import CurrentUser, get_current_user
-from app.models import ActionItem, Analysis, Decision, DeletionLog, Meeting, TranscriptSegment
+from app.models import (
+    ActionItem,
+    Analysis,
+    Decision,
+    DeletionLog,
+    Meeting,
+    TranscriptSegment,
+    Workspace,
+    WorkspaceMember,
+)
 from app.schemas.meetings import (
     ActionItemOut,
     AnalysisOut,
@@ -150,12 +159,14 @@ async def create_meeting(
     terms: Annotated[list[str] | None, Form()] = None,
     text: Annotated[str | None, Form()] = None,
     file: Annotated[UploadFile | None, File()] = None,
+    workspace_id: Annotated[uuid.UUID | None, Form()] = None,
     user: CurrentUser = Depends(get_current_user),
     session: AsyncSession = Depends(get_user_session),
     storage: Storage = Depends(get_storage),
     settings: Settings = Depends(get_settings),
 ) -> MeetingCreated:
     title, names = _check_details(title, meeting_date, consent, participants or [])
+    await check_workspace(session, user, workspace_id)  # TEAM-03
     # STT-05 names and terms: audio only (FSD S-04); checked before reading any upload.
     vocabulary = _clean_terms(terms or []) if source_type == "audio" else []
 
@@ -168,6 +179,7 @@ async def create_meeting(
         "participants": names,
         "source_type": source_type,
         "consent_confirmed_at": datetime.now(UTC),
+        "workspace_id": workspace_id,
     }
     audio: tuple[str, bytes, str] | None = None
     transcript: str | None = None
@@ -265,6 +277,7 @@ async def request_upload(
     ext = check_audio_upload(
         body.filename, body.content_type, body.size_bytes, max_mb=settings.max_upload_mb
     )
+    await check_workspace(session, user, body.workspace_id)  # TEAM-03
     await check_audio_cap(  # OPS-02: refuse early when this month's minutes are used up
         session, user.id, cap_minutes=settings.monthly_audio_minutes, today=today_ist()
     )
@@ -274,6 +287,7 @@ async def request_upload(
         insert(Meeting).values(
             id=meeting_id,
             user_id=user.id,
+            workspace_id=body.workspace_id,
             title=title,
             meeting_date=body.meeting_date,
             participants=names,
@@ -380,6 +394,47 @@ async def get_owned_meeting(session: AsyncSession, user: CurrentUser, meeting_id
     return meeting
 
 
+async def check_workspace(session: AsyncSession, user: CurrentUser, workspace_id) -> None:
+    """TEAM-03: a meeting can only be put in a workspace the user belongs to."""
+    if workspace_id is None:
+        return
+    member = await session.scalar(
+        select(WorkspaceMember.user_id).where(
+            WorkspaceMember.workspace_id == workspace_id, WorkspaceMember.user_id == user.id
+        )
+    )
+    if member is None:
+        raise AppError("E-GEN-03", 422, fields=["workspace_id"])
+
+
+def visible_to(user: CurrentUser):
+    """Meetings the user may read: their own and those of workspaces they belong to (TEAM-02).
+    RLS enforces the same rule; this is the application-level second layer."""
+    member_of = select(WorkspaceMember.workspace_id).where(WorkspaceMember.user_id == user.id)
+    return or_(Meeting.user_id == user.id, Meeting.workspace_id.in_(member_of))
+
+
+async def get_visible_meeting(session: AsyncSession, user: CurrentUser, meeting_id: uuid.UUID):
+    """For read-only views (detail, status, transcript, export). 404 otherwise."""
+    meeting = (
+        await session.execute(select(Meeting).where(Meeting.id == meeting_id, visible_to(user)))
+    ).scalar_one_or_none()
+    if meeting is None:
+        raise not_found()
+    return meeting
+
+
+async def is_workspace_admin(session: AsyncSession, workspace_id, user_id: uuid.UUID) -> bool:
+    if workspace_id is None:
+        return False
+    role = await session.scalar(
+        select(WorkspaceMember.role).where(
+            WorkspaceMember.workspace_id == workspace_id, WorkspaceMember.user_id == user_id
+        )
+    )
+    return role == "admin"
+
+
 def _error_message(code: str | None, settings: Settings) -> str | None:
     if not code:
         return None
@@ -399,6 +454,7 @@ async def list_meetings(
     date_from: Annotated[date | None, Query(alias="from")] = None,
     date_to: Annotated[date | None, Query(alias="to")] = None,
     content: bool = False,
+    space: Annotated[str | None, Query(max_length=40)] = None,
     user: CurrentUser = Depends(get_current_user),
     session: AsyncSession = Depends(get_user_session),
 ) -> MeetingList:
@@ -408,7 +464,7 @@ async def list_meetings(
     if content and q and q.strip():
         # Full-text search is the heaviest read query: its own per-user limit (audit v3).
         await limits.limiter.acheck(f"search:{user.id}", SEARCH_LIMIT_PER_HOUR, 3600)
-        return await _content_search(session, user, q.strip(), date_from, date_to)
+        return await _content_search(session, user, q.strip(), date_from, date_to, space)
     open_tasks = (
         select(ActionItem.meeting_id, func.count().label("n"))
         .where(ActionItem.status.in_(OPEN_STATUSES))
@@ -418,7 +474,7 @@ async def list_meetings(
     rows = await session.execute(
         select(Meeting, func.coalesce(open_tasks.c.n, 0))
         .outerjoin(open_tasks, open_tasks.c.meeting_id == Meeting.id)
-        .where(*_meeting_filters(user, q, date_from, date_to))
+        .where(*_meeting_filters(user, q, date_from, date_to, space))
         .order_by(Meeting.meeting_date.desc(), Meeting.created_at.desc())
         .limit(200)
     )
@@ -433,6 +489,7 @@ async def list_meetings(
                 duration_seconds=m.duration_seconds,
                 open_tasks=n,
                 created_at=m.created_at,
+                workspace_id=m.workspace_id,
             )
             for m, n in rows.all()
         ]
@@ -498,6 +555,7 @@ async def _content_search(
     q: str,
     date_from: date | None,
     date_to: date | None,
+    space: str | None = None,
 ) -> MeetingList:
     """HIS-03. Runs in the user's session, so RLS limits every table to their own rows; the
     meeting filters below are a second layer (and drop drafts)."""
@@ -515,7 +573,9 @@ async def _content_search(
     rows = await session.execute(
         select(Meeting, func.coalesce(open_tasks.c.n, 0))
         .outerjoin(open_tasks, open_tasks.c.meeting_id == Meeting.id)
-        .where(Meeting.id.in_(list(order)), *_meeting_filters(user, None, date_from, date_to))
+        .where(
+            Meeting.id.in_(list(order)), *_meeting_filters(user, None, date_from, date_to, space)
+        )
     )
     found = sorted(rows.all(), key=lambda r: order[r[0].id])
     return MeetingList(
@@ -530,6 +590,7 @@ async def _content_search(
                 open_tasks=n,
                 created_at=m.created_at,
                 snippet=snippets.get(m.id),
+                workspace_id=m.workspace_id,
             )
             for m, n in found
         ]
@@ -537,9 +598,20 @@ async def _content_search(
 
 
 def _meeting_filters(
-    user: CurrentUser, q: str | None, date_from: date | None, date_to: date | None
+    user: CurrentUser,
+    q: str | None,
+    date_from: date | None,
+    date_to: date | None,
+    space: str | None = None,
 ) -> list:
-    filters = [Meeting.user_id == user.id, Meeting.status != "draft"]  # DD-02 drafts
+    filters = [visible_to(user), Meeting.status != "draft"]  # TEAM-02; DD-02 drafts
+    if space == "personal":  # TEAM-03: "personal" or a workspace id
+        filters += [Meeting.user_id == user.id, Meeting.workspace_id.is_(None)]
+    elif space:
+        try:
+            filters.append(Meeting.workspace_id == uuid.UUID(space))
+        except ValueError as exc:
+            raise AppError("E-GEN-03", 422, fields=["space"]) from exc
     if q and q.strip():
         filters.append(Meeting.title.ilike(like_pattern(q.strip()), escape="\\"))
     if date_from:
@@ -556,7 +628,7 @@ async def get_meeting(
     session: AsyncSession = Depends(get_user_session),
     settings: Settings = Depends(get_settings),
 ) -> MeetingDetail:
-    m = await get_owned_meeting(session, user, meeting_id)
+    m = await get_visible_meeting(session, user, meeting_id)
     analysis = (
         await session.execute(
             select(Analysis)
@@ -607,6 +679,15 @@ async def get_meeting(
         decisions=[decision_out(d, starts) for d in decisions],
         action_items=[action_item_out(a, starts) for a in items],
         speaker_names=dict(m.speaker_names or {}),
+        workspace_id=m.workspace_id,
+        workspace_name=(
+            await session.scalar(select(Workspace.name).where(Workspace.id == m.workspace_id))
+            if m.workspace_id
+            else None
+        ),
+        is_owner=m.user_id == user.id,
+        can_delete=m.user_id == user.id
+        or await is_workspace_admin(session, m.workspace_id, user.id),
     )
 
 
@@ -642,6 +723,7 @@ def action_item_out(a: ActionItem, starts: dict[int, int | None]) -> ActionItemO
         id=a.id,
         task_text=a.task_text,
         owner=a.owner,
+        owner_user_id=a.owner_user_id,
         due_date=a.due_date,
         due_date_text=a.due_date_text,
         status=a.status,
@@ -663,7 +745,7 @@ async def get_status(
     session: AsyncSession = Depends(get_user_session),
     settings: Settings = Depends(get_settings),
 ) -> MeetingStatus:
-    m = await get_owned_meeting(session, user, meeting_id)
+    m = await get_visible_meeting(session, user, meeting_id)
     running = m.status in RUNNING
     return MeetingStatus(
         status=m.status,
@@ -681,7 +763,7 @@ async def get_transcript(
     user: CurrentUser = Depends(get_current_user),
     session: AsyncSession = Depends(get_user_session),
 ) -> Transcript:
-    m = await get_owned_meeting(session, user, meeting_id)
+    m = await get_visible_meeting(session, user, meeting_id)
     rows = (
         await session.execute(
             select(TranscriptSegment)
@@ -723,7 +805,12 @@ async def update_meeting(
     m = await get_owned_meeting(session, user, meeting_id)
     changes = body.model_dump(exclude_unset=True, exclude_none=True)
     if not changes:
-        raise AppError("E-GEN-03", 422, fields=["title", "speaker_names"])
+        raise AppError("E-GEN-03", 422, fields=["title", "speaker_names", "workspace_id"])
+    if "workspace_id" in changes:  # TEAM-03: personal -> workspace, never back or across
+        if m.workspace_id is not None:
+            raise AppError("E-GEN-04", 409)
+        await check_workspace(session, user, changes["workspace_id"])
+        m.workspace_id = changes["workspace_id"]
     if "title" in changes:
         title = " ".join(changes["title"].split())
         if not title:
@@ -897,18 +984,22 @@ async def delete_meeting(
     session: AsyncSession = Depends(get_user_session),
     storage: Storage = Depends(get_storage),
 ) -> None:
-    """BR-16: storage object, rows (cascade) and a content-free deletion_log entry."""
-    m = await get_owned_meeting(session, user, meeting_id)
+    """BR-16: storage object, rows (cascade) and a content-free deletion_log entry. The owner,
+    or an admin of the meeting's workspace (TEAM-02), may delete."""
+    m = await get_visible_meeting(session, user, meeting_id)
+    if m.user_id != user.id and not await is_workspace_admin(session, m.workspace_id, user.id):
+        raise AppError("E-GEN-04", 409)
     if m.file_path:
         try:
-            await storage.delete([owned_path(user.id, m.id, m.file_path)])  # type: ignore[list-item]
+            await storage.delete([owned_path(m.user_id, m.id, m.file_path)])  # type: ignore[list-item]
         except StorageError as exc:
             log.error("storage delete failed", extra={"meeting_id": str(m.id)})
             raise AppError("E-GEN-01", 500) from exc
     await session.execute(delete(Meeting).where(Meeting.id == m.id))
     await session.commit()
     async with service_session() as s:  # deletion_log has no client policies (audit only)
-        s.add(DeletionLog(user_id=user.id, meeting_id=meeting_id, reason="user_delete"))
+        reason = "user_delete" if m.user_id == user.id else "workspace_admin_delete"
+        s.add(DeletionLog(user_id=m.user_id, meeting_id=meeting_id, reason=reason))
 
 
 @router.get(

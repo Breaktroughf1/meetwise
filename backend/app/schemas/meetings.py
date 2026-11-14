@@ -23,6 +23,7 @@ class UploadRequest(BaseModel):
     filename: str = Field(min_length=1, max_length=255)
     content_type: str | None = Field(default=None, max_length=100)
     size_bytes: int = Field(ge=0)
+    workspace_id: uuid.UUID | None = None  # TEAM-03
 
 
 class UploadTicket(BaseModel):
@@ -41,6 +42,7 @@ class MeetingSummary(BaseModel):
     open_tasks: int
     created_at: datetime
     snippet: str | None = None  # HIS-03: matching text, hits wrapped in ⟦ ⟧ (plain text)
+    workspace_id: uuid.UUID | None = None  # TEAM-03
 
 
 class MeetingList(BaseModel):
@@ -79,6 +81,7 @@ class ActionItemOut(BaseModel):
     id: uuid.UUID
     task_text: str
     owner: str | None
+    owner_user_id: uuid.UUID | None = None  # TEAM-04
     due_date: date | None
     due_date_text: str | None
     status: Literal["pending", "in_progress", "completed"]
@@ -111,6 +114,10 @@ class MeetingDetail(BaseModel):
     decisions: list[DecisionOut]
     action_items: list[ActionItemOut]
     speaker_names: dict[str, str] = {}
+    workspace_id: uuid.UUID | None = None  # TEAM-03
+    workspace_name: str | None = None
+    is_owner: bool = True  # members of the workspace see the meeting read-only
+    can_delete: bool = True
 
 
 class MeetingStatus(BaseModel):
@@ -141,6 +148,7 @@ class MeetingPatch(BaseModel):
     speaker_names: dict[str, Annotated[str, Field(max_length=60)]] | None = Field(
         default=None, max_length=50
     )
+    workspace_id: uuid.UUID | None = None  # TEAM-03: move a personal meeting into a workspace
 
 
 class SegmentEdit(BaseModel):
@@ -174,6 +182,7 @@ class ActionItemPatch(BaseModel):
     due_date: date | None = None
     status: Literal["pending", "in_progress", "completed"] | None = None
     confirmed: bool | None = None
+    owner_user_id: uuid.UUID | None = None  # TEAM-04 (meeting owner only; a workspace member)
 
 
 Point = Annotated[str, Field(min_length=1, max_length=400)]

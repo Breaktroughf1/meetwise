@@ -22,6 +22,7 @@ export type MeetingSummary = {
   open_tasks: number
   created_at: string
   snippet?: string | null
+  workspace_id?: string | null
 }
 
 export type Topic = { topic: string; points: string[] }
@@ -53,6 +54,7 @@ export type ActionItem = {
   id: string
   task_text: string
   owner: string | null
+  owner_user_id?: string | null
   due_date: string | null
   due_date_text: string | null
   status: TaskStatus
@@ -85,6 +87,10 @@ export type MeetingDetail = {
   decisions: Decision[]
   action_items: ActionItem[]
   speaker_names: Record<string, string>
+  workspace_id: string | null
+  workspace_name: string | null
+  is_owner: boolean
+  can_delete: boolean
 }
 
 export type MeetingStatus = {
@@ -108,3 +114,16 @@ export type Segment = {
 }
 
 export type Task = ActionItem & { meeting_id: string; meeting_title: string; meeting_date: string }
+
+// TEAM-01..04 (S-11)
+export type WorkspaceRole = 'admin' | 'member'
+export type WorkspaceSummary = { id: string; name: string; role: WorkspaceRole; members: number }
+export type WorkspaceMember = { user_id: string; role: WorkspaceRole; label: string; is_you: boolean }
+export type WorkspaceInvite = { id: string; email: string; expires_at: string }
+export type WorkspaceDetail = {
+  id: string
+  name: string
+  role: WorkspaceRole
+  members: WorkspaceMember[]
+  invites: WorkspaceInvite[]
+}

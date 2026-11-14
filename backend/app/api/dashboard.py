@@ -2,10 +2,10 @@
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.meetings import OPEN_STATUSES, list_meetings, today_ist
+from app.api.meetings import OPEN_STATUSES, list_meetings, today_ist, visible_to
 from app.core.db import get_user_session
 from app.core.security import CurrentUser, get_current_user
 from app.models import ActionItem, Meeting
@@ -28,21 +28,21 @@ async def dashboard(
 ) -> Dashboard:
     meetings = (
         await session.execute(
-            select(func.count()).where(Meeting.user_id == user.id, Meeting.status != "draft")
+            select(func.count()).where(visible_to(user), Meeting.status != "draft")
         )
     ).scalar_one()
+    # Tasks: those of my own meetings, plus workspace tasks linked to me (TEAM-04).
     mine = select(Meeting.id).where(Meeting.user_id == user.id, Meeting.status != "draft")
+    my_tasks = or_(ActionItem.meeting_id.in_(mine), ActionItem.owner_user_id == user.id)
     open_tasks = (
         await session.execute(
-            select(func.count()).where(
-                ActionItem.meeting_id.in_(mine), ActionItem.status.in_(OPEN_STATUSES)
-            )
+            select(func.count()).where(my_tasks, ActionItem.status.in_(OPEN_STATUSES))
         )
     ).scalar_one()
     overdue = (  # BR-15: due < today (IST) and not completed
         await session.execute(
             select(func.count()).where(
-                ActionItem.meeting_id.in_(mine),
+                my_tasks,
                 ActionItem.status != "completed",
                 ActionItem.due_date < today_ist(),
             )

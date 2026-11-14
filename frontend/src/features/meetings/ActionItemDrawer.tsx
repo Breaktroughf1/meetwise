@@ -9,7 +9,9 @@ const STATUSES: { value: TaskStatus; label: string }[] = [
   { value: 'completed', label: 'Completed' },
 ]
 
-export type DrawerValues = Required<Omit<ActionItemPatch, 'confirmed'>>
+export type DrawerValues = Required<Omit<ActionItemPatch, 'confirmed' | 'owner_user_id'>> &
+  Pick<ActionItemPatch, 'owner_user_id'>
+export type LinkableMember = { user_id: string; label: string }
 
 /** S-06 action-item editor. `item` null = new task. */
 export function ActionItemDrawer({
@@ -21,9 +23,12 @@ export function ActionItemDrawer({
   onDelete,
   onClose,
   onOpenEvidence,
+  members,
 }: {
   item: ActionItem | null
   suggestions: string[]
+  /** TEAM-04: workspace members the owner can be linked to (workspace meetings only). */
+  members?: LinkableMember[]
   saving: boolean
   error: string | null
   onSave: (values: DrawerValues) => void
@@ -38,6 +43,8 @@ export function ActionItemDrawer({
   const [owner, setOwner] = useState(item?.owner ?? '')
   const [due, setDue] = useState(item?.due_date ?? '')
   const [status, setStatus] = useState<TaskStatus>(item?.status ?? 'pending')
+  const [linked, setLinked] = useState(item?.owner_user_id ?? '')
+  const linkId = useId()
   const [confirmDelete, setConfirmDelete] = useState(false)
 
   useEffect(() => {
@@ -58,7 +65,13 @@ export function ActionItemDrawer({
   function submit(e: FormEvent) {
     e.preventDefault()
     if (taskError) return
-    onSave({ task_text: task.trim(), owner: owner.trim() || null, due_date: due || null, status })
+    onSave({
+      task_text: task.trim(),
+      owner: owner.trim() || null,
+      due_date: due || null,
+      status,
+      ...(members ? { owner_user_id: linked || null } : {}),
+    })
   }
 
   return (
@@ -104,6 +117,30 @@ export function ActionItemDrawer({
               <option key={s} value={s} />
             ))}
           </datalist>
+          {members && (
+            <div>
+              <label htmlFor={linkId} className="block text-sm font-medium text-slate-800">
+                Linked member
+              </label>
+              <select
+                id={linkId}
+                value={linked}
+                onChange={(e) => setLinked(e.target.value)}
+                className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+                aria-describedby={`${linkId}-hint`}
+              >
+                <option value="">Not linked</option>
+                {members.map((m) => (
+                  <option key={m.user_id} value={m.user_id}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+              <p id={`${linkId}-hint`} className="mt-1 text-xs text-slate-500">
+                The linked member sees this task in My Tasks and can update its status.
+              </p>
+            </div>
+          )}
           <TextField
             label="Due date"
             type="date"

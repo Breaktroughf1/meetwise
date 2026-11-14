@@ -27,6 +27,8 @@ const api = vi.hoisted(() => ({
   getTranscript: vi.fn(),
   listTasks: vi.fn(),
   getMe: vi.fn(),
+  listWorkspaces: vi.fn(),
+  getWorkspace: vi.fn(),
 }))
 vi.mock('../lib/api', async (orig) => ({ ...(await orig<typeof import('../lib/api')>()), ...api }))
 
@@ -44,6 +46,27 @@ beforeEach(() => {
     audio_retention_days: 30,
   })
   authMock.mfa.listFactors.mockResolvedValue({ data: { all: [] }, error: null })
+  api.listWorkspaces.mockResolvedValue([{ id: 'w1', name: 'Team', role: 'admin', members: 2 }])
+  api.getWorkspace.mockResolvedValue({
+    id: 'w1', name: 'Team', role: 'admin',
+    members: [
+      { user_id: 'u1', role: 'admin', label: 'Priya', is_you: true },
+      { user_id: 'u2', role: 'member', label: 'ravi@example.test', is_you: false },
+    ],
+    invites: [{ id: 'i1', email: 'anita@example.test', expires_at: '2026-11-21T00:00:00Z' }],
+  })
+})
+
+test('workspaces list', async () => {
+  renderApp(<App />, '/workspaces')
+  await screen.findByRole('link', { name: 'Team' })
+  await expectNoAxeViolations()
+})
+
+test('workspace page with members and invitations', async () => {
+  renderApp(<App />, '/workspaces/w1')
+  await screen.findByRole('heading', { name: 'Invite people' })
+  await expectNoAxeViolations()
 })
 
 test('dashboard', async () => {

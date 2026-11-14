@@ -38,6 +38,7 @@ class Meeting(Base):
     meeting_date: Mapped[date]
     participants: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list)
     vocabulary: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list)  # STT-05 terms
+    workspace_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("workspaces.id"))  # TEAM-03
     source_type: Mapped[str] = mapped_column(SOURCE_TYPE)
     file_path: Mapped[str | None]
     original_filename: Mapped[str | None]
@@ -115,6 +116,7 @@ class ActionItem(Base):
     meeting_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("meetings.id", ondelete="CASCADE"))
     task_text: Mapped[str]
     owner: Mapped[str | None]
+    owner_user_id: Mapped[uuid.UUID | None]  # TEAM-04: owner linked to a workspace member
     due_date: Mapped[date | None]
     due_date_text: Mapped[str | None]
     status: Mapped[str] = mapped_column(TASK_STATUS, default="pending")
@@ -155,3 +157,39 @@ class DeletionLog(Base):
     meeting_id: Mapped[uuid.UUID | None]
     reason: Mapped[str | None]
     deleted_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Workspace(Base):
+    """TEAM-01. Created through public.create_workspace (creator becomes admin)."""
+
+    __tablename__ = "workspaces"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    name: Mapped[str]
+    created_by: Mapped[uuid.UUID | None]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class WorkspaceMember(Base):
+    __tablename__ = "workspace_members"
+
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id"), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    role: Mapped[str]
+    joined_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class WorkspaceInvite(Base):
+    """Only a SHA-256 hash of the invitation token is stored."""
+
+    __tablename__ = "workspace_invites"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id"))
+    email: Mapped[str]
+    token_hash: Mapped[str]
+    invited_by: Mapped[uuid.UUID | None]
+    expires_at: Mapped[datetime]
+    accepted_at: Mapped[datetime | None]
+    revoked_at: Mapped[datetime | None]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())

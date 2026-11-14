@@ -1,6 +1,9 @@
 import { Route, Routes } from 'react-router'
 import { AppShell } from './components/AppShell'
 import { LoginPage } from './features/auth/LoginPage'
+import { AcceptInvitePage } from './features/workspaces/AcceptInvitePage'
+import { WorkspacePage } from './features/workspaces/WorkspacePage'
+import { WorkspacesPage } from './features/workspaces/WorkspacesPage'
 import { ProtectedRoute, PublicOnlyRoute } from './features/auth/ProtectedRoute'
 import { RegisterPage } from './features/auth/RegisterPage'
 import { ResetPage } from './features/auth/ResetPage'
@@ -34,6 +37,9 @@ export default function App() {
           <Route path="/meetings/:id" element={<MeetingPage />} />
           <Route path="/tasks" element={<TasksPage />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/workspaces" element={<WorkspacesPage />} />
+          <Route path="/workspaces/:id" element={<WorkspacePage />} />
+          <Route path="/invite/:token" element={<AcceptInvitePage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Route>
