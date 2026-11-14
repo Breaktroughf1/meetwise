@@ -57,6 +57,8 @@ services:
         value: "50"
       - key: MAX_AUDIO_MIN
         value: "60"              # AI-08: long meetings are analysed in parts
+      - key: MONTHLY_AUDIO_MINUTES
+        value: "300"             # OPS-02 / BR-18 per-user monthly cap (0 = none)
       - key: SENTRY_DSN
         sync: false              # optional; scrubbed error reports
 
