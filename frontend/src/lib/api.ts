@@ -232,6 +232,9 @@ export const editTranscript = (id: string, segments: { idx: number; text: string
     method: 'PATCH',
     body: JSON.stringify({ segments }),
   })
+/** Rename the meeting or its speakers (STT-04); an empty name removes a mapping. */
+export const updateMeeting = (id: string, patch: { title?: string; speaker_names?: Record<string, string> }) =>
+  apiFetch<MeetingDetail>(`/api/meetings/${id}`, { method: 'PATCH', body: JSON.stringify(patch) })
 export const retryMeeting = (id: string) =>
   apiFetch<MeetingStatus>(`/api/meetings/${id}/retry`, { method: 'POST' })
 /** AI-11: re-run the analysis; unconfirmed, unedited AI items are replaced (BR-14). */

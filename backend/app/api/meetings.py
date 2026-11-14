@@ -24,6 +24,7 @@ from app.schemas.meetings import (
     MeetingCreated,
     MeetingDetail,
     MeetingList,
+    MeetingPatch,
     MeetingStatus,
     MeetingSummary,
     SegmentOut,
@@ -481,6 +482,7 @@ async def get_meeting(
         analysis=analysis_out(analysis) if analysis else None,
         decisions=[decision_out(d, starts) for d in decisions],
         action_items=[action_item_out(a, starts) for a in items],
+        speaker_names=dict(m.speaker_names or {}),
     )
 
 
@@ -563,19 +565,70 @@ async def get_transcript(
             .order_by(TranscriptSegment.idx)
         )
     ).scalars()
-    return Transcript(segments=[segment_out(r) for r in rows])
+    return Transcript(segments=[segment_out(r, m.speaker_names) for r in rows])
 
 
-def segment_out(r: TranscriptSegment) -> SegmentOut:
+def segment_out(r: TranscriptSegment, names: dict[str, str] | None = None) -> SegmentOut:
     return SegmentOut(
         idx=r.idx,
         start_ms=r.start_ms,
         end_ms=r.end_ms,
-        speaker=r.speaker,
+        speaker=speaker_name(r.speaker, names or {}),
+        speaker_label=r.speaker,
         text=r.text,
         original_text=r.original_text,
         edited=r.text != r.original_text,
     )
+
+
+def speaker_name(label: str | None, names: dict[str, str]) -> str | None:
+    """STT-04: the user's name for a speaker label, or the label itself."""
+    return names.get(label, label) if label else label
+
+
+@router.patch("/{meeting_id}", response_model=MeetingDetail)
+async def update_meeting(
+    meeting_id: uuid.UUID,
+    body: MeetingPatch,
+    user: CurrentUser = Depends(get_current_user),
+    session: AsyncSession = Depends(get_user_session),
+    settings: Settings = Depends(get_settings),
+) -> MeetingDetail:
+    """Rename the meeting (S-05 header) or its speakers (STT-04). Speaker names apply to the
+    transcript view and to the next analysis (regenerate); stored segments keep their labels."""
+    m = await get_owned_meeting(session, user, meeting_id)
+    changes = body.model_dump(exclude_unset=True, exclude_none=True)
+    if not changes:
+        raise AppError("E-GEN-03", 422, fields=["title", "speaker_names"])
+    if "title" in changes:
+        title = " ".join(changes["title"].split())
+        if not title:
+            raise AppError("E-GEN-03", 422, fields=["title"])
+        m.title = title
+    if "speaker_names" in changes:
+        labels = set(
+            (
+                await session.execute(
+                    select(TranscriptSegment.speaker)
+                    .where(
+                        TranscriptSegment.meeting_id == m.id, TranscriptSegment.speaker.is_not(None)
+                    )
+                    .distinct()
+                )
+            ).scalars()
+        )
+        if any(k not in labels for k in changes["speaker_names"]):
+            raise AppError("E-GEN-03", 422, fields=["speaker_names"])
+        names = dict(m.speaker_names or {})
+        for label, name in changes["speaker_names"].items():
+            clean = " ".join(name.split())
+            if clean and clean != label:
+                names[label] = clean
+            else:
+                names.pop(label, None)
+        m.speaker_names = names
+    await session.flush()
+    return await get_meeting(meeting_id, user=user, session=session, settings=settings)
 
 
 @router.patch("/{meeting_id}/transcript", response_model=Transcript)
@@ -626,7 +679,7 @@ async def edit_transcript(
             if not verify_evidence(item.evidence or "", texts, item.segment_idx).verified:
                 item.needs_review = True
     await session.flush()
-    return Transcript(segments=[segment_out(r) for r in rows])
+    return Transcript(segments=[segment_out(r, m.speaker_names) for r in rows])
 
 
 @router.post(

@@ -73,12 +73,13 @@ export function meetingFixture(overrides: Partial<MeetingDetail> = {}): MeetingD
         source: 'ai',
       },
     ],
+    speaker_names: {},
     ...overrides,
   }
 }
 
 const seg = (idx: number, start_ms: number, end_ms: number, speaker: string, text: string) => ({
-  idx, start_ms, end_ms, speaker, text, original_text: text, edited: false,
+  idx, start_ms, end_ms, speaker, speaker_label: speaker, text, original_text: text, edited: false,
 })
 
 export const transcriptFixture = {
