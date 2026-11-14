@@ -24,6 +24,10 @@ updates:
     directory: /frontend
     schedule: { interval: weekly }
     groups: { frontend: { patterns: ["*"] } }
+    ignore:
+      # Deferred (issue #29): typescript-eslint supports TypeScript < 6.1 only; lint crashes on 7.
+      # Remove once typescript-eslint declares support for TypeScript 7.
+      - { dependency-name: typescript, versions: [">=7"] }
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
