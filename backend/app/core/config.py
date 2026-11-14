@@ -39,6 +39,9 @@ class Settings(BaseSettings):
     gemini_tier: Literal["paid", "free"] = "paid"
     # gemini-2.5-flash is retired for new API keys (decision AI-01, 12 Nov 2026).
     llm_model: str = "gemini-3.5-flash"
+    embedding_model: str = "gemini-embedding-001"  # SRCH-01 (768 dimensions)
+    # ENG-03: salt for pseudonymous analytics user hashes (any long random string; secret).
+    analytics_salt: SecretStr = SecretStr("")
     # Used automatically when the main model is overloaded or unavailable; "" turns it off.
     llm_fallback_model: str = "gemini-3.1-flash-lite"
     # One Gemini request; 2 models x 2 attempts must fit in the 5-minute analysis limit (FSD §3).

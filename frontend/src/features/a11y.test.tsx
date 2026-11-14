@@ -136,3 +136,9 @@ test('the axe check itself catches violations', async () => {
   div.remove()
   for (const id of ['image-alt', 'button-name', 'label']) if (!ids.includes(id)) throw new Error(`axe missed ${id}`)
 })
+
+test('ask page', async () => {
+  renderApp(<App />, '/ask')
+  await screen.findByRole('heading', { name: 'Ask your meetings' })
+  await expectNoAxeViolations()
+})

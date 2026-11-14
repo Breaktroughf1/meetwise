@@ -45,6 +45,7 @@ from app.schemas.meetings import (
     UploadTicket,
 )
 from app.services import jobs
+from app.services.analytics import duration_bucket, track
 from app.services.document_parser import parse_transcript_file
 from app.services.evidence import verify_evidence
 from app.services.export_chat import render_chat
@@ -251,6 +252,12 @@ async def create_meeting(
     await session.execute(update(Meeting).where(Meeting.id == meeting_id).values(status=status))
     # Durable queue (T-08): the job is committed atomically with the meeting.
     await jobs.enqueue(session, meeting_id, jobs.TRANSCRIBE if audio else jobs.ANALYZE)
+    await track(  # ENG-03 (no content: type and a duration bucket only)
+        "meeting_created",
+        user.id,
+        source_type=source_type,
+        duration_bucket=duration_bucket(row.get("duration_seconds")),  # type: ignore[arg-type]
+    )
     return MeetingCreated(id=meeting_id, status=status)
 
 
@@ -365,6 +372,9 @@ async def finalize_upload(
         )
     )
     await jobs.enqueue(session, meeting.id, jobs.TRANSCRIBE)  # committed with the status
+    await track(
+        "meeting_created", user.id, source_type="audio", duration_bucket=duration_bucket(seconds)
+    )
     return MeetingCreated(id=meeting.id, status="uploaded")
 
 
@@ -622,11 +632,24 @@ def _meeting_filters(
 
 
 @router.get("/{meeting_id}", response_model=MeetingDetail)
-async def get_meeting(
+async def get_meeting_route(
     meeting_id: uuid.UUID,
     user: CurrentUser = Depends(get_current_user),
     session: AsyncSession = Depends(get_user_session),
     settings: Settings = Depends(get_settings),
+) -> MeetingDetail:
+    detail = await get_meeting(meeting_id, user=user, session=session, settings=settings)
+    if detail.status == "completed":
+        await track("notes_viewed", user.id)  # ENG-03
+    return detail
+
+
+async def get_meeting(
+    meeting_id: uuid.UUID,
+    *,
+    user: CurrentUser,
+    session: AsyncSession,
+    settings: Settings,
 ) -> MeetingDetail:
     m = await get_visible_meeting(session, user, meeting_id)
     analysis = (
@@ -1035,6 +1058,7 @@ async def export_meeting(
         ],
         open_questions=detail.analysis.open_questions,
     )
+    await track("export", user.id, format=format)  # ENG-03
     if format == "pdf":
         pdf = render_pdf(export, include_unconfirmed=include_unconfirmed)
         filename = pdf_filename(detail.title, detail.meeting_date)

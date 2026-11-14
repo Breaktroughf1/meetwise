@@ -61,6 +61,8 @@ services:
         value: "300"             # OPS-02 / BR-18 per-user monthly cap (0 = none)
       - key: SENTRY_DSN
         sync: false              # optional; scrubbed error reports
+      - key: ANALYTICS_SALT
+        sync: false              # ENG-03 pseudonymous analytics hashes (long random string)
 
 # Pilot (M7, paid plan): add the dedicated job worker and set WORKER_ENABLED=false on the API.
 # Copy every envVar of meetwise-api except PORT and WORKER_ENABLED.

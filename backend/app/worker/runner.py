@@ -25,6 +25,7 @@ from app.core.config import Settings, get_settings
 from app.core.db import service_session
 from app.models import Meeting
 from app.services import jobs as queue
+from app.services.analytics import purge_old_events, track
 from app.services.drafts import purge_stale_drafts
 from app.services.processing import StageFailed, _set, analyze, transcribe
 from app.services.providers import get_stt_provider
@@ -154,6 +155,7 @@ class Worker:
         async with service_session() as s:
             await queue.fail(s, job.id, code)
         await _set(job.meeting_id, status="failed", error_stage=stage, error_code=code)
+        await track("processing_failed", None, stage=stage, error_code=code)  # ENG-03
         log.warning("job failed", extra=extra | {"error_code": code})
 
     async def tick(self) -> int:
@@ -196,6 +198,7 @@ class Worker:
                         self.last_draft_purge = time.monotonic()
                     if time.monotonic() - self.last_retention > RETENTION_EVERY_S:
                         await purge_expired_audio(get_storage())  # PRV-01 / BR-17
+                        await purge_old_events()  # ENG-03: 180-day analytics retention
                         self.last_retention = time.monotonic()
                     await self.tick()
                     with contextlib.suppress(OSError):

@@ -7,6 +7,7 @@ import { listWorkspaces, regenerateMeeting, updateMeeting } from '../../lib/api'
 import type { MeetingDetail } from '../../lib/types'
 import { DELETE_BODY, useDeleteMeeting } from './useDeleteMeeting'
 import { ExportDialog } from './ExportDialog'
+import { ShareDialog } from '../sharing/ShareDialog'
 
 export const REGENERATE_TITLE = 'Regenerate the notes?'
 export const REGENERATE_BODY =
@@ -22,6 +23,7 @@ export function MeetingActions({ meeting }: { meeting: MeetingDetail }) {
   const [regenerating, setRegenerating] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [moving, setMoving] = useState(false)
+  const [sharing, setSharing] = useState(false)
   const [target, setTarget] = useState('')
   const workspaces = useQuery({ queryKey: ['workspaces'], queryFn: listWorkspaces, enabled: meeting.is_owner })
   const canMove = meeting.is_owner && !meeting.workspace_id && (workspaces.data?.length ?? 0) > 0
@@ -53,6 +55,11 @@ export function MeetingActions({ meeting }: { meeting: MeetingDetail }) {
         {completed && (
           <Button variant="secondary" onClick={() => setExporting(true)}>
             <span aria-hidden="true">⬇</span> Export
+          </Button>
+        )}
+        {completed && meeting.is_owner && (
+          <Button variant="secondary" onClick={() => setSharing(true)}>
+            <span aria-hidden="true">🔗</span> Share
           </Button>
         )}
         {completed && meeting.is_owner && (
@@ -123,6 +130,7 @@ export function MeetingActions({ meeting }: { meeting: MeetingDetail }) {
           </form>
         </div>
       )}
+      {sharing && <ShareDialog meetingId={meeting.id} onClose={() => setSharing(false)} />}
       {exporting && <ExportDialog meeting={meeting} onClose={() => setExporting(false)} />}
       {regenerating && (
         <ConfirmDialog

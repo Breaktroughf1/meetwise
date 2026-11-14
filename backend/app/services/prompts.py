@@ -49,7 +49,10 @@ def _mmss(ms: int | None) -> str:
 def _defang(text: str) -> str:
     """Keep user-supplied text from closing or opening a data delimiter (BR-19)."""
     return re.sub(
-        r"</?\s*(transcript|meeting_details|partial_notes)\s*>", r"[\1]", text, flags=re.I
+        r"</?\s*(transcript|meeting_details|partial_notes|question|excerpts)\s*>",
+        r"[\1]",
+        text,
+        flags=re.I,
     )
 
 
