@@ -109,6 +109,7 @@ class MeetingDetail(BaseModel):
     analysis: AnalysisOut | None
     decisions: list[DecisionOut]
     action_items: list[ActionItemOut]
+    speaker_names: dict[str, str] = {}
 
 
 class MeetingStatus(BaseModel):
@@ -126,8 +127,19 @@ class SegmentOut(BaseModel):
     end_ms: int | None
     speaker: str | None
     text: str
+    speaker_label: str | None = None  # STT-04: the label before renaming
     original_text: str = ""  # REV-05: the text as transcribed or uploaded
     edited: bool = False
+
+
+class MeetingPatch(BaseModel):
+    """ING-01 / STT-04: rename the meeting or its speakers. speaker_names maps a speaker label
+    from the transcript (e.g. "Speaker A") to a name; an empty name removes the mapping."""
+
+    title: str | None = Field(default=None, min_length=1, max_length=120)
+    speaker_names: dict[str, Annotated[str, Field(max_length=60)]] | None = Field(
+        default=None, max_length=50
+    )
 
 
 class SegmentEdit(BaseModel):

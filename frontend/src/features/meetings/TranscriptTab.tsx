@@ -2,8 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { EditedChip } from '../../components/badges'
 import { Spinner } from '../../components/Spinner'
-import { Alert, Button, Checkbox } from '../../components/ui'
-import { editTranscript, getTranscript } from '../../lib/api'
+import { Alert, Button, Checkbox, TextField } from '../../components/ui'
+import { editTranscript, getTranscript, updateMeeting } from '../../lib/api'
 import { mmss } from '../../lib/dates'
 
 function Highlighted({ text, query }: { text: string; query: string }) {
@@ -39,7 +39,75 @@ function Highlighted({ text, query }: { text: string; query: string }) {
 
 export type TranscriptFocus = { idx: number; nonce: number } | null
 
-export function TranscriptTab({ meetingId, focus }: { meetingId: string; focus: TranscriptFocus }) {
+/** STT-04: name the speaker labels ("Speaker A" → "Ravi"). An empty field keeps the label. */
+function RenameSpeakers({
+  meetingId,
+  labels,
+  current,
+  onDone,
+}: {
+  meetingId: string
+  labels: string[]
+  current: Record<string, string>
+  onDone: () => void
+}) {
+  const queryClient = useQueryClient()
+  const [names, setNames] = useState<Record<string, string>>(() =>
+    Object.fromEntries(labels.map((l) => [l, current[l] ?? ''])),
+  )
+  const save = useMutation({
+    mutationFn: () => updateMeeting(meetingId, { speaker_names: names }),
+    onSuccess: (meeting) => {
+      queryClient.setQueryData(['meeting', meetingId], meeting)
+      void queryClient.invalidateQueries({ queryKey: ['transcript', meetingId] })
+      onDone()
+    },
+  })
+  return (
+    <form
+      aria-label="Rename speakers"
+      className="mt-3 rounded-md border border-slate-200 bg-slate-50 p-3"
+      onSubmit={(e) => {
+        e.preventDefault()
+        save.mutate()
+      }}
+    >
+      <p className="text-sm text-slate-700">
+        Names are shown in the transcript and used the next time the notes are regenerated.
+      </p>
+      <div className="mt-2 grid gap-3 sm:grid-cols-2">
+        {labels.map((label) => (
+          <TextField
+            key={label}
+            label={`Name for ${label}`}
+            value={names[label] ?? ''}
+            maxLength={60}
+            onChange={(e) => setNames({ ...names, [label]: e.target.value })}
+          />
+        ))}
+      </div>
+      <div className="mt-3 flex gap-2">
+        <Button type="submit" disabled={save.isPending}>
+          Save names
+        </Button>
+        <Button variant="secondary" onClick={onDone}>
+          Cancel
+        </Button>
+      </div>
+      {save.error && <Alert kind="error">{(save.error as Error).message}</Alert>}
+    </form>
+  )
+}
+
+export function TranscriptTab({
+  meetingId,
+  focus,
+  speakerNames = {},
+}: {
+  meetingId: string
+  focus: TranscriptFocus
+  speakerNames?: Record<string, string>
+}) {
   const { data, isLoading, error } = useQuery({
     queryKey: ['transcript', meetingId],
     queryFn: () => getTranscript(meetingId),
@@ -49,6 +117,7 @@ export function TranscriptTab({ meetingId, focus }: { meetingId: string; focus: 
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState<Record<number, string>>({})
   const [showOriginal, setShowOriginal] = useState(false)
+  const [renaming, setRenaming] = useState(false)
   const save = useMutation({
     mutationFn: () => {
       const changed = (data?.segments ?? [])
@@ -87,6 +156,7 @@ export function TranscriptTab({ meetingId, focus }: { meetingId: string; focus: 
   if (error) return <Alert kind="error">{(error as Error).message}</Alert>
   const anyEdited = data?.segments.some((s) => s.edited) ?? false
   const emptyEdit = Object.values(draft).some((t) => !t.trim())
+  const labels = [...new Set((data?.segments ?? []).map((s) => s.speaker_label).filter((l): l is string => !!l))]
 
   return (
     <div>
@@ -124,6 +194,12 @@ export function TranscriptTab({ meetingId, focus }: { meetingId: string; focus: 
               </Button>
             </>
           ) : (
+            <>
+            {labels.length > 0 && (
+              <Button variant="secondary" onClick={() => setRenaming((v) => !v)} aria-expanded={renaming}>
+                Rename speakers
+              </Button>
+            )}
             <Button
               variant="secondary"
               onClick={() => {
@@ -134,9 +210,13 @@ export function TranscriptTab({ meetingId, focus }: { meetingId: string; focus: 
             >
               <span aria-hidden="true">✎</span> Edit transcript
             </Button>
+            </>
           )}
         </div>
       </div>
+      {renaming && !editing && (
+        <RenameSpeakers meetingId={meetingId} labels={labels} current={speakerNames} onDone={() => setRenaming(false)} />
+      )}
       {editing && (
         <p className="mt-2 text-sm text-slate-600">
           The original transcript is kept. Notes whose quotes no longer match are marked Needs review.

@@ -141,7 +141,7 @@ export function MeetingPage({ slots = {} }: { slots?: MeetingPageSlots }) {
                 actionItems={<ActionItemsSection meeting={m} onOpenEvidence={openEvidence} />}
               />
             ) : (
-              <TranscriptTab meetingId={m.id} focus={focus} />
+              <TranscriptTab meetingId={m.id} focus={focus} speakerNames={m.speaker_names} />
             )}
           </Tabs>
           <PrintableNotes meeting={m} />

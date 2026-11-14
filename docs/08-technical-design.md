@@ -86,7 +86,7 @@ Relationships: profiles 1–n meetings; meetings 1–n transcript_segments, anal
 | GET | `/meetings/{id}` | Meeting, current analysis, decisions, action items | REV-01 | ✔ |
 | GET | `/meetings/{id}/status` | `{status, stage, error_code, progress}` | OPS-01 | ✔ |
 | GET | `/meetings/{id}/transcript` | Segments (with original text if edited) | STT-02, REV-05 | ✔ |
-| PATCH | `/meetings/{id}` | Title, date, participants, speaker_names | ING-01, STT-04 | — |
+| PATCH | `/meetings/{id}` | Title, speaker_names (labels must exist in the transcript; empty name removes) | ING-01, STT-04 | M3 (title, speaker names) |
 | PATCH | `/meetings/{id}/analysis` | Overview, key points, open questions; marks `edited_sections` (kept on regenerate) | REV-02 | M2 |
 | PATCH | `/meetings/{id}/transcript` | Edit segments (original kept; evidence of unconfirmed AI items re-checked); completed meetings only | REV-05 | M2 |
 | POST | `/meetings/{id}/retry` | Retry the failed stage | OPS-01 | ✔ |

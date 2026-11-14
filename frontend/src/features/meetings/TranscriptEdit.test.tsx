@@ -16,6 +16,7 @@ const api = vi.hoisted(() => ({
   getMeetingStatus: vi.fn(),
   getTranscript: vi.fn(),
   editTranscript: vi.fn(),
+  updateMeeting: vi.fn(),
 }))
 vi.mock('../../lib/api', async (orig) => ({
   ...(await orig<typeof import('../../lib/api')>()),
@@ -63,4 +64,18 @@ test('View original is hidden until something was edited', async () => {
   await user.click(await screen.findByRole('tab', { name: 'Transcript' }))
   await screen.findByRole('list', { name: 'Transcript' })
   expect(screen.queryByRole('checkbox', { name: 'View original' })).not.toBeInTheDocument()
+})
+
+test('rename speakers (STT-04)', async () => {
+  api.updateMeeting.mockResolvedValue(meetingFixture({ speaker_names: { Ravi: 'Ravi Kumar' } }))
+  const user = userEvent.setup()
+  renderApp(<App />, '/meetings/m1')
+  await user.click(await screen.findByRole('tab', { name: 'Transcript' }))
+  await user.click(await screen.findByRole('button', { name: 'Rename speakers' }))
+  const form = screen.getByRole('form', { name: 'Rename speakers' })
+  expect(within(form).getByRole('textbox', { name: 'Name for Priya' })).toHaveValue('')
+  await user.type(within(form).getByRole('textbox', { name: 'Name for Ravi' }), 'Ravi Kumar')
+  await user.click(within(form).getByRole('button', { name: 'Save names' }))
+  expect(api.updateMeeting).toHaveBeenCalledWith('m1', { speaker_names: { Priya: '', Ravi: 'Ravi Kumar' } })
+  expect(screen.queryByRole('form', { name: 'Rename speakers' })).not.toBeInTheDocument()
 })

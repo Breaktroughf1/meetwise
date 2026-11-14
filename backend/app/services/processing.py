@@ -136,7 +136,13 @@ async def analyze(meeting_id: uuid.UUID, *, llm: LLMProvider | None = None) -> N
                 .order_by(TranscriptSegment.idx)
             )
         ).scalars()
-        segments = [PromptSegment(r.idx, r.start_ms, r.speaker, r.text) for r in rows]
+        names = meeting.speaker_names or {}  # STT-04: renamed speakers reach the LLM
+        segments = [
+            PromptSegment(
+                r.idx, r.start_ms, names.get(r.speaker, r.speaker) if r.speaker else None, r.text
+            )
+            for r in rows
+        ]
         title, meeting_date, participants = (
             meeting.title,
             meeting.meeting_date,

@@ -83,6 +83,7 @@ export type MeetingDetail = {
   analysis: Analysis | null
   decisions: Decision[]
   action_items: ActionItem[]
+  speaker_names: Record<string, string>
 }
 
 export type MeetingStatus = {
@@ -99,6 +100,7 @@ export type Segment = {
   start_ms: number | null
   end_ms: number | null
   speaker: string | null
+  speaker_label: string | null
   text: string
   original_text: string
   edited: boolean
