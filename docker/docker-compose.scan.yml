@@ -4,7 +4,7 @@
 # While enabled the API fails closed: if clamd is down, uploads are refused (E-GEN-04).
 services:
   clamav:
-    image: clamav/clamav:1.4@sha256:cbc30de94b6e9b33ac14136ff45306cee02a1f9ae522394a3cc5b9215d1affe9
+    image: clamav/clamav:1.5@sha256:45fe5149fbee5a46509c9848ef20d0c354b7b2323c9369f285939a37cf33422a
     restart: unless-stopped
     volumes:
       - clamav-db:/var/lib/clamav
