@@ -101,6 +101,13 @@ export function MeetingPage({ slots = {} }: { slots?: MeetingPageSlots }) {
             <span>Duration {duration(m.duration_seconds)}</span>
             {m.original_filename && <span className="break-all">{m.original_filename}</span>}
             <StatusBadge status={completed ? 'completed' : current.status} />
+            {m.workspace_name && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+                <span aria-hidden="true">◇</span>
+                {m.workspace_name}
+                {!m.is_owner && ' · read only'}
+              </span>
+            )}
           </p>
         </div>
         {slots.headerActions ? slots.headerActions(m) : <MeetingActions meeting={m} />}
@@ -132,16 +139,17 @@ export function MeetingPage({ slots = {} }: { slots?: MeetingPageSlots }) {
             {tab === 'notes' ? (
               <NotesTab
                 meeting={m}
-                editable
+                editable={m.is_owner}
                 onOpenEvidence={openEvidence}
                 decisionActions={(did) => {
+                  if (!m.is_owner) return null
                   const d = m.decisions.find((x) => x.id === did)
                   return d ? <DecisionConfirm meetingId={m.id} decision={d} /> : null
                 }}
                 actionItems={<ActionItemsSection meeting={m} onOpenEvidence={openEvidence} />}
               />
             ) : (
-              <TranscriptTab meetingId={m.id} focus={focus} speakerNames={m.speaker_names} />
+              <TranscriptTab meetingId={m.id} focus={focus} speakerNames={m.speaker_names} readOnly={!m.is_owner} />
             )}
           </Tabs>
           <PrintableNotes meeting={m} />

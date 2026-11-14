@@ -10,6 +10,9 @@ import type {
   Segment,
   Task,
   TaskStatus,
+  WorkspaceDetail,
+  WorkspaceInvite,
+  WorkspaceSummary,
 } from './types'
 
 // An empty VITE_API_BASE_URL means same origin: requests go to /api/... on the page's own host.
@@ -120,6 +123,7 @@ export type NewMeetingInput = {
   consent: boolean
   file?: File | null
   text?: string
+  workspaceId?: string | null // TEAM-03: null/undefined = personal
 }
 
 type XhrResult = { status: number; body: unknown }
@@ -184,6 +188,7 @@ async function uploadAudioDirect(
       filename: file.name,
       content_type: file.type || null,
       size_bytes: file.size,
+      workspace_id: input.workspaceId || null,
     }),
   })
   const target = new URL(ticket.upload_url, window.location.origin)
@@ -210,6 +215,7 @@ export async function createMeeting(
   form.set('meeting_date', input.meetingDate)
   form.set('source_type', input.sourceType)
   form.set('consent', String(input.consent))
+  if (input.workspaceId) form.set('workspace_id', input.workspaceId)
   for (const p of input.participants) form.append('participants', p)
   if (input.sourceType === 'pasted_text') form.set('text', input.text ?? '')
   else if (input.file) form.set('file', input.file)
@@ -233,14 +239,17 @@ export const editTranscript = (id: string, segments: { idx: number; text: string
     body: JSON.stringify({ segments }),
   })
 /** Rename the meeting or its speakers (STT-04); an empty name removes a mapping. */
-export const updateMeeting = (id: string, patch: { title?: string; speaker_names?: Record<string, string> }) =>
+export const updateMeeting = (
+  id: string,
+  patch: { title?: string; speaker_names?: Record<string, string>; workspace_id?: string },
+) =>
   apiFetch<MeetingDetail>(`/api/meetings/${id}`, { method: 'PATCH', body: JSON.stringify(patch) })
 export const retryMeeting = (id: string) =>
   apiFetch<MeetingStatus>(`/api/meetings/${id}/retry`, { method: 'POST' })
 /** AI-11: re-run the analysis; unconfirmed, unedited AI items are replaced (BR-14). */
 export const regenerateMeeting = (id: string) =>
   apiFetch<MeetingStatus>(`/api/meetings/${id}/regenerate`, { method: 'POST' })
-export type MeetingFilters = { q?: string; from?: string; to?: string; content?: string }
+export type MeetingFilters = { q?: string; from?: string; to?: string; content?: string; space?: string }
 
 function query(params: Record<string, string | undefined>): string {
   const usp = new URLSearchParams()
@@ -258,6 +267,7 @@ export type ActionItemPatch = Partial<{
   due_date: string | null
   status: TaskStatus
   confirmed: boolean
+  owner_user_id: string | null // TEAM-04
 }>
 
 export const updateActionItem = (meetingId: string, itemId: string, patch: ActionItemPatch) =>
@@ -384,3 +394,23 @@ export const deleteMe = () =>
 export type TaskFilters = { status?: string; owner?: string; due?: string }
 export const listTasks = (filters: TaskFilters = {}) =>
   apiFetch<{ items: Task[] }>(`/api/action-items${query(filters)}`)
+
+// Team workspaces (TEAM-01..04, S-11)
+export const listWorkspaces = () => apiFetch<WorkspaceSummary[]>('/api/workspaces')
+export const createWorkspace = (name: string) =>
+  apiFetch<WorkspaceSummary>('/api/workspaces', { method: 'POST', body: JSON.stringify({ name }) })
+export const getWorkspace = (id: string) => apiFetch<WorkspaceDetail>(`/api/workspaces/${id}`)
+export const createInvite = (id: string, email: string) =>
+  apiFetch<WorkspaceInvite & { token: string }>(`/api/workspaces/${id}/invites`, {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  })
+export const revokeInvite = (id: string, inviteId: string) =>
+  apiFetch<void>(`/api/workspaces/${id}/invites/${inviteId}`, { method: 'DELETE' })
+export const removeMember = (id: string, userId: string) =>
+  apiFetch<void>(`/api/workspaces/${id}/members/${userId}`, { method: 'DELETE' })
+export const acceptInvite = (token: string) =>
+  apiFetch<{ workspace_id: string }>('/api/workspace-invites/accept', {
+    method: 'POST',
+    body: JSON.stringify({ token }),
+  })

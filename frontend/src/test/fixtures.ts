@@ -74,6 +74,10 @@ export function meetingFixture(overrides: Partial<MeetingDetail> = {}): MeetingD
       },
     ],
     speaker_names: {},
+    workspace_id: null,
+    workspace_name: null,
+    is_owner: true,
+    can_delete: true,
     ...overrides,
   }
 }

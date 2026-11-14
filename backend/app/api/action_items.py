@@ -5,7 +5,7 @@ from datetime import timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import delete, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.meetings import (
@@ -13,13 +13,14 @@ from app.api.meetings import (
     analysis_out,
     decision_out,
     get_owned_meeting,
+    get_visible_meeting,
     like_pattern,
     today_ist,
 )
 from app.core.db import get_user_session
 from app.core.errors import AppError, not_found
 from app.core.security import CurrentUser, get_current_user
-from app.models import ActionItem, Analysis, Decision, Meeting, TranscriptSegment
+from app.models import ActionItem, Analysis, Decision, Meeting, TranscriptSegment, WorkspaceMember
 from app.schemas.meetings import (
     ActionItemCreate,
     ActionItemOut,
@@ -95,8 +96,26 @@ async def update_action_item(
     user: CurrentUser = Depends(get_current_user),
     session: AsyncSession = Depends(get_user_session),
 ) -> ActionItemOut:
-    item = await _owned_item(session, user, meeting_id, item_id)
     changes = body.model_dump(exclude_unset=True)
+    meeting = await get_visible_meeting(session, user, meeting_id)
+    if meeting.user_id != user.id:
+        return await _assignee_update(session, user, meeting_id, item_id, changes)
+    item = await _owned_item(session, user, meeting_id, item_id)
+    if "owner_user_id" in changes:  # TEAM-04: link the owner to a member of the workspace
+        member = changes.pop("owner_user_id")
+        if member is not None and not (
+            meeting.workspace_id
+            and await session.scalar(
+                select(WorkspaceMember.user_id).where(
+                    WorkspaceMember.workspace_id == meeting.workspace_id,
+                    WorkspaceMember.user_id == member,
+                )
+            )
+        ):
+            raise AppError("E-GEN-03", 422, fields=["owner_user_id"])
+        item.owner_user_id = member
+        item.edited_by_user = True
+        item.needs_review = False
     if "task_text" in changes and changes["task_text"] is None:
         raise AppError("E-GEN-03", 422, fields=["task_text"])
     edited = False
@@ -116,6 +135,32 @@ async def update_action_item(
         item.confirmed = changes["confirmed"]
         if item.confirmed:
             item.needs_review = False
+    await session.flush()
+    await session.refresh(item)
+    starts = {item.segment_idx: await _start_ms(session, meeting_id, item.segment_idx)}
+    return action_item_out(item, starts)  # type: ignore[arg-type]
+
+
+async def _assignee_update(
+    session: AsyncSession,
+    user: CurrentUser,
+    meeting_id: uuid.UUID,
+    item_id: uuid.UUID,
+    changes: dict,
+) -> ActionItemOut:
+    """TEAM-04: the member a workspace task is linked to may change its status, nothing else."""
+    item = (
+        await session.execute(
+            select(ActionItem).where(
+                ActionItem.id == item_id,
+                ActionItem.meeting_id == meeting_id,
+                ActionItem.owner_user_id == user.id,
+            )
+        )
+    ).scalar_one_or_none()
+    if item is None or set(changes) - {"status"} or changes.get("status") is None:
+        raise AppError("E-GEN-04", 409)
+    item.status = changes["status"]
     await session.flush()
     await session.refresh(item)
     starts = {item.segment_idx: await _start_ms(session, meeting_id, item.segment_idx)}
@@ -258,12 +303,13 @@ async def list_tasks(
     user: CurrentUser = Depends(get_current_user),
     session: AsyncSession = Depends(get_user_session),
 ) -> TaskList:
-    """My Tasks (TSK-02, S-08): tasks across my meetings, due date ascending, undated last."""
+    """My Tasks (TSK-02, S-08): tasks of my meetings plus workspace tasks linked to me (TEAM-04),
+    due date ascending, undated last."""
     today = today_ist()
     query = (
         select(ActionItem, Meeting.title, Meeting.meeting_date)
         .join(Meeting, Meeting.id == ActionItem.meeting_id)
-        .where(Meeting.user_id == user.id)
+        .where(or_(Meeting.user_id == user.id, ActionItem.owner_user_id == user.id))
     )
     if status == "open":
         query = query.where(ActionItem.status.in_(("pending", "in_progress")))

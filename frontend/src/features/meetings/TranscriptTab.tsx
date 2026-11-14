@@ -103,10 +103,12 @@ export function TranscriptTab({
   meetingId,
   focus,
   speakerNames = {},
+  readOnly = false,
 }: {
   meetingId: string
   focus: TranscriptFocus
   speakerNames?: Record<string, string>
+  readOnly?: boolean
 }) {
   const { data, isLoading, error } = useQuery({
     queryKey: ['transcript', meetingId],
@@ -184,7 +186,7 @@ export function TranscriptTab({
               onChange={(e) => setShowOriginal(e.target.checked)}
             />
           )}
-          {editing ? (
+          {readOnly ? null : editing ? (
             <>
               <Button onClick={() => save.mutate()} disabled={save.isPending || emptyEdit}>
                 {save.isPending ? 'Saving…' : 'Save changes'}

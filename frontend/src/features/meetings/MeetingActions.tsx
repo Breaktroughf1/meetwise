@@ -1,9 +1,9 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Alert, Button } from '../../components/ui'
-import { regenerateMeeting } from '../../lib/api'
+import { listWorkspaces, regenerateMeeting, updateMeeting } from '../../lib/api'
 import type { MeetingDetail } from '../../lib/types'
 import { DELETE_BODY, useDeleteMeeting } from './useDeleteMeeting'
 import { ExportDialog } from './ExportDialog'
@@ -12,12 +12,27 @@ export const REGENERATE_TITLE = 'Regenerate the notes?'
 export const REGENERATE_BODY =
   'MeetWise will analyse the transcript again. AI items you have not confirmed or edited will be replaced; items you confirmed or edited are kept.'
 
+export const MOVE_BODY =
+  "Members of the workspace will be able to read this meeting. You stay its owner. A meeting can't be moved back to Personal."
+
 export function MeetingActions({ meeting }: { meeting: MeetingDetail }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [confirming, setConfirming] = useState(false)
   const [regenerating, setRegenerating] = useState(false)
   const [exporting, setExporting] = useState(false)
+  const [moving, setMoving] = useState(false)
+  const [target, setTarget] = useState('')
+  const workspaces = useQuery({ queryKey: ['workspaces'], queryFn: listWorkspaces, enabled: meeting.is_owner })
+  const canMove = meeting.is_owner && !meeting.workspace_id && (workspaces.data?.length ?? 0) > 0
+  const move = useMutation({
+    mutationFn: () => updateMeeting(meeting.id, { workspace_id: target }),
+    onSuccess: (m) => {
+      setMoving(false)
+      queryClient.setQueryData(['meeting', meeting.id], m)
+      void queryClient.invalidateQueries({ queryKey: ['meetings'] })
+    },
+  })
   const remove = useDeleteMeeting(() => navigate('/', { replace: true }))
   const completed = meeting.status === 'completed'
 
@@ -30,7 +45,7 @@ export function MeetingActions({ meeting }: { meeting: MeetingDetail }) {
     },
     onError: () => setRegenerating(false),
   })
-  const error = remove.error ?? regenerate.error
+  const error = remove.error ?? regenerate.error ?? move.error
 
   return (
     <div className="flex flex-col items-start gap-2 sm:items-end">
@@ -40,16 +55,74 @@ export function MeetingActions({ meeting }: { meeting: MeetingDetail }) {
             <span aria-hidden="true">⬇</span> Export
           </Button>
         )}
-        {completed && (
+        {completed && meeting.is_owner && (
           <Button variant="secondary" onClick={() => setRegenerating(true)}>
             <span aria-hidden="true">↻</span> Regenerate analysis
           </Button>
         )}
-        <Button variant="ghost" onClick={() => setConfirming(true)}>
-          Delete
-        </Button>
+        {canMove && (
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setTarget(workspaces.data![0]!.id)
+              setMoving(true)
+            }}
+          >
+            <span aria-hidden="true">◇</span> Move to workspace
+          </Button>
+        )}
+        {meeting.can_delete && (
+          <Button variant="ghost" onClick={() => setConfirming(true)}>
+            Delete
+          </Button>
+        )}
       </div>
       {error && <Alert kind="error">{(error as Error).message}</Alert>}
+      {moving && workspaces.data && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/40 p-4" onClick={() => setMoving(false)}>
+          <form
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="move-title"
+            onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => e.key === 'Escape' && setMoving(false)}
+            onSubmit={(e) => {
+              e.preventDefault()
+              move.mutate()
+            }}
+            className="w-full max-w-sm rounded-xl bg-white p-5 shadow-xl"
+          >
+            <h2 id="move-title" className="text-lg font-semibold">
+              Move to a workspace?
+            </h2>
+            <p className="mt-2 text-sm text-slate-700">{MOVE_BODY}</p>
+            <label htmlFor="move-target" className="mt-3 block text-sm font-medium">
+              Workspace
+            </label>
+            <select
+              id="move-target"
+              autoFocus
+              value={target}
+              onChange={(e) => setTarget(e.target.value)}
+              className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+            >
+              {workspaces.data.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.name}
+                </option>
+              ))}
+            </select>
+            <div className="mt-5 flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setMoving(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={move.isPending}>
+                Move meeting
+              </Button>
+            </div>
+          </form>
+        </div>
+      )}
       {exporting && <ExportDialog meeting={meeting} onClose={() => setExporting(false)} />}
       {regenerating && (
         <ConfirmDialog

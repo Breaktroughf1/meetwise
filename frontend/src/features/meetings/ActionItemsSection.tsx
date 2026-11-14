@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useState } from 'react'
 import { ConfirmedChip, NeedsReviewChip, NotSpecified, TaskStatusText } from '../../components/badges'
 import { Alert, Button } from '../../components/ui'
@@ -6,6 +6,7 @@ import {
   confirmDecision,
   createActionItem,
   deleteActionItem,
+  getWorkspace,
   updateActionItem,
   type ActionItemPatch,
 } from '../../lib/api'
@@ -51,6 +52,13 @@ export function ActionItemsSection({
 }) {
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState<ActionItem | 'new' | null>(null)
+  const readOnly = !meeting.is_owner // workspace members read; the owner edits (TEAM-02)
+  const workspace = useQuery({
+    queryKey: ['workspace', meeting.workspace_id],
+    queryFn: () => getWorkspace(meeting.workspace_id!),
+    enabled: Boolean(meeting.workspace_id) && meeting.is_owner,
+  })
+  const members = workspace.data?.members.map((m) => ({ user_id: m.user_id, label: m.label }))
   const items = meeting.action_items
   const unconfirmed = items.filter((i) => !i.confirmed)
   const refresh = () => {
@@ -99,6 +107,7 @@ export function ActionItemsSection({
 
   return (
     <div>
+      {!readOnly && (
       <div className="mb-3 flex flex-wrap items-center gap-2">
         {unconfirmed.length > 0 && (
           <Button variant="secondary" onClick={() => confirmAll.mutate()} disabled={confirmAll.isPending}>
@@ -109,6 +118,7 @@ export function ActionItemsSection({
           <span aria-hidden="true">＋</span> Add task
         </Button>
       </div>
+      )}
       {error && <Alert kind="error">{(error as Error).message}</Alert>}
       {items.length === 0 ? (
         <p className="text-sm text-slate-500">No action items.</p>
@@ -129,14 +139,18 @@ export function ActionItemsSection({
               {items.map((item) => (
                 <tr key={item.id} className="border-b border-slate-100 align-top hover:bg-slate-50">
                   <td className="py-2 pr-3">
-                    <button
-                      type="button"
-                      onClick={() => setEditing(item)}
-                      className="text-left font-medium text-slate-900 underline-offset-2 hover:underline"
-                      aria-label={`Edit: ${item.task_text}`}
-                    >
-                      {item.task_text}
-                    </button>
+                    {readOnly ? (
+                      <span className="font-medium text-slate-900">{item.task_text}</span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setEditing(item)}
+                        className="text-left font-medium text-slate-900 underline-offset-2 hover:underline"
+                        aria-label={`Edit: ${item.task_text}`}
+                      >
+                        {item.task_text}
+                      </button>
+                    )}
                     {item.evidence && item.segment_idx !== null && (
                       <button
                         type="button"
@@ -154,7 +168,7 @@ export function ActionItemsSection({
                     {item.confirmed ? <ConfirmedChip /> : item.needs_review ? <NeedsReviewChip /> : null}
                   </td>
                   <td className="py-2 text-right">
-                    {!item.confirmed && (
+                    {!item.confirmed && !readOnly && (
                       <Button
                         variant="secondary"
                         className="px-3 py-1"
@@ -182,6 +196,7 @@ export function ActionItemsSection({
           onDelete={editing === 'new' ? undefined : () => remove.mutate(editing.id)}
           onClose={close}
           onOpenEvidence={onOpenEvidence}
+          members={meeting.workspace_id ? members : undefined}
         />
       )}
     </div>

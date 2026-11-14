@@ -60,7 +60,13 @@ async def user_session(user: CurrentUser) -> AsyncIterator[AsyncSession]:
     The role is applied in an `after_begin` hook, so it also holds for transactions started
     after an explicit `commit()` (e.g. before scheduling background work).
     """
-    claims = json.dumps({"sub": str(user.id), "role": "authenticated"})
+    claim_set: dict[str, str] = {"sub": str(user.id), "role": "authenticated"}
+    email = user.claims.get("email")
+    if isinstance(email, str):
+        # From the validated JWT (sign-in needs a confirmed address, DD-06): used only to match
+        # workspace invitations to the invited address (TEAM-01).
+        claim_set["email"] = email
+    claims = json.dumps(claim_set)
     async with get_sessionmaker()() as session:
 
         @event.listens_for(session.sync_session, "after_begin")
