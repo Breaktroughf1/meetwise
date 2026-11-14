@@ -226,6 +226,12 @@ export const getMeetingStatus = (id: string) =>
   apiFetch<MeetingStatus>(`/api/meetings/${id}/status`)
 export const getTranscript = (id: string) =>
   apiFetch<{ segments: Segment[] }>(`/api/meetings/${id}/transcript`)
+/** REV-05: new text for some segments; the original text is always kept. */
+export const editTranscript = (id: string, segments: { idx: number; text: string }[]) =>
+  apiFetch<{ segments: Segment[] }>(`/api/meetings/${id}/transcript`, {
+    method: 'PATCH',
+    body: JSON.stringify({ segments }),
+  })
 export const retryMeeting = (id: string) =>
   apiFetch<MeetingStatus>(`/api/meetings/${id}/retry`, { method: 'POST' })
 /** AI-11: re-run the analysis; unconfirmed, unedited AI items are replaced (BR-14). */
