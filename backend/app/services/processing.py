@@ -25,6 +25,7 @@ from app.services.analysis_pipeline import (
     planned_calls,
     run_analysis,
 )
+from app.services.analytics import track
 from app.services.prompts import PromptSegment
 from app.services.providers.base import LLMProvider, ProviderError, TranscriptionProvider
 from app.services.providers.gemini import estimate_cost
@@ -180,6 +181,24 @@ async def analyze(meeting_id: uuid.UUID, *, llm: LLMProvider | None = None) -> N
         },
     )
     await persist_analysis(meeting_id, outcome, provider=llm.name)
+    await _embed(meeting_id)
+    await track(  # ENG-03
+        "processing_completed", None, model=outcome.model, chunks=outcome.extra.get("chunks", 1)
+    )
+
+
+async def _embed(meeting_id: uuid.UUID) -> None:
+    """SRCH-01: best effort; semantic search simply misses this meeting if it fails."""
+    from app.services.semantic import embed_meeting
+
+    try:
+        count = await embed_meeting(meeting_id, providers.get_embedding_provider(get_settings()))
+        log.info("embeddings stored", extra={"meeting_id": str(meeting_id), "status_code": count})
+    except Exception as exc:
+        log.warning(
+            "embedding failed",
+            extra={"meeting_id": str(meeting_id), "error_type": type(exc).__name__},
+        )
 
 
 async def persist_analysis(meeting_id: uuid.UUID, outcome: AnalysisOutcome, *, provider: str):
@@ -318,6 +337,7 @@ async def process_meeting(
             | {"stage": exc.stage, "error_code": exc.code, "error_detail": exc.detail or None},
         )
         await _set(meeting_id, status="failed", error_stage=exc.stage, error_code=exc.code)
+        await track("processing_failed", None, stage=exc.stage, error_code=exc.code)
     except Exception as exc:  # never leave a meeting stuck in a running state
         log.error("processing crashed", extra=extra | {"error_type": type(exc).__name__})
         async with service_session() as s:

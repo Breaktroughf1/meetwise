@@ -30,3 +30,14 @@ def get_llm_provider(settings: Settings) -> LLMProvider:
     from app.services.providers.fake import FakeLLMProvider
 
     return FakeLLMProvider()
+
+
+def get_embedding_provider(settings: Settings):
+    """SRCH-01: Gemini embeddings when the LLM is Gemini (same key and tier), else the fake."""
+    from app.services.providers import embeddings
+
+    if settings.llm_provider == "gemini":
+        return embeddings.GeminiEmbeddingProvider(
+            settings.gemini_api_key.get_secret_value(), settings.embedding_model
+        )
+    return embeddings.FakeEmbeddingProvider()

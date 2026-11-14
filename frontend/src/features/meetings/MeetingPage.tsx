@@ -12,6 +12,7 @@ import { NotFoundPage } from '../../pages/NotFoundPage'
 import { ActionItemsSection, DecisionConfirm } from './ActionItemsSection'
 import { MeetingActions } from './MeetingActions'
 import { NotesTab } from './NotesTab'
+import { FeedbackWidget } from '../sharing/FeedbackWidget'
 import { PrintableNotes } from './PrintableNotes'
 import { ProcessingView } from './ProcessingView'
 import { TranscriptTab, type TranscriptFocus } from './TranscriptTab'
@@ -152,6 +153,7 @@ export function MeetingPage({ slots = {} }: { slots?: MeetingPageSlots }) {
               <TranscriptTab meetingId={m.id} focus={focus} speakerNames={m.speaker_names} readOnly={!m.is_owner} />
             )}
           </Tabs>
+          {tab === 'notes' && <FeedbackWidget meetingId={m.id} />}
           <PrintableNotes meeting={m} />
         </>
       )}

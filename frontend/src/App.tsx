@@ -5,6 +5,8 @@ import { AcceptInvitePage } from './features/workspaces/AcceptInvitePage'
 import { WorkspacePage } from './features/workspaces/WorkspacePage'
 import { WorkspacesPage } from './features/workspaces/WorkspacesPage'
 import { WelcomePage } from './features/auth/WelcomePage'
+import { AskPage } from './features/ask/AskPage'
+import { SharedNotesPage } from './features/sharing/SharedNotesPage'
 import { ProtectedRoute, PublicOnlyRoute } from './features/auth/ProtectedRoute'
 import { RegisterPage } from './features/auth/RegisterPage'
 import { ResetPage } from './features/auth/ResetPage'
@@ -30,6 +32,7 @@ export default function App() {
       <Route path="/reset/update" element={<UpdatePasswordPage />} />
       <Route path="/mfa" element={<MfaPage />} />
       <Route path="/privacy" element={<PrivacyPage />} />
+      <Route path="/s/:token" element={<SharedNotesPage />} />
       <Route element={<ProtectedRoute />}>
         <Route path="/welcome" element={<WelcomePage />} />
         <Route element={<AppShell />}>
@@ -39,6 +42,7 @@ export default function App() {
           <Route path="/meetings/:id" element={<MeetingPage />} />
           <Route path="/tasks" element={<TasksPage />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/ask" element={<AskPage />} />
           <Route path="/workspaces" element={<WorkspacesPage />} />
           <Route path="/workspaces/:id" element={<WorkspacePage />} />
           <Route path="/invite/:token" element={<AcceptInvitePage />} />

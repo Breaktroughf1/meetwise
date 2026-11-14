@@ -425,3 +425,62 @@ export const completeOnboarding = (privacyNoticeVersion: string) =>
     method: 'POST',
     body: JSON.stringify({ adult_confirmed: true, privacy_notice_version: privacyNoticeVersion }),
   })
+
+// SRCH-01 / SRCH-02 (S-13 Ask)
+export type SearchHit = {
+  meeting_id: string
+  title: string
+  meeting_date: string
+  segment_idx: number
+  start_ms: number | null
+  speaker: string | null
+  text: string
+  score: number
+}
+export const semanticSearch = (q: string) =>
+  apiFetch<{ items: SearchHit[] }>(`/api/search${query({ q })}`)
+export type AskAnswer = { found: boolean; answer: string; citations: SearchHit[]; prompt_version: string }
+export const askMeetings = (question: string) =>
+  apiFetch<AskAnswer>('/api/ask', { method: 'POST', body: JSON.stringify({ question }) })
+
+// EXP-04 share links (S-12)
+export type ShareLink = { id: string; expires_at: string; created_at: string }
+export const listShareLinks = (meetingId: string) =>
+  apiFetch<ShareLink[]>(`/api/meetings/${meetingId}/share-links`)
+export const createShareLink = (meetingId: string, days: 1 | 7 | 30) =>
+  apiFetch<ShareLink & { token: string }>(`/api/meetings/${meetingId}/share-links`, {
+    method: 'POST',
+    body: JSON.stringify({ days }),
+  })
+export const revokeShareLink = (meetingId: string, linkId: string) =>
+  apiFetch<void>(`/api/meetings/${meetingId}/share-links/${linkId}`, { method: 'DELETE' })
+export type SharedNotes = {
+  title: string
+  meeting_date: string
+  duration_seconds: number | null
+  overview: string
+  key_points: { topic: string; points: string[] }[]
+  decisions: { decision_text: string; confirmed: boolean }[]
+  action_items: {
+    task_text: string
+    owner: string | null
+    due_date: string | null
+    due_date_text: string | null
+    status: TaskStatus
+    confirmed: boolean
+  }[]
+  open_questions: string[]
+  expires_at: string
+}
+/** Public: no session, no Authorization header. */
+export async function getSharedNotes(token: string): Promise<SharedNotes> {
+  const res = await fetch(`${BASE_URL}/api/shared/${encodeURIComponent(token)}`)
+  if (!res.ok) throw new ApiError(res.status, res.status === 404 ? 'E-GEN-02' : 'E-GEN-01', "We couldn't find that.")
+  return (await res.json()) as SharedNotes
+}
+
+// ENG-02 feedback
+export type Feedback = { rating: 'up' | 'down'; comment: string | null }
+export const getFeedback = (meetingId: string) => apiFetch<Feedback | null>(`/api/meetings/${meetingId}/feedback`)
+export const sendFeedback = (meetingId: string, body: Feedback) =>
+  apiFetch<Feedback>(`/api/meetings/${meetingId}/feedback`, { method: 'PUT', body: JSON.stringify(body) })

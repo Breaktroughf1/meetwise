@@ -12,6 +12,7 @@ const nav = [
   { to: '/', label: 'Dashboard', icon: '▦', end: true },
   { to: '/meetings', label: 'Meetings', icon: '☰', end: false },
   { to: '/tasks', label: 'My Tasks', icon: '✓', end: false },
+  { to: '/ask', label: 'Ask', icon: '?', end: false },
   { to: '/workspaces', label: 'Workspaces', icon: '◇', end: false },
   { to: '/settings', label: 'Settings', icon: '⚙', end: false },
 ]

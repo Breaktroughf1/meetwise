@@ -33,6 +33,7 @@ from app.schemas.meetings import (
     TaskList,
     TaskOut,
 )
+from app.services.analytics import track
 
 router = APIRouter(prefix="/meetings/{meeting_id}", tags=["review"])
 EDIT_FIELDS = ("task_text", "owner", "due_date", "status")
@@ -131,10 +132,14 @@ async def update_action_item(
     if edited:  # FSD S-06: saving any field marks it user-edited and reviewed
         item.edited_by_user = True
         item.needs_review = False
+        for field in EDIT_FIELDS:
+            if field in changes:
+                await track("item_edited", user.id, field=field)  # ENG-03
     if "confirmed" in changes and changes["confirmed"] is not None:
         item.confirmed = changes["confirmed"]
         if item.confirmed:
             item.needs_review = False
+            await track("item_confirmed", user.id, kind="action_item")
     await session.flush()
     await session.refresh(item)
     starts = {item.segment_idx: await _start_ms(session, meeting_id, item.segment_idx)}
@@ -176,6 +181,7 @@ async def delete_action_item(
 ) -> None:
     item = await _owned_item(session, user, meeting_id, item_id)
     await session.execute(delete(ActionItem).where(ActionItem.id == item.id))
+    await track("item_deleted", user.id, kind="action_item")
 
 
 @router.patch("/decisions/{decision_id}", response_model=DecisionOut)
@@ -203,6 +209,7 @@ async def update_decision(
         d.confirmed = changes["confirmed"]
         if d.confirmed:
             d.needs_review = False
+            await track("item_confirmed", user.id, kind="decision")
     await session.flush()
     await session.refresh(d)
     return decision_out(d, {d.segment_idx: await _start_ms(session, meeting_id, d.segment_idx)})  # type: ignore[dict-item]

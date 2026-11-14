@@ -15,6 +15,7 @@ from app.core.errors import AppError
 from app.core.limits import rate_limit
 from app.core.security import CurrentUser, get_current_user
 from app.models import DeletionLog, Meeting
+from app.services.analytics import track
 from app.services.storage import Storage, StorageError, get_storage
 
 router = APIRouter(prefix="/me", tags=["account"])
@@ -85,6 +86,7 @@ async def complete_onboarding(
         )
     if not ok:
         raise AppError("E-AUTH-04", 401)
+    await track("signed_up", user.id, provider="google")  # ENG-03
 
 
 @router.get("", response_model=Profile)
