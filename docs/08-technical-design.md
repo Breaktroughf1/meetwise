@@ -90,7 +90,7 @@ Relationships: profiles 1–n meetings; meetings 1–n transcript_segments, anal
 | PATCH | `/meetings/{id}/analysis` | Overview, key points, open questions | REV-02 | if time |
 | PATCH | `/meetings/{id}/transcript` | Edit segments | REV-05 | — |
 | POST | `/meetings/{id}/retry` | Retry the failed stage | OPS-01 | ✔ |
-| POST | `/meetings/{id}/regenerate` | Re-run analysis (BR-14) | AI-11 | — |
+| POST | `/meetings/{id}/regenerate` | Re-run analysis (BR-14); completed meetings only, 10/h | AI-11 | M2 |
 | DELETE | `/meetings/{id}` | Delete meeting and files | HIS-04 | ✔ |
 | POST / PATCH / DELETE | `/meetings/{id}/decisions[/{did}]` | Create, edit, confirm, delete decisions | REV-02, REV-04 | ✔ (PATCH confirm) |
 | POST / PATCH / DELETE | `/meetings/{id}/action-items[/{aid}]` | Create, edit, confirm, delete tasks | REV-03, REV-04, TSK-01 | ✔ |

@@ -227,6 +227,9 @@ export const getTranscript = (id: string) =>
   apiFetch<{ segments: Segment[] }>(`/api/meetings/${id}/transcript`)
 export const retryMeeting = (id: string) =>
   apiFetch<MeetingStatus>(`/api/meetings/${id}/retry`, { method: 'POST' })
+/** AI-11: re-run the analysis; unconfirmed, unedited AI items are replaced (BR-14). */
+export const regenerateMeeting = (id: string) =>
+  apiFetch<MeetingStatus>(`/api/meetings/${id}/regenerate`, { method: 'POST' })
 export type MeetingFilters = { q?: string; from?: string; to?: string }
 
 function query(params: Record<string, string | undefined>): string {
