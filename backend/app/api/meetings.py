@@ -28,11 +28,13 @@ from app.schemas.meetings import (
     MeetingSummary,
     SegmentOut,
     Transcript,
+    TranscriptPatch,
     UploadRequest,
     UploadTicket,
 )
 from app.services import jobs
 from app.services.document_parser import parse_transcript_file
+from app.services.evidence import verify_evidence
 from app.services.export_md import ExportDecision, ExportMeeting, ExportTask, render_markdown
 from app.services.file_validation import (
     MB,
@@ -559,14 +561,70 @@ async def get_transcript(
             .order_by(TranscriptSegment.idx)
         )
     ).scalars()
-    return Transcript(
-        segments=[
-            SegmentOut(
-                idx=r.idx, start_ms=r.start_ms, end_ms=r.end_ms, speaker=r.speaker, text=r.text
-            )
-            for r in rows
-        ]
+    return Transcript(segments=[segment_out(r) for r in rows])
+
+
+def segment_out(r: TranscriptSegment) -> SegmentOut:
+    return SegmentOut(
+        idx=r.idx,
+        start_ms=r.start_ms,
+        end_ms=r.end_ms,
+        speaker=r.speaker,
+        text=r.text,
+        original_text=r.original_text,
+        edited=r.text != r.original_text,
     )
+
+
+@router.patch("/{meeting_id}/transcript", response_model=Transcript)
+async def edit_transcript(
+    meeting_id: uuid.UUID,
+    body: TranscriptPatch,
+    user: CurrentUser = Depends(get_current_user),
+    session: AsyncSession = Depends(get_user_session),
+) -> Transcript:
+    """REV-05: edit segment text; `original_text` is never changed ("View original"). Evidence of
+    AI items that are neither confirmed nor edited is checked again against the new text, and
+    any that no longer matches is flagged for review (BR-11)."""
+    m = await get_owned_meeting(session, user, meeting_id)
+    if m.status != "completed":
+        raise AppError("E-GEN-04", 409)  # never while the worker may be reading the transcript
+    rows = list(
+        (
+            await session.execute(
+                select(TranscriptSegment)
+                .where(TranscriptSegment.meeting_id == m.id)
+                .order_by(TranscriptSegment.idx)
+                .with_for_update()
+            )
+        ).scalars()
+    )
+    by_idx = {r.idx: r for r in rows}
+    edits = {e.idx: " ".join(e.text.split()) for e in body.segments}
+    unknown = [i for i in edits if i not in by_idx]
+    if unknown or any(not t for t in edits.values()):
+        raise AppError("E-GEN-03", 422, fields=["segments"])
+    for idx, new_text in edits.items():
+        by_idx[idx].text = new_text
+
+    texts = [r.text for r in rows]
+    for model in (Decision, ActionItem):
+        items = (
+            await session.execute(
+                select(model).where(
+                    model.meeting_id == m.id,
+                    model.source == "ai",
+                    model.confirmed.is_(False),
+                    model.edited_by_user.is_(False),
+                    model.evidence.is_not(None),
+                )
+            )
+        ).scalars()
+        for item in items:
+            if not verify_evidence(item.evidence or "", texts, item.segment_idx).verified:
+                item.needs_review = True
+    await session.flush()
+    return Transcript(segments=[segment_out(r) for r in rows])
 
 
 @router.post(

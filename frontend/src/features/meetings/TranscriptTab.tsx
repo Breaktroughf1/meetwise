@@ -1,8 +1,9 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { EditedChip } from '../../components/badges'
 import { Spinner } from '../../components/Spinner'
-import { Alert } from '../../components/ui'
-import { getTranscript } from '../../lib/api'
+import { Alert, Button, Checkbox } from '../../components/ui'
+import { editTranscript, getTranscript } from '../../lib/api'
 import { mmss } from '../../lib/dates'
 
 function Highlighted({ text, query }: { text: string; query: string }) {
@@ -43,7 +44,27 @@ export function TranscriptTab({ meetingId, focus }: { meetingId: string; focus: 
     queryKey: ['transcript', meetingId],
     queryFn: () => getTranscript(meetingId),
   })
+  const queryClient = useQueryClient()
   const [query, setQuery] = useState('')
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState<Record<number, string>>({})
+  const [showOriginal, setShowOriginal] = useState(false)
+  const save = useMutation({
+    mutationFn: () => {
+      const changed = (data?.segments ?? [])
+        .filter((s) => draft[s.idx] !== undefined && draft[s.idx]!.trim() && draft[s.idx]!.trim() !== s.text)
+        .map((s) => ({ idx: s.idx, text: draft[s.idx]!.trim() }))
+      return changed.length ? editTranscript(meetingId, changed) : Promise.resolve(null)
+    },
+    onSuccess: (result) => {
+      if (result) {
+        queryClient.setQueryData(['transcript', meetingId], result)
+        // Evidence is re-checked after edits (REV-05): refresh the review flags on the notes.
+        void queryClient.invalidateQueries({ queryKey: ['meeting', meetingId] })
+      }
+      setEditing(false)
+    },
+  })
   const refs = useRef(new Map<number, HTMLLIElement>())
   const flash = focus?.idx ?? null
 
@@ -64,6 +85,8 @@ export function TranscriptTab({ meetingId, focus }: { meetingId: string; focus: 
 
   if (isLoading) return <Spinner label="Loading transcript" />
   if (error) return <Alert kind="error">{(error as Error).message}</Alert>
+  const anyEdited = data?.segments.some((s) => s.edited) ?? false
+  const emptyEdit = Object.values(draft).some((t) => !t.trim())
 
   return (
     <div>
@@ -83,7 +106,44 @@ export function TranscriptTab({ meetingId, focus }: { meetingId: string; focus: 
             {matches} {matches === 1 ? 'match' : 'matches'}
           </span>
         )}
+        <div className="ml-auto flex flex-wrap items-center gap-3">
+          {anyEdited && !editing && (
+            <Checkbox
+              label="View original"
+              checked={showOriginal}
+              onChange={(e) => setShowOriginal(e.target.checked)}
+            />
+          )}
+          {editing ? (
+            <>
+              <Button onClick={() => save.mutate()} disabled={save.isPending || emptyEdit}>
+                {save.isPending ? 'Saving…' : 'Save changes'}
+              </Button>
+              <Button variant="secondary" onClick={() => setEditing(false)}>
+                Cancel
+              </Button>
+            </>
+          ) : (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setDraft({})
+                setShowOriginal(false)
+                setEditing(true)
+              }}
+            >
+              <span aria-hidden="true">✎</span> Edit transcript
+            </Button>
+          )}
+        </div>
       </div>
+      {editing && (
+        <p className="mt-2 text-sm text-slate-600">
+          The original transcript is kept. Notes whose quotes no longer match are marked Needs review.
+        </p>
+      )}
+      {emptyEdit && editing && <Alert kind="error">A segment can't be empty.</Alert>}
+      {save.error && <Alert kind="error">{(save.error as Error).message}</Alert>}
       <ol className="mt-4 space-y-2" aria-label="Transcript">
         {data?.segments.map((s) => (
           <li
@@ -98,10 +158,31 @@ export function TranscriptTab({ meetingId, focus }: { meetingId: string; focus: 
             }`}
           >
             <span className="font-mono text-xs text-slate-500">{mmss(s.start_ms)}</span>
-            <p>
-              {s.speaker && <span className="font-semibold">{s.speaker}: </span>}
-              <Highlighted text={s.text} query={query.trim()} />
-            </p>
+            {editing ? (
+              <div>
+                <label htmlFor={`seg-edit-${s.idx}`} className="text-xs font-semibold text-slate-700">
+                  {s.speaker ?? 'Unknown speaker'} at {mmss(s.start_ms)}
+                </label>
+                <textarea
+                  id={`seg-edit-${s.idx}`}
+                  value={draft[s.idx] ?? s.text}
+                  maxLength={5000}
+                  rows={Math.min(6, Math.max(2, Math.ceil(s.text.length / 90)))}
+                  onChange={(e) => setDraft({ ...draft, [s.idx]: e.target.value })}
+                  className="mt-1 block w-full rounded-md border border-slate-300 px-2 py-1 text-sm"
+                />
+              </div>
+            ) : (
+              <p>
+                {s.speaker && <span className="font-semibold">{s.speaker}: </span>}
+                <Highlighted text={showOriginal ? s.original_text : s.text} query={query.trim()} />
+                {s.edited && !showOriginal && (
+                  <span className="ml-2 align-middle">
+                    <EditedChip />
+                  </span>
+                )}
+              </p>
+            )}
           </li>
         ))}
       </ol>

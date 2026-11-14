@@ -126,6 +126,19 @@ class SegmentOut(BaseModel):
     end_ms: int | None
     speaker: str | None
     text: str
+    original_text: str = ""  # REV-05: the text as transcribed or uploaded
+    edited: bool = False
+
+
+class SegmentEdit(BaseModel):
+    idx: int = Field(ge=0)
+    text: str = Field(min_length=1, max_length=5000)
+
+
+class TranscriptPatch(BaseModel):
+    """REV-05: new text for some segments. The original text is always kept."""
+
+    segments: list[SegmentEdit] = Field(min_length=1, max_length=2000)
 
 
 class Transcript(BaseModel):

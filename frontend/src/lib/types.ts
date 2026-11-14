@@ -100,6 +100,8 @@ export type Segment = {
   end_ms: number | null
   speaker: string | null
   text: string
+  original_text: string
+  edited: boolean
 }
 
 export type Task = ActionItem & { meeting_id: string; meeting_title: string; meeting_date: string }
