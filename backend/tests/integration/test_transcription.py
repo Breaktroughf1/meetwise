@@ -6,6 +6,7 @@ from datetime import UTC, date, datetime
 import pytest
 from sqlalchemy import insert, select, text
 
+from app.core.config import get_settings
 from app.core.db import service_session
 from app.models import Meeting
 from app.services.processing import process_meeting
@@ -111,7 +112,8 @@ async def test_too_long_recording_fails_with_upl03(two_users) -> None:  # DD-05
     storage = MemoryStorage()
     mid = await make_audio_meeting(a, storage)
     words = " ".join(["word"] * 30)
-    long_audio = FakeTranscriptionProvider([Utterance(0, 31 * 60 * 1000, "Speaker A", words)])
+    over = (get_settings().max_audio_min + 1) * 60 * 1000
+    long_audio = FakeTranscriptionProvider([Utterance(0, over, "Speaker A", words)])
     await process_meeting(mid, stt=long_audio, storage=storage, analyze_step=no_analysis)
     assert (await meeting(mid)).error_code == "E-UPL-03"
 
