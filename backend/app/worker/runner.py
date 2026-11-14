@@ -28,9 +28,11 @@ from app.services import jobs as queue
 from app.services.drafts import purge_stale_drafts
 from app.services.processing import StageFailed, _set, analyze, transcribe
 from app.services.providers import get_stt_provider
+from app.services.retention import purge_expired_audio
 from app.services.storage import get_storage
 
 DRAFT_PURGE_EVERY_S = 10 * 60
+RETENTION_EVERY_S = 60 * 60  # PRV-01: hourly check of a per-day setting
 
 log = logging.getLogger("meetwise.worker")
 
@@ -91,6 +93,7 @@ class Worker:
         self.concurrency = self.settings.max_processing_total
         self.tasks: set[asyncio.Task[None]] = set()
         self.last_draft_purge = 0.0
+        self.last_retention = 0.0
 
     async def execute(self, job: queue.ClaimedJob) -> None:
         extra = {"job_id": job.id, "meeting_id": str(job.meeting_id), "stage": job.type}
@@ -191,6 +194,9 @@ class Worker:
                     if time.monotonic() - self.last_draft_purge > DRAFT_PURGE_EVERY_S:
                         await purge_stale_drafts(get_storage())  # DD-02 abandoned uploads
                         self.last_draft_purge = time.monotonic()
+                    if time.monotonic() - self.last_retention > RETENTION_EVERY_S:
+                        await purge_expired_audio(get_storage())  # PRV-01 / BR-17
+                        self.last_retention = time.monotonic()
                     await self.tick()
                     with contextlib.suppress(OSError):
                         await asyncio.to_thread(HEARTBEAT_FILE.write_text, str(int(time.time())))

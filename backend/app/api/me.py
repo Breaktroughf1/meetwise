@@ -1,7 +1,8 @@
-"""Account endpoints (AUTH-05, S-10 subset): profile and account deletion."""
+"""Account endpoints (AUTH-05, PRV-01, S-10): profile, audio retention and account deletion."""
 
 import logging
 from datetime import datetime
+from typing import Literal
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
@@ -26,10 +27,14 @@ class Profile(BaseModel):
     display_name: str | None
     created_at: datetime
     meetings: int
+    audio_retention_days: int = 30  # PRV-01: 7, 30 or -1 (keep)
 
 
 class ProfilePatch(BaseModel):
+    """Only the fields sent are changed."""
+
     display_name: str | None = Field(default=None, max_length=80)
+    audio_retention_days: Literal[7, 30, -1] | None = None
 
 
 class DeleteAccount(BaseModel):
@@ -39,7 +44,10 @@ class DeleteAccount(BaseModel):
 async def _profile(session: AsyncSession, user: CurrentUser) -> Profile:
     row = (
         await session.execute(
-            text("select display_name, created_at from profiles where id = :id"), {"id": user.id}
+            text(
+                "select display_name, created_at, audio_retention_days from profiles where id = :id"
+            ),
+            {"id": user.id},
         )
     ).one()
     meetings = (
@@ -52,6 +60,7 @@ async def _profile(session: AsyncSession, user: CurrentUser) -> Profile:
         display_name=row.display_name,
         created_at=row.created_at,
         meetings=meetings,
+        audio_retention_days=row.audio_retention_days,
     )
 
 
@@ -69,10 +78,17 @@ async def update_me(
     user: CurrentUser = Depends(get_current_user),
     session: AsyncSession = Depends(get_user_session),
 ) -> Profile:
-    name = " ".join((body.display_name or "").split()) or None
-    await session.execute(
-        text("update profiles set display_name = :n where id = :id"), {"n": name, "id": user.id}
-    )
+    changes = body.model_dump(exclude_unset=True)
+    if "display_name" in changes:
+        name = " ".join((changes["display_name"] or "").split()) or None
+        await session.execute(
+            text("update profiles set display_name = :n where id = :id"), {"n": name, "id": user.id}
+        )
+    if changes.get("audio_retention_days") is not None:  # PRV-01
+        await session.execute(
+            text("update profiles set audio_retention_days = :d where id = :id"),
+            {"d": changes["audio_retention_days"], "id": user.id},
+        )
     return await _profile(session, user)
 
 

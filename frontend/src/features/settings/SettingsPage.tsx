@@ -7,6 +7,7 @@ import { deleteMe, getMe, updateMe } from '../../lib/api'
 import { formatDate } from '../../lib/dates'
 import { ACCOUNT_DELETED_KEY } from '../../lib/messages'
 import { supabase } from '../../lib/supabase'
+import { RetentionSection } from './RetentionSection'
 import { TwoStepSection } from './TwoStepSection'
 
 export function SettingsPage() {
@@ -92,6 +93,8 @@ export function SettingsPage() {
       </section>
 
       <TwoStepSection />
+
+      <RetentionSection profile={profile} />
 
       <section aria-labelledby="delete-title" className="rounded-xl border border-red-200 bg-white p-5">
         <h2 id="delete-title" className="text-lg font-semibold text-red-800">

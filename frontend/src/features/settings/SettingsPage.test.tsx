@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
 import App from '../../App'
@@ -9,10 +9,10 @@ vi.mock('../../lib/supabase', async () => {
   const { authMock } = await import('../../test/supabaseMock')
   return { supabase: { auth: authMock } }
 })
-const api = vi.hoisted(() => ({ getMe: vi.fn(), updateMe: vi.fn(), deleteMe: vi.fn() }))
+const api = vi.hoisted(() => ({ getMe: vi.fn(), updateMe: vi.fn(), deleteMe: vi.fn(), updateRetention: vi.fn() }))
 vi.mock('../../lib/api', async (orig) => ({ ...(await orig<typeof import('../../lib/api')>()), ...api }))
 
-const profile = { id: 'u1', email: 'priya@example.test', display_name: null, created_at: '2026-11-10T00:00:00Z', meetings: 3 }
+const profile = { id: 'u1', email: 'priya@example.test', display_name: null, created_at: '2026-11-10T00:00:00Z', meetings: 3, audio_retention_days: 30 as const }
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -67,4 +67,16 @@ test('two-step verification: set up with a QR code and a 6-digit code (RR-5)', a
   expect(authMock.mfa.challengeAndVerify).toHaveBeenCalledWith({ factorId: 'f1', code: '654321' })
   expect(await screen.findByText(/Two-step verification is on/)).toBeInTheDocument()
   expect(await screen.findByRole('button', { name: 'Turn off two-step verification' })).toBeInTheDocument()
+})
+
+test('audio retention: shows the current choice and saves a new one (PRV-01)', async () => {
+  api.updateRetention.mockResolvedValue({ ...profile, audio_retention_days: 7 })
+  const user = userEvent.setup()
+  renderApp(<App />, '/settings')
+  const section = await screen.findByRole('region', { name: 'Audio retention' })
+  expect(within(section).getByRole('radio', { name: '30 days (default)' })).toBeChecked()
+  await user.click(within(section).getByRole('radio', { name: '7 days' }))
+  expect(api.updateRetention).toHaveBeenCalledWith(7)
+  expect(await within(section).findByText('Saved')).toBeInTheDocument()
+  expect(within(section).getByRole('radio', { name: '7 days' })).toBeChecked()
 })

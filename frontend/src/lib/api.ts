@@ -369,10 +369,15 @@ export type Profile = {
   display_name: string | null
   created_at: string
   meetings: number
+  audio_retention_days: RetentionDays
 }
+/** PRV-01: days after processing until audio is deleted; -1 keeps it. */
+export type RetentionDays = 7 | 30 | -1
 export const getMe = () => apiFetch<Profile>('/api/me')
 export const updateMe = (display_name: string | null) =>
   apiFetch<Profile>('/api/me', { method: 'PATCH', body: JSON.stringify({ display_name }) })
+export const updateRetention = (audio_retention_days: RetentionDays) =>
+  apiFetch<Profile>('/api/me', { method: 'PATCH', body: JSON.stringify({ audio_retention_days }) })
 export const deleteMe = () =>
   apiFetch<void>('/api/me', { method: 'DELETE', body: JSON.stringify({ confirm: 'DELETE' }) })
 
