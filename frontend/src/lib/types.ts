@@ -21,6 +21,7 @@ export type MeetingSummary = {
   duration_seconds: number | null
   open_tasks: number
   created_at: string
+  snippet?: string | null
 }
 
 export type Topic = { topic: string; points: string[] }

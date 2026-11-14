@@ -7,6 +7,25 @@ import { duration, formatDate } from '../../lib/dates'
 import type { MeetingSummary } from '../../lib/types'
 import { DELETE_BODY, useDeleteMeeting } from './useDeleteMeeting'
 
+/** HIS-03 snippet: hits arrive wrapped in ⟦ ⟧ and are shown as <mark>; all text stays plain. */
+export function Snippet({ text }: { text: string }) {
+  const parts = text.split(/(\u27e6[^\u27e7]*\u27e7)/)
+  return (
+    <p className="mt-1 text-sm text-slate-700">
+      <span className="sr-only">Match: </span>
+      {parts.map((part, i) =>
+        part.startsWith('\u27e6') && part.endsWith('\u27e7') ? (
+          <mark key={i} className="rounded bg-yellow-200 px-0.5">
+            {part.slice(1, -1)}
+          </mark>
+        ) : (
+          <span key={i}>{part.replace(/[\u27e6\u27e7]/g, '')}</span>
+        ),
+      )}
+    </p>
+  )
+}
+
 export function MeetingsList({ meetings, allowDelete = true }: { meetings: MeetingSummary[]; allowDelete?: boolean }) {
   const [pending, setPending] = useState<MeetingSummary | null>(null)
   const remove = useDeleteMeeting(() => setPending(null))
@@ -28,6 +47,7 @@ export function MeetingsList({ meetings, allowDelete = true }: { meetings: Meeti
                 </span>
                 <StatusBadge status={m.status} />
               </p>
+              {m.snippet && <Snippet text={m.snippet} />}
             </div>
             {allowDelete && (
               <Button variant="ghost" onClick={() => setPending(m)} aria-label={`Delete ${m.title}`}>

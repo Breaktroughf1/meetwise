@@ -40,6 +40,7 @@ class MeetingSummary(BaseModel):
     duration_seconds: int | None
     open_tasks: int
     created_at: datetime
+    snippet: str | None = None  # HIS-03: matching text, hits wrapped in ⟦ ⟧ (plain text)
 
 
 class MeetingList(BaseModel):

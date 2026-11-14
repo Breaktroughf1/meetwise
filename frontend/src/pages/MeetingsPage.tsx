@@ -2,17 +2,18 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Spinner } from '../components/Spinner'
-import { Alert, Button } from '../components/ui'
+import { Alert, Button, Checkbox } from '../components/ui'
 import { MeetingsList } from '../features/meetings/MeetingsList'
 import { listMeetings } from '../lib/api'
 import { useDebounced } from '../lib/useDebounced'
 
-/** S-07 Meetings: title search (300 ms debounce) and date range (HIS-02, T-18). */
+/** S-07 Meetings: title or full-text search (300 ms debounce) and date range (HIS-02/03, T-18). */
 export function MeetingsPage() {
   const [params, setParams] = useSearchParams()
   const [q, setQ] = useState(params.get('q') ?? '')
   const from = params.get('from') ?? ''
   const to = params.get('to') ?? ''
+  const inside = params.get('content') === 'true'
   const debouncedQ = useDebounced(q.trim())
 
   useEffect(() => {
@@ -38,7 +39,12 @@ export function MeetingsPage() {
       { replace: true },
     )
 
-  const filters = { q: debouncedQ || undefined, from: from || undefined, to: to || undefined }
+  const filters = {
+    q: debouncedQ || undefined,
+    from: from || undefined,
+    to: to || undefined,
+    content: inside && debouncedQ ? 'true' : undefined,
+  }
   const filtered = Boolean(filters.q || filters.from || filters.to)
   const { data, isLoading, error, isFetching } = useQuery({
     queryKey: ['meetings', filters],
@@ -54,7 +60,7 @@ export function MeetingsPage() {
       <form role="search" onSubmit={(e) => e.preventDefault()} className="flex flex-wrap items-end gap-3">
         <div className="min-w-48 flex-1">
           <label htmlFor="meeting-search" className="block text-sm font-medium">
-            Search by title
+            {inside ? 'Search inside meetings' : 'Search by title'}
           </label>
           <input
             id="meeting-search"
@@ -77,6 +83,21 @@ export function MeetingsPage() {
           </label>
           <input id="date-to" type="date" value={to} min={from || undefined} onChange={(e) => setDate('to', e.target.value)} className="mt-1 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm" />
         </div>
+        <Checkbox
+          label="Search inside meetings (transcripts and notes)"
+          checked={inside}
+          onChange={(e) =>
+            setParams(
+              (prev) => {
+                const next = new URLSearchParams(prev)
+                if (e.target.checked) next.set('content', 'true')
+                else next.delete('content')
+                return next
+              },
+              { replace: true },
+            )
+          }
+        />
         {filtered && (
           <Button
             variant="ghost"

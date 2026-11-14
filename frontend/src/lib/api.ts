@@ -240,7 +240,7 @@ export const retryMeeting = (id: string) =>
 /** AI-11: re-run the analysis; unconfirmed, unedited AI items are replaced (BR-14). */
 export const regenerateMeeting = (id: string) =>
   apiFetch<MeetingStatus>(`/api/meetings/${id}/regenerate`, { method: 'POST' })
-export type MeetingFilters = { q?: string; from?: string; to?: string }
+export type MeetingFilters = { q?: string; from?: string; to?: string; content?: string }
 
 function query(params: Record<string, string | undefined>): string {
   const usp = new URLSearchParams()
