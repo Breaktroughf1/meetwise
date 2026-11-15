@@ -20,7 +20,6 @@ Claude Code writes the code; you write the specs, read every diff and merge. Rul
 | `.claude/settings.json` | Pre-approved safe commands (tests, lint, local Supabase); denies reading `.env` files, `supabase db push`, force-push, `rm -rf` |
 | `.claude/commands/task.md` | `/task D-08`: read specs → plan → wait for approval → implement with tests |
 | `.claude/commands/review.md` | `/review`: strict self-review of the diff |
-| `.claude/commands/demo-check.md` | `/demo-check`: status against the demo Definition of Done |
 | `.claude/commands/devlog.md` | `/devlog`: append today's progress |
 | `.github/ISSUE_TEMPLATE/` | Task, bug and change-request templates |
 | `.github/pull_request_template.md` | Definition of Done checklist |

@@ -33,7 +33,7 @@ fixtures/audio/           local demo recordings (git-ignored)
 eval/                     gold dataset (scoring in backend/app/evaluation)
 spike/                    provider smoke tests
 e2e/                      browser tests (full flow, accessibility, auth flows)
-scripts/                  deploy checks and one-off release helpers
+scripts/                  deploy checks (check_deploy.py, set_web_hosts.py)
 .claude/                  Claude Code settings and slash commands
 ```
 
