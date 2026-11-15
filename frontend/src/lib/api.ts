@@ -342,14 +342,9 @@ const EXPORT_FALLBACK_NAME: Record<ExportFormat, string> = {
   chat: 'meetwise-notes.txt',
 }
 
-/** Export (FSD §6, S-09): Markdown, PDF or chat text, plus the server's suggested file name. */
-export async function exportMeeting(
-  id: string,
-  format: ExportFormat,
-  includeUnconfirmed = true,
-): Promise<{ blob: Blob; filename: string }> {
-  const qs = `format=${format}${includeUnconfirmed ? '' : '&include_unconfirmed=false'}`
-  const res = await fetch(`${BASE_URL}/api/meetings/${id}/export?${qs}`, { headers: await authHeader() })
+/** GET a file from the API with the user's session; the server's suggested file name, else `fallback`. */
+async function fetchFile(path: string, fallback: string): Promise<{ blob: Blob; filename: string }> {
+  const res = await fetch(`${BASE_URL}${path}`, { headers: await authHeader() })
   if (!res.ok) {
     let body: ErrorBody = {}
     try {
@@ -360,8 +355,21 @@ export async function exportMeeting(
     throw new ApiError(res.status, body.error?.code ?? 'E-GEN-01', body.error?.message ?? 'Something went wrong. Reference: -.')
   }
   const match = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')
-  return { blob: await res.blob(), filename: match?.[1] ?? EXPORT_FALLBACK_NAME[format] }
+  return { blob: await res.blob(), filename: match?.[1] ?? fallback }
 }
+
+/** Export (FSD §6, S-09): Markdown, PDF or chat text, plus the server's suggested file name. */
+export function exportMeeting(
+  id: string,
+  format: ExportFormat,
+  includeUnconfirmed = true,
+): Promise<{ blob: Blob; filename: string }> {
+  const qs = `format=${format}${includeUnconfirmed ? '' : '&include_unconfirmed=false'}`
+  return fetchFile(`/api/meetings/${id}/export?${qs}`, EXPORT_FALLBACK_NAME[format])
+}
+
+/** PRV-03 Download my data: one JSON file with the profile and every meeting the user owns. */
+export const downloadMyData = () => fetchFile('/api/me/export', 'meetwise-data.json')
 
 /** Markdown export as text (EXP-02). */
 export async function exportMarkdown(
