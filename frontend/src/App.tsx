@@ -9,6 +9,7 @@ import { AskPage } from './features/ask/AskPage'
 import { SharedNotesPage } from './features/sharing/SharedNotesPage'
 import { UnsubscribePage } from './features/settings/UnsubscribePage'
 import { TermsPage } from './pages/TermsPage'
+import { PricingPage } from './pages/PricingPage'
 import { ProtectedRoute, PublicOnlyRoute } from './features/auth/ProtectedRoute'
 import { RegisterPage } from './features/auth/RegisterPage'
 import { ResetPage } from './features/auth/ResetPage'
@@ -35,6 +36,7 @@ export default function App() {
       <Route path="/mfa" element={<MfaPage />} />
       <Route path="/privacy" element={<PrivacyPage />} />
       <Route path="/terms" element={<TermsPage />} />
+      <Route path="/pricing" element={<PricingPage />} />
       <Route path="/s/:token" element={<SharedNotesPage />} />
       <Route path="/unsubscribe" element={<UnsubscribePage />} />
       <Route element={<ProtectedRoute />}>

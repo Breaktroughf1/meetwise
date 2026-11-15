@@ -131,6 +131,11 @@ export function LoginPage() {
           Create an account
         </Link>
       </p>
+      <p className="mt-2 text-sm text-slate-600">
+        <Link to="/pricing" className="text-indigo-700 underline">
+          Plans and pricing
+        </Link>
+      </p>
     </AuthLayout>
   )
 }

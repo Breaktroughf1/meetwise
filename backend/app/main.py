@@ -18,6 +18,7 @@ from app.api import (
     reminders,
     search,
     sharing,
+    waitlist,
     workspaces,
 )
 from app.core.config import Settings, get_settings
@@ -86,6 +87,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(search.router, prefix="/api")
     app.include_router(sharing.router, prefix="/api")
     app.include_router(reminders.router, prefix="/api")
+    app.include_router(waitlist.router, prefix="/api")
     app.include_router(workspaces.invites_router, prefix="/api")
     return app
 

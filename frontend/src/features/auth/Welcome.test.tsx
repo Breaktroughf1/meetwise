@@ -29,7 +29,7 @@ test('Welcome step after Google sign-in creates the profile (AUTH-06)', async ()
   await user.click(screen.getByRole('checkbox', { name: 'I am 18 or older' }))
   await user.click(screen.getByRole('checkbox', { name: /Privacy Notice/ }))
   await user.click(button)
-  expect(api.completeOnboarding).toHaveBeenCalledWith('v0.2')
+  expect(api.completeOnboarding).toHaveBeenCalledWith('v0.3')
   expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
 })
 

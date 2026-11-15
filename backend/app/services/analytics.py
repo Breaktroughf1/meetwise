@@ -32,6 +32,7 @@ ALLOWED: dict[str, set[str]] = {
     "export": {"format"},
     "share_link_created": {"days"},
     "feedback": {"rating"},
+    "waitlist_joined": {"plan", "billing"},
 }
 
 

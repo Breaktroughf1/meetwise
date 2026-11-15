@@ -29,6 +29,7 @@ const api = vi.hoisted(() => ({
   getMe: vi.fn(),
   listWorkspaces: vi.fn(),
   getWorkspace: vi.fn(),
+  getWaitlist: vi.fn(),
 }))
 vi.mock('../lib/api', async (orig) => ({ ...(await orig<typeof import('../lib/api')>()), ...api }))
 
@@ -73,6 +74,20 @@ test('workspace page with members and invitations', async () => {
 test('dashboard', async () => {
   renderApp(<App />, '/')
   await screen.findByText('Capstone sprint planning')
+  await expectNoAxeViolations()
+})
+
+test('dashboard with the first-run guide (ENG-04)', async () => {
+  api.getDashboard.mockResolvedValue({ meetings: 0, open_tasks: 0, overdue: 0, recent: [] })
+  renderApp(<App />, '/')
+  await screen.findByRole('heading', { name: 'Get started with MeetWise' })
+  await expectNoAxeViolations()
+})
+
+test('pricing page (ENG-05)', async () => {
+  api.getWaitlist.mockResolvedValue({ plan: 'pro', billing: 'monthly', note: null, created_at: '2026-11-15T00:00:00Z' })
+  renderApp(<App />, '/pricing')
+  await screen.findByText(/You're on the waitlist for Pro/)
   await expectNoAxeViolations()
 })
 
