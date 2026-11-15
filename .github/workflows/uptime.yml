@@ -1,0 +1,30 @@
+name: Uptime
+# Availability monitoring (M7): checks the hosted API's /api/health every 15 minutes. Does nothing
+# until the repository variable HEALTH_URL is set (e.g. https://meetwise-api.onrender.com).
+# A failed run is the alert (GitHub emails the repository's watchers on scheduled-run failures).
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check /api/health
+        env:
+          HEALTH_URL: ${{ vars.HEALTH_URL }}
+        run: |
+          if [ -z "$HEALTH_URL" ]; then echo "HEALTH_URL not set: skipping"; exit 0; fi
+          # Render's free plan sleeps: allow one slow wake-up before failing.
+          for attempt in 1 2 3; do
+            if curl -fsS --max-time 90 "${HEALTH_URL%/}/api/health" | grep -q '"status":"ok"'; then
+              echo "healthy"; exit 0
+            fi
+            sleep 20
+          done
+          echo "::error::MeetWise API health check failed"
+          exit 1
