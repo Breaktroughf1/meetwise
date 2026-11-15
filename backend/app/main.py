@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app import __version__
 from app.api import (
     action_items,
+    admin,
     dashboard,
     health,
     me,
@@ -88,6 +89,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(sharing.router, prefix="/api")
     app.include_router(reminders.router, prefix="/api")
     app.include_router(waitlist.router, prefix="/api")
+    app.include_router(admin.router, prefix="/api")
     app.include_router(workspaces.invites_router, prefix="/api")
     return app
 

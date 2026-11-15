@@ -35,6 +35,7 @@ class Profile(BaseModel):
     meetings: int
     audio_retention_days: int = 30  # PRV-01: 7, 30 or -1 (keep)
     reminders_enabled: bool = True  # ENG-01 daily digest
+    is_admin: bool = False  # M8 analytics dashboard (ADMIN_USER_IDS)
 
 
 class ProfilePatch(BaseModel):
@@ -78,6 +79,7 @@ async def _profile(session: AsyncSession, user: CurrentUser) -> Profile:
         meetings=meetings,
         audio_retention_days=row.audio_retention_days,
         reminders_enabled=row.reminders_enabled,
+        is_admin=str(user.id).lower() in get_settings().admin_ids,
     )
 
 

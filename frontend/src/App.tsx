@@ -10,6 +10,7 @@ import { SharedNotesPage } from './features/sharing/SharedNotesPage'
 import { UnsubscribePage } from './features/settings/UnsubscribePage'
 import { TermsPage } from './pages/TermsPage'
 import { PricingPage } from './pages/PricingPage'
+import { MetricsPage } from './features/admin/MetricsPage'
 import { ProtectedRoute, PublicOnlyRoute } from './features/auth/ProtectedRoute'
 import { RegisterPage } from './features/auth/RegisterPage'
 import { ResetPage } from './features/auth/ResetPage'
@@ -52,6 +53,7 @@ export default function App() {
           <Route path="/workspaces" element={<WorkspacesPage />} />
           <Route path="/workspaces/:id" element={<WorkspacePage />} />
           <Route path="/invite/:token" element={<AcceptInvitePage />} />
+          <Route path="/admin/metrics" element={<MetricsPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Route>

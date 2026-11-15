@@ -379,6 +379,34 @@ export const joinWaitlist = (plan: WaitlistPlan, billing: 'monthly' | 'yearly') 
   apiFetch<WaitlistEntry>('/api/waitlist', { method: 'PUT', body: JSON.stringify({ plan, billing }) })
 export const leaveWaitlist = () => apiFetch<void>('/api/waitlist', { method: 'DELETE' })
 
+type WeekRow = {
+  week: string
+  active_users: number
+  signed_up: number
+  meeting_created: number
+  processing_completed: number
+  processing_failed: number
+  notes_viewed: number
+  export: number
+}
+export type Metrics = {
+  days: number
+  totals: Record<string, number>
+  active_users: number
+  weekly: WeekRow[]
+  processing: { completed: number; failed: number; success_rate: number | null; failures_by_code: Record<string, number> }
+  activation: { signed_up: number; created_a_meeting: number }
+  meetings_by_source: Record<string, number>
+  meetings_by_duration: Record<string, number>
+  exports_by_format: Record<string, number>
+  feedback: Record<string, number>
+  item_edits_by_field: Record<string, number>
+  trust: { confirmed: number; edited: number; deleted: number }
+  waitlist: Record<string, number>
+}
+/** M8 analytics dashboard (admins only; 404 for everyone else). */
+export const getMetrics = (days: number) => apiFetch<Metrics>(`/api/admin/metrics?days=${days}`)
+
 /** PRV-03 Download my data: one JSON file with the profile and every meeting the user owns. */
 export const downloadMyData = () => fetchFile('/api/me/export', 'meetwise-data.json')
 
@@ -404,6 +432,7 @@ export type Profile = {
   meetings: number
   audio_retention_days: RetentionDays
   reminders_enabled: boolean
+  is_admin?: boolean
 }
 /** PRV-01: days after processing until audio is deleted; -1 keeps it. */
 export type RetentionDays = 7 | 30 | -1

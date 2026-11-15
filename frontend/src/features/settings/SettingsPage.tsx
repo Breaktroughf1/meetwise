@@ -123,6 +123,13 @@ export function SettingsPage() {
               Plans and pricing
             </Link>
           </li>
+          {profile.is_admin && (
+            <li>
+              <Link to="/admin/metrics" className="text-indigo-700 underline">
+                Metrics (admins)
+              </Link>
+            </li>
+          )}
         </ul>
         <div className="mt-2 text-sm text-slate-700">
           <GrievanceContact />
