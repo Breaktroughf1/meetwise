@@ -118,6 +118,11 @@ export function SettingsPage() {
               Terms of use
             </Link>
           </li>
+          <li>
+            <Link to="/pricing" className="text-indigo-700 underline">
+              Plans and pricing
+            </Link>
+          </li>
         </ul>
         <div className="mt-2 text-sm text-slate-700">
           <GrievanceContact />

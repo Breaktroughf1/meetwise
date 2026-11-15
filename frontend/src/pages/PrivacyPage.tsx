@@ -43,7 +43,8 @@ export function PrivacyPage() {
           <p>
             Your email address and password (handled by our sign-in provider), your confirmation that you
             are 18 or older, and the meetings you upload: recordings or transcripts, the notes MeetWise
-            creates, and your edits. If you join a workspace, its members see your name or email address.
+            creates, and your edits. If you join a workspace, its members see your name or email address. If you
+            join the pricing waitlist, we keep the plan you chose.
           </p>
           <p>
             We also record product events without any meeting content (for example "notes viewed" or
@@ -81,8 +82,8 @@ export function PrivacyPage() {
         </Part>
         <Part title="Your rights">
           <p>
-            You can see and correct everything in MeetWise, delete any meeting, turn off reminder emails,
-            and delete your account (Settings), which deletes all your meetings, notes and files. Withdrawing
+            You can see and correct everything in MeetWise, download a copy of your data, delete any meeting,
+            turn off reminder emails, and delete your account (Settings), which deletes all your meetings, notes and files. Withdrawing
             consent means deleting your account. MeetWise is only for people aged 18 or older.
           </p>
         </Part>

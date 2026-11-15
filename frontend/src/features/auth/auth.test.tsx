@@ -46,7 +46,7 @@ describe('register', () => {
       email: 'priya@example.test',
       password: 'long-enough-pass',
       options: {
-        data: { adult_confirmed: true, privacy_notice_version: 'v0.2' },
+        data: { adult_confirmed: true, privacy_notice_version: 'v0.3' },
         emailRedirectTo: window.location.origin,
       },
     })
