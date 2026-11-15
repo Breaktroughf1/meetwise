@@ -86,6 +86,18 @@ Until the pilot (M7) the hosted beta runs as `APP_ENV=staging` with the Gemini *
 - [ ] Sentry (optional): project created, DSNs set; check one test event shows no request body or
       message text.
 
+## 5b. Pilot readiness (M7)
+
+- [ ] Paid AI tiers for the pilot (PRV-05, PLAN-01 Q2): Render `APP_ENV=production`,
+      `GEMINI_TIER=paid`, AssemblyAI and Gemini on paid plans with spend limits and budget alerts
+      (production refuses the free tier at start-up).
+- [ ] Availability monitoring: set the repository variable `HEALTH_URL` (Settings → Secrets and
+      variables → Actions → Variables) to the Render URL; the `Uptime` workflow then checks
+      `/api/health` every 15 minutes and a failed run alerts by email. Render's own health check
+      uses the same path.
+- [ ] Load test (NFR-02) on the hosted stack before inviting pilot users: 20 concurrent jobs; locally
+      `LOAD_TEST=1 uv run pytest -q -s tests/integration/test_load.py` (fake providers).
+
 ## 6. Automated checks (after every deploy)
 
 1. **Database**: paste `supabase/checks/deploy_checks.sql` into the SQL editor. An empty result means pass.
