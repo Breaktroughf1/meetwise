@@ -1,6 +1,7 @@
 import { LIMITS, message } from '../../lib/messages'
 
-const AUDIO_EXT = ['mp3', 'wav', 'm4a']
+// webm: only from the in-browser recorder (ING-08); the file picker offers MP3, WAV and M4A.
+const AUDIO_EXT = ['mp3', 'wav', 'm4a', 'webm']
 const MB = 1024 * 1024
 
 export function extensionOf(name: string): string {
