@@ -125,7 +125,11 @@ function Dashboard({ m }: { m: Metrics }) {
 /** M8 analytics dashboard: aggregate, content-free counts for admins (ADMIN_USER_IDS). */
 export function MetricsPage() {
   const [days, setDays] = useState<(typeof RANGES)[number]>(30)
-  const { data, isLoading, error } = useQuery({ queryKey: ['metrics', days], queryFn: () => getMetrics(days) })
+  const { data, isLoading, error } = useQuery({
+    queryKey: ['metrics', days],
+    queryFn: () => getMetrics(days),
+    retry: (count, e) => !(e instanceof ApiError && e.status === 404) && count < 1, // not an admin
+  })
   if (error instanceof ApiError && error.status === 404) return <NotFoundPage />
   return (
     <section aria-labelledby="metrics-title" className="space-y-6">
