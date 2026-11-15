@@ -500,6 +500,7 @@ async def list_meetings(
                 open_tasks=n,
                 created_at=m.created_at,
                 workspace_id=m.workspace_id,
+                is_sample=m.is_sample,
             )
             for m, n in rows.all()
         ]
@@ -601,6 +602,7 @@ async def _content_search(
                 created_at=m.created_at,
                 snippet=snippets.get(m.id),
                 workspace_id=m.workspace_id,
+                is_sample=m.is_sample,
             )
             for m, n in found
         ]
@@ -708,6 +710,7 @@ async def get_meeting(
             if m.workspace_id
             else None
         ),
+        is_sample=m.is_sample,
         is_owner=m.user_id == user.id,
         can_delete=m.user_id == user.id
         or await is_workspace_admin(session, m.workspace_id, user.id),

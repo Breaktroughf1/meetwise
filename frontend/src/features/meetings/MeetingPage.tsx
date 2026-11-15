@@ -113,6 +113,12 @@ export function MeetingPage({ slots = {} }: { slots?: MeetingPageSlots }) {
         </div>
         {slots.headerActions ? slots.headerActions(m) : <MeetingActions meeting={m} />}
       </header>
+      {m.is_sample && (
+        <p role="note" className="rounded-md border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm text-indigo-900">
+          <span aria-hidden="true">ⓘ </span>
+          This is a sample meeting from a made-up script. Explore it, edit it or delete it whenever you like.
+        </p>
+      )}
 
       {!completed && (
         <ProcessingView

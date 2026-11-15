@@ -43,6 +43,7 @@ class MeetingSummary(BaseModel):
     created_at: datetime
     snippet: str | None = None  # HIS-03: matching text, hits wrapped in ⟦ ⟧ (plain text)
     workspace_id: uuid.UUID | None = None  # TEAM-03
+    is_sample: bool = False  # ENG-04
 
 
 class MeetingList(BaseModel):
@@ -118,6 +119,7 @@ class MeetingDetail(BaseModel):
     workspace_name: str | None = None
     is_owner: bool = True  # members of the workspace see the meeting read-only
     can_delete: bool = True
+    is_sample: bool = False  # ENG-04
 
 
 class MeetingStatus(BaseModel):

@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { Spinner } from '../components/Spinner'
 import { Alert } from '../components/ui'
 import { MeetingsList } from '../features/meetings/MeetingsList'
+import { GettingStarted } from '../features/onboarding/GettingStarted'
 import { getDashboard } from '../lib/api'
 
 const RUNNING = new Set(['uploaded', 'transcribing', 'analyzing'])
@@ -39,6 +40,7 @@ export function DashboardPage() {
       {error && <Alert kind="error">{(error as Error).message}</Alert>}
       {data && (
         <>
+          {data.recent.every((m) => m.is_sample) && <GettingStarted />}
           <div className="grid gap-3 sm:grid-cols-3">
             <StatCard label="Meetings" value={data.meetings} icon="▦" to="/meetings" />
             <StatCard label="Open tasks" value={data.open_tasks} icon="○" to="/tasks" />

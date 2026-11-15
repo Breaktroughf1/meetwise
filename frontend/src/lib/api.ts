@@ -368,6 +368,9 @@ export function exportMeeting(
   return fetchFile(`/api/meetings/${id}/export?${qs}`, EXPORT_FALLBACK_NAME[format])
 }
 
+/** ENG-04: the user's sample meeting (created on first use). */
+export const openSampleMeeting = () => apiFetch<{ id: string }>('/api/me/sample-meeting', { method: 'POST' })
+
 /** PRV-03 Download my data: one JSON file with the profile and every meeting the user owns. */
 export const downloadMyData = () => fetchFile('/api/me/export', 'meetwise-data.json')
 

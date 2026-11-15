@@ -9,6 +9,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
@@ -19,6 +20,7 @@ from app.core.security import CurrentUser, get_current_user
 from app.models import DeletionLog, Meeting
 from app.services.analytics import track
 from app.services.data_export import build_export
+from app.services.sample import analyze_sample, create_sample, existing_sample
 from app.services.storage import Storage, StorageError, get_storage
 
 router = APIRouter(prefix="/me", tags=["account"])
@@ -127,6 +129,37 @@ async def update_me(
             {"d": changes["audio_retention_days"], "id": user.id},
         )
     return await _profile(session, user)
+
+
+class SampleMeeting(BaseModel):
+    id: str
+
+
+@router.post(
+    "/sample-meeting",
+    response_model=SampleMeeting,
+    dependencies=[Depends(rate_limit("sample_meeting", 10, 3600))],
+)
+async def sample_meeting(
+    user: CurrentUser = Depends(get_current_user),
+    session: AsyncSession = Depends(get_user_session),
+) -> SampleMeeting:
+    """ENG-04: the user's sample meeting, created on first use (no AI provider is called)."""
+    found = await existing_sample(session, user.id)
+    if found is not None:
+        return SampleMeeting(id=str(found))
+    try:
+        meeting_id = await create_sample(session, user.id)
+        await session.commit()  # analysis runs in the service session and needs the rows
+    except IntegrityError:  # created by a parallel request: return that one
+        await session.rollback()
+        found = await existing_sample(session, user.id)
+        if found is None:
+            raise AppError("E-GEN-01", 500) from None
+        return SampleMeeting(id=str(found))
+    await analyze_sample(meeting_id)
+    log.info("sample meeting created", extra={"meeting_id": str(meeting_id)})
+    return SampleMeeting(id=str(meeting_id))
 
 
 @router.get("/export", dependencies=[Depends(rate_limit("data_export", 10, 3600))])
