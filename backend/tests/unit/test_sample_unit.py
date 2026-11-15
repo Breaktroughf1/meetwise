@@ -9,7 +9,7 @@ from app.services import sample
 
 def test_sample_transcript_is_bundled() -> None:
     text = sample.sample_transcript()
-    assert "Priya" in text and len(text.split()) > 200
+    assert text.startswith("Priya:") and "#" not in text and len(text.split()) > 200
 
 
 @pytest.mark.asyncio
