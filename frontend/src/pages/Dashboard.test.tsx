@@ -18,6 +18,7 @@ const api = vi.hoisted(() => ({
   getMeeting: vi.fn(),
   getTranscript: vi.fn(),
   exportMarkdown: vi.fn(),
+  openSampleMeeting: vi.fn(),
 }))
 vi.mock('../lib/api', async (orig) => ({ ...(await orig<typeof import('../lib/api')>()), ...api }))
 
@@ -28,6 +29,7 @@ const summary = {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  localStorage.clear()
   setSession(fakeSession)
 })
 
@@ -101,4 +103,33 @@ test('search inside meetings shows highlighted snippets (HIS-03)', async () => {
   const mark = await screen.findByText('harder', { selector: 'mark' })
   expect(mark.parentElement).toHaveTextContent('Firebase makes that harder for us <b>x</b>') // plain text
   expect(document.querySelector('b')).toBeNull()
+})
+
+test('first-run guide opens the sample meeting and can be hidden (ENG-04)', async () => {
+  api.getDashboard.mockResolvedValue({ meetings: 0, open_tasks: 0, overdue: 0, recent: [] })
+  api.openSampleMeeting.mockResolvedValue({ id: 'sample1' })
+  api.getMeeting.mockResolvedValue(meetingFixture({ id: 'sample1', is_sample: true }))
+  api.getTranscript.mockResolvedValue(transcriptFixture)
+  const user = userEvent.setup()
+  renderApp(<App />, '/')
+  expect(await screen.findByRole('heading', { name: 'Get started with MeetWise' })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Open the sample meeting' }))
+  expect(api.openSampleMeeting).toHaveBeenCalled()
+  expect(await screen.findByText(/This is a sample meeting from a made-up script/)).toBeInTheDocument()
+})
+
+test('the guide stays hidden once hidden, and is not shown once the user has a meeting', async () => {
+  api.getDashboard.mockResolvedValue({ meetings: 1, open_tasks: 0, overdue: 0, recent: [{ ...summary, is_sample: true }] })
+  const user = userEvent.setup()
+  const { unmount } = renderApp(<App />, '/')
+  await user.click(await screen.findByRole('button', { name: 'Hide this guide' }))
+  expect(screen.queryByRole('heading', { name: 'Get started with MeetWise' })).not.toBeInTheDocument()
+  expect(localStorage.getItem('meetwise.guideHidden')).toBe('1')
+  unmount()
+
+  localStorage.clear()
+  api.getDashboard.mockResolvedValue({ meetings: 1, open_tasks: 3, overdue: 0, recent: [summary] })
+  renderApp(<App />, '/')
+  await screen.findByText('Open tasks')
+  expect(screen.queryByRole('heading', { name: 'Get started with MeetWise' })).not.toBeInTheDocument()
 })

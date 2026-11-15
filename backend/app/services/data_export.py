@@ -54,7 +54,7 @@ async def build_export(session: AsyncSession, user_id: uuid.UUID, email: str | N
         session,
         """select m.id, m.title, m.meeting_date, m.participants, m.vocabulary as terms,
                   w.name as workspace, m.source_type, m.original_filename, m.duration_seconds,
-                  m.status, m.speaker_names, m.consent_confirmed_at, m.processed_at,
+                  m.status, m.speaker_names, m.is_sample, m.consent_confirmed_at, m.processed_at,
                   m.audio_deleted_at, m.created_at
              from public.meetings m left join public.workspaces w on w.id = m.workspace_id
             where m.user_id = :u order by m.meeting_date, m.created_at""",

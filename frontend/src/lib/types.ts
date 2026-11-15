@@ -23,6 +23,7 @@ export type MeetingSummary = {
   created_at: string
   snippet?: string | null
   workspace_id?: string | null
+  is_sample?: boolean
 }
 
 export type Topic = { topic: string; points: string[] }
@@ -91,6 +92,7 @@ export type MeetingDetail = {
   workspace_name: string | null
   is_owner: boolean
   can_delete: boolean
+  is_sample?: boolean
 }
 
 export type MeetingStatus = {

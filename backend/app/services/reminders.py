@@ -84,6 +84,7 @@ async def send_daily_reminders(now: datetime | None = None) -> int:
                     .join(Meeting, Meeting.id == ActionItem.meeting_id)
                     .where(
                         or_(Meeting.user_id == user_id, ActionItem.owner_user_id == user_id),
+                        Meeting.is_sample.is_(False),  # ENG-04
                         ActionItem.status != "completed",
                         ActionItem.due_date <= today,
                     )
