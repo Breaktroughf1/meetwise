@@ -20,7 +20,7 @@ jobs:
         run: |
           if [ -z "$HEALTH_URL" ]; then echo "HEALTH_URL not set: skipping"; exit 0; fi
           # Render's free plan sleeps: allow one slow wake-up before failing.
-          for attempt in 1 2 3; do
+          for _ in 1 2 3; do
             if curl -fsS --max-time 90 "${HEALTH_URL%/}/api/health" | grep -q '"status":"ok"'; then
               echo "healthy"; exit 0
             fi
