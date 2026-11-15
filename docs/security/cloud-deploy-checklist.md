@@ -95,6 +95,8 @@ Until the pilot (M7) the hosted beta runs as `APP_ENV=staging` with the Gemini *
       variables → Actions → Variables) to the Render URL; the `Uptime` workflow then checks
       `/api/health` every 15 minutes and a failed run alerts by email. Render's own health check
       uses the same path.
+- [ ] Analytics dashboard (M8): set `ADMIN_USER_IDS` on the API to the owner's Supabase user id
+      (Authentication → Users); `/admin/metrics` then works for that account only (404 for others).
 - [ ] Load test (NFR-02) on the hosted stack before inviting pilot users: 20 concurrent jobs; locally
       `LOAD_TEST=1 uv run pytest -q -s tests/integration/test_load.py` (fake providers).
 

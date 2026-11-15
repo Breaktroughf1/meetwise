@@ -63,6 +63,8 @@ services:
         sync: false              # optional; scrubbed error reports
       - key: ANALYTICS_SALT
         sync: false              # ENG-03 pseudonymous analytics hashes (long random string)
+      - key: ADMIN_USER_IDS
+        sync: false              # M8 metrics dashboard: owner user id(s), comma-separated
       - key: EMAIL_PROVIDER
         value: resend            # ENG-01 reminders + workspace invitations (PLAN-01 Q3)
       - key: EMAIL_FROM

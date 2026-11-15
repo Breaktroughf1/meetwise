@@ -42,6 +42,8 @@ class Settings(BaseSettings):
     embedding_model: str = "gemini-embedding-001"  # SRCH-01 (768 dimensions)
     # ENG-03: salt for pseudonymous analytics user hashes (any long random string; secret).
     analytics_salt: SecretStr = SecretStr("")
+    # M8 analytics dashboard: comma-separated user ids allowed to see aggregate metrics.
+    admin_user_ids: str = ""
     # ENG-01 email (reminders, workspace invitations): "smtp" (local Mailpit), "resend" (cloud,
     # PLAN-01 Q3) or "none". LINK_SECRET signs unsubscribe links.
     email_provider: Literal["none", "smtp", "resend"] = "none"
@@ -84,6 +86,10 @@ class Settings(BaseSettings):
     @property
     def cors_origins(self) -> list[str]:
         return [o.strip() for o in self.frontend_origin.split(",") if o.strip()]
+
+    @property
+    def admin_ids(self) -> set[str]:
+        return {i.strip().lower() for i in self.admin_user_ids.split(",") if i.strip()}
 
     @property
     def storage_base_url(self) -> str:
