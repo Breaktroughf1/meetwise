@@ -1,10 +1,12 @@
-"""Account endpoints (AUTH-05, PRV-01, S-10): profile, audio retention and account deletion."""
+"""Account endpoints (AUTH-05, PRV-01, PRV-03, S-10): profile, audio retention, download my data
+and account deletion."""
 
+import json
 import logging
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,6 +18,7 @@ from app.core.limits import rate_limit
 from app.core.security import CurrentUser, get_current_user
 from app.models import DeletionLog, Meeting
 from app.services.analytics import track
+from app.services.data_export import build_export
 from app.services.storage import Storage, StorageError, get_storage
 
 router = APIRouter(prefix="/me", tags=["account"])
@@ -124,6 +127,26 @@ async def update_me(
             {"d": changes["audio_retention_days"], "id": user.id},
         )
     return await _profile(session, user)
+
+
+@router.get("/export", dependencies=[Depends(rate_limit("data_export", 10, 3600))])
+async def export_my_data(
+    user: CurrentUser = Depends(get_current_user),
+    session: AsyncSession = Depends(get_user_session),
+) -> Response:
+    """PRV-03: a JSON file with the profile and every meeting the user owns."""
+    email = user.claims.get("email")
+    data = await build_export(session, user.id, email if isinstance(email, str) else None)
+    log.info("data export", extra={"user_id": str(user.id), "meetings": len(data["meetings"])})
+    filename = f"meetwise-data-{datetime.now(UTC):%Y-%m-%d}.json"
+    return Response(
+        json.dumps(data, ensure_ascii=False, indent=2),
+        media_type="application/json; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 @router.delete("", status_code=204, dependencies=[Depends(rate_limit("delete_account", 5, 3600))])

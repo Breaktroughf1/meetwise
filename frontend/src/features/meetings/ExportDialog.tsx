@@ -2,17 +2,9 @@ import { useMutation } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Alert, Button, Checkbox } from '../../components/ui'
 import { exportChatText, exportMarkdown, exportMeeting } from '../../lib/api'
+import { saveFile } from '../../lib/download'
 import type { MeetingDetail } from '../../lib/types'
 import { NotesTab } from './NotesTab'
-
-function saveFile(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  a.click()
-  URL.revokeObjectURL(url)
-}
 
 /** S-09 Export preview (EXP-01..03): the notes as they will be exported, and four actions. */
 export function ExportDialog({ meeting, onClose }: { meeting: MeetingDetail; onClose: () => void }) {
