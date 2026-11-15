@@ -1,10 +1,11 @@
 # MeetWise: project rules for Claude Code
 
 ## Current focus (read first)
-**ACTIVE PLAN: `docs/17-roadmap-post-beta.md`** (milestones M1–M8 after `v0.1.0-beta.1`, the
-14 Nov 2026 demo build tagged on `main`).
-- Work on the current milestone only; each GitHub sub-issue names its PRD ID (e.g. ING-07, AI-08).
-  Anything outside the milestone: stop and ask.
+**PLAN: `docs/17-roadmap-post-beta.md`.** Milestones M1–M8 after `v0.1.0-beta.1` (the 14 Nov 2026
+demo build tagged on `main`) are built on `develop` (15 Nov 2026). What remains is the owner's:
+cloud provisioning (#25), the pilot, legal review and the milestone tags.
+- New work needs a GitHub issue naming its PRD ID (e.g. ING-07, AI-08), or pilot feedback the owner
+  has accepted. Anything else: stop and ask.
 - All work lands on `develop` (feature branches merged with `--no-ff`); `main` only moves at a
   milestone tag, merged and signed by the owner.
 - Open demo debt is listed in `docs/decisions.md` → "Demo debt" and scheduled in the roadmap.

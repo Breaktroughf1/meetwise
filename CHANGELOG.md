@@ -3,6 +3,32 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
 ## [Unreleased]
+Milestones M1–M8 of the post-beta roadmap, built on `develop` (15 Nov 2026); to be released at the
+owner's milestone tags (`v0.1.0` … `v0.4.0`).
+
+### Added
+- **M1 Foundation:** Render, Vercel and Supabase deploy configuration with automated checks; direct
+  signed uploads to storage; email confirmation on by default with branded templates; names and terms
+  as transcription hints; coverage floors in CI.
+- **M2 Trusted notes:** long meetings (chunk and merge, up to 60 minutes and 50 MB); regenerate; edit
+  overview, key points, open questions and decisions; edit the transcript (original kept, evidence
+  re-checked); PDF and chat-text export.
+- **M3 Hardening:** rename speakers; full-text search inside transcripts and notes; audio retention
+  setting with an automatic purge; accessibility checks (axe) in unit and browser tests;
+  failure-injection tests.
+- **M4 Proof:** gold-set evaluation scoring (`backend/app/evaluation`) and security audit v3.
+- **M5 Teams:** workspaces with email-bound invitations, shared meetings and tasks assigned to
+  members; monthly audio usage cap; Google sign-in with a welcome step.
+- **M6 Share and find:** read-only share links; feedback on notes; semantic search and "Ask your
+  meetings" with sources; privacy-friendly product analytics.
+- **M7 Pilot readiness:** daily due-task email reminders with one-click unsubscribe; record audio in
+  the browser; draft privacy notice, terms and grievance contact; load test (20 concurrent jobs);
+  uptime monitoring.
+- **M8 Pilot tools:** download my data (JSON); first-run guide and sample meeting; pricing page with
+  a waitlist (no payments); admin metrics dashboard (aggregates only).
+
+### Security
+- Audits v3 (M1–M3) and v4 (M5–M8): no high or medium findings; all low findings fixed.
 
 ## [v0.1.0-beta.1] — 2026-11-14 (MVP demo build, first beta)
 Pre-release of R0, presented on 14 Nov 2026. Runs fully locally in Docker (`./meetwise up`).
