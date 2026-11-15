@@ -1,6 +1,7 @@
 """Upload validation (BR-01, BR-02). Pure functions: no I/O.
 
-Audio is accepted only if extension, MIME type and file signature all agree on MP3, WAV or M4A.
+Audio is accepted only if extension, MIME type and file signature all agree on MP3, WAV or M4A, or
+WebM for recordings made in the browser (ING-08).
 Demo: transcripts are TXT only (DD-04); duration is checked from the provider result (DD-05).
 """
 
@@ -15,6 +16,7 @@ AUDIO_MIME: dict[str, set[str]] = {
     "mp3": {"audio/mpeg", "audio/mp3", "audio/mpeg3", "audio/x-mpeg-3"},
     "wav": {"audio/wav", "audio/x-wav", "audio/wave", "audio/vnd.wave"},
     "m4a": {"audio/mp4", "audio/x-m4a", "audio/m4a", "audio/aac"},
+    "webm": {"audio/webm", "video/webm"},  # ING-08: MediaRecorder output (Chrome, Firefox)
 }
 M4A_BRANDS = {b"M4A ", b"M4B ", b"mp41", b"mp42", b"isom", b"iso2", b"iso5", b"dash", b"3gp4"}
 
@@ -33,6 +35,8 @@ def sniff_audio(data: bytes) -> str | None:
         return "wav"
     if len(data) >= 12 and data[4:8] == b"ftyp" and data[8:12] in M4A_BRANDS:
         return "m4a"
+    if data.startswith(b"\x1a\x45\xdf\xa3"):
+        return "webm"  # EBML header (WebM / Matroska)
     return None
 
 
@@ -88,6 +92,8 @@ def validate_transcript_file(filename: str, mime: str | None, data: bytes, max_c
 
 def audio_duration_seconds(data: bytes, ext: str) -> float | None:
     """Duration from the file's own headers (pure Python, no subprocess). None if unknown."""
+    if ext == "webm":
+        return None  # MediaRecorder WebM has no duration header; the provider's is checked (DD-05)
     import io
 
     from tinytag import TinyTag, TinyTagException

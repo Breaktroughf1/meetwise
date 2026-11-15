@@ -23,6 +23,7 @@ import {
   readAudioDuration,
 } from './fileChecks'
 import { ParticipantsInput } from './ParticipantsInput'
+import { Recorder } from './Recorder'
 
 type Source = 'audio' | 'transcript_file' | 'pasted_text'
 
@@ -274,6 +275,11 @@ export function NewMeetingPage() {
                 <span aria-hidden="true">⚠ </span>
                 {fileError}
               </p>
+            )}
+            {source === 'audio' && (
+              <div className="mt-3">
+                <Recorder onRecorded={(f) => void chooseFile(f)} />
+              </div>
             )}
           </div>
         )}
