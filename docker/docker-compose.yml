@@ -35,7 +35,7 @@ services:
       start_period: 20s
 
   auth:
-    image: supabase/gotrue:v2.180.0@sha256:1f378d415f670d59c7c2e52e244da6f0d486321998c6a6485e109efaeaba51ac
+    image: supabase/gotrue:v2.197.0@sha256:1736a63078f5922b198c4cbe50f80ab9a2d3b54fe8b7b6cfb2e9dc5dbbc12c6b
     restart: unless-stopped
     depends_on:
       db: { condition: service_healthy }
@@ -96,7 +96,7 @@ services:
       start_period: 30s
 
   storage:
-    image: supabase/storage-api:v1.28.0@sha256:2c46eca5d81840cc48dc430971571d18001d85321cdfb7311d895c97212d922d
+    image: supabase/storage-api:v1.95.0@sha256:833558845aafcfd493c33a4258cc8def1a7c6b3c20dd3b35aacfd2d89aa79558
     restart: unless-stopped
     depends_on:
       db: { condition: service_healthy }
@@ -128,7 +128,7 @@ services:
       start_period: 60s   # first start runs the storage schema migrations
 
   mailpit:  # local mail catcher for confirmation and password-reset emails; MIT licence
-    image: axllent/mailpit:v1.27@sha256:e22dce5b36f93c77082e204a3942fb6b283b7896e057458400a4c88344c3df68
+    image: axllent/mailpit:v1.33@sha256:aef2aacc11f075ec0fb6874275ee4a421e688e11a96ebb296134d1735c7761ce
     restart: unless-stopped
     ports: ["127.0.0.1:54324:8025"]
 
@@ -147,7 +147,7 @@ services:
     restart: "no"
 
   gateway:
-    image: kong:2.8.1@sha256:1b53405d8680a09d6f44494b7990bf7da2ea43f84a258c59717d4539abf09f6d
+    image: kong:3.9.4@sha256:ad6cc0c8cca5b66b3cdab3bde7bc7ca973d4d820dd2c6651a7e3042f5428a76a
     restart: unless-stopped
     depends_on:
       auth: { condition: service_healthy }
