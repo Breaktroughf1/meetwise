@@ -37,27 +37,27 @@ export function ShareDialog({ meetingId, onClose }: { meetingId: string; onClose
     }
   }, [onClose])
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/40 p-4" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-labelledby={`${id}-t`} onClick={(e) => e.stopPropagation()} className="w-full max-w-lg rounded-xl bg-white p-5 shadow-xl">
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-scrim p-4" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-labelledby={`${id}-t`} onClick={(e) => e.stopPropagation()} className="w-full max-w-lg rounded-lg bg-surface p-5 shadow-3">
         <div className="flex items-center justify-between">
-          <h2 id={`${id}-t`} className="text-lg font-semibold">
+          <h2 id={`${id}-t`} className="text-heading font-semibold">
             Share read-only notes
           </h2>
           <Button ref={closeRef} variant="ghost" onClick={onClose} aria-label="Close sharing">
             <span aria-hidden="true">✕</span>
           </Button>
         </div>
-        <p className="mt-2 text-sm text-slate-700">{SHARE_HELP}</p>
+        <p className="mt-2 text-small text-text">{SHARE_HELP}</p>
         <div className="mt-3 flex flex-wrap items-end gap-3">
           <div>
-            <label htmlFor={`${id}-days`} className="block text-sm font-medium">
+            <label htmlFor={`${id}-days`} className="block text-small font-medium">
               Link expires after
             </label>
             <select
               id={`${id}-days`}
               value={days}
               onChange={(e) => setDays(Number(e.target.value) as 1 | 7 | 30)}
-              className="mt-1 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+              className="mt-1 rounded-md border border-border-strong bg-surface px-3 py-2 text-small"
             >
               <option value={1}>1 day</option>
               <option value={7}>7 days</option>
@@ -69,11 +69,11 @@ export function ShareDialog({ meetingId, onClose }: { meetingId: string; onClose
           </Button>
         </div>
         {link && (
-          <div className="mt-3 rounded-md border border-slate-200 bg-slate-50 p-3">
-            <label htmlFor={`${id}-link`} className="block text-sm font-medium">
+          <div className="mt-3 rounded-md border border-border bg-sunken p-3">
+            <label htmlFor={`${id}-link`} className="block text-small font-medium">
               Share link
             </label>
-            <input id={`${id}-link`} readOnly value={link} onFocus={(e) => e.currentTarget.select()} className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm" />
+            <input id={`${id}-link`} readOnly value={link} onFocus={(e) => e.currentTarget.select()} className="mt-1 block w-full rounded-md border border-border-strong px-3 py-2 text-small" />
             <Button
               variant="secondary"
               className="mt-2"
@@ -81,15 +81,15 @@ export function ShareDialog({ meetingId, onClose }: { meetingId: string; onClose
             >
               Copy link
             </Button>
-            <span role="status" aria-live="polite" className="ml-2 text-sm">
+            <span role="status" aria-live="polite" className="ml-2 text-small">
               {copied ? 'Link copied' : ''}
             </span>
           </div>
         )}
         {(links.data?.length ?? 0) > 0 && (
           <>
-            <h3 className="mt-4 text-sm font-semibold">Active links</h3>
-            <ul className="mt-1 divide-y divide-slate-100 text-sm">
+            <h3 className="mt-4 text-small font-semibold">Active links</h3>
+            <ul className="mt-1 divide-y divide-border text-small">
               {links.data!.map((l) => (
                 <li key={l.id} className="flex items-center justify-between py-2">
                   <span>Expires {formatDate(l.expires_at.slice(0, 10))}</span>

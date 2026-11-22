@@ -171,7 +171,7 @@ export function NewMeetingPage() {
 
   return (
     <section aria-labelledby="new-title" className="max-w-2xl">
-      <h1 id="new-title" className="text-2xl font-semibold">
+      <h1 id="new-title" className="text-title font-semibold">
         New meeting
       </h1>
       <form onSubmit={handleSubmit((v) => upload.mutate(v))} noValidate className="mt-6 space-y-5">
@@ -192,7 +192,7 @@ export function NewMeetingPage() {
         />
         {(workspaces.data?.length ?? 0) > 0 && (
           <div>
-            <label htmlFor="meeting-space" className="block text-sm font-medium text-slate-800">
+            <label htmlFor="meeting-space" className="block text-small font-medium text-text">
               Space
             </label>
             <select
@@ -200,7 +200,7 @@ export function NewMeetingPage() {
               value={space}
               onChange={(e) => setSpace(e.target.value)}
               aria-describedby="meeting-space-hint"
-              className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+              className="mt-1 block w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-small"
             >
               <option value="">Personal (only you)</option>
               {workspaces.data!.map((w) => (
@@ -209,13 +209,13 @@ export function NewMeetingPage() {
                 </option>
               ))}
             </select>
-            <p id="meeting-space-hint" className="mt-1 text-xs text-muted">
+            <p id="meeting-space-hint" className="mt-1 text-caption text-muted">
               Workspace members can read the meeting; only you can edit it.
             </p>
           </div>
         )}
         <div>
-          <label htmlFor="meeting-template" className="block text-sm font-medium text-slate-800">
+          <label htmlFor="meeting-template" className="block text-small font-medium text-text">
             Meeting Template
           </label>
           <select
@@ -223,7 +223,7 @@ export function NewMeetingPage() {
             value={template}
             onChange={(e) => setTemplate(e.target.value)}
             aria-describedby="meeting-template-hint"
-            className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+            className="mt-1 block w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-small"
           >
             {TEMPLATES.map((t) => (
               <option key={t.value} value={t.value}>
@@ -231,7 +231,7 @@ export function NewMeetingPage() {
               </option>
             ))}
           </select>
-          <p id="meeting-template-hint" className="mt-1 text-xs text-muted">
+          <p id="meeting-template-hint" className="mt-1 text-caption text-muted">
             {TEMPLATES.find((t) => t.value === template)?.desc}
           </p>
         </div>
@@ -243,13 +243,13 @@ export function NewMeetingPage() {
         />
 
         <fieldset>
-          <legend className="text-sm font-medium text-slate-800">Input type</legend>
-          <div className="mt-1 inline-flex rounded-md border border-slate-300 bg-white p-1" role="radiogroup">
+          <legend className="text-small font-medium text-text">Input type</legend>
+          <div className="mt-1 inline-flex rounded-md border border-border-strong bg-surface p-1" role="radiogroup">
             {SOURCES.map((s) => (
               <label
                 key={s.value}
-                className={`cursor-pointer rounded px-3 py-1.5 text-sm has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-indigo-600 ${
-                  source === s.value ? 'bg-indigo-600 text-white' : 'text-slate-700 hover:bg-slate-100'
+                className={`cursor-pointer rounded-sm px-3 py-1.5 text-small has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent ${
+                  source === s.value ? 'bg-accent text-on-accent' : 'text-text hover:bg-sunken'
                 }`}
               >
                 <input
@@ -268,7 +268,7 @@ export function NewMeetingPage() {
 
         {source === 'pasted_text' ? (
           <div>
-            <label htmlFor="paste" className="block text-sm font-medium text-slate-800">
+            <label htmlFor="paste" className="block text-small font-medium text-text">
               Transcript text
             </label>
             <textarea
@@ -277,14 +277,14 @@ export function NewMeetingPage() {
               aria-describedby="paste-hint"
               aria-invalid={errors.text ? true : undefined}
               placeholder={'Priya: Let’s start.\nRavi: I’ll send the API spec by Friday.'}
-              className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-sm"
+              className="mt-1 block w-full rounded-md border border-border-strong bg-surface px-3 py-2 font-mono text-small"
               {...register('text')}
             />
-            <p id="paste-hint" className="mt-1 text-xs text-muted">
+            <p id="paste-hint" className="mt-1 text-caption text-muted">
               One line per speaker turn, optionally starting with “Name:”. Up to{' '}
               {LIMITS.transcriptChars.toLocaleString('en-IN')} characters.
             </p>
-            {errors.text && <p className="mt-1 text-sm text-red-700">⚠ {errors.text.message}</p>}
+            {errors.text && <p className="mt-1 text-small text-danger">⚠ {errors.text.message}</p>}
           </div>
         ) : (
           <div>
@@ -295,12 +295,12 @@ export function NewMeetingPage() {
               }}
               onDragLeave={() => setDragging(false)}
               onDrop={onDrop}
-              className={`rounded-xl border-2 border-dashed p-6 text-center ${
-                dragging ? 'border-indigo-500 bg-indigo-50' : 'border-slate-300 bg-white'
+              className={`rounded-lg border-2 border-dashed p-6 text-center ${
+                dragging ? 'border-accent bg-accent/10' : 'border-border-strong bg-surface'
               }`}
             >
-              <p className="text-sm text-slate-700">Drag and drop a file here, or</p>
-              <label className="mt-2 inline-block cursor-pointer rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium hover:bg-slate-50 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-indigo-600">
+              <p className="text-small text-text">Drag and drop a file here, or</p>
+              <label className="mt-2 inline-block cursor-pointer rounded-md border border-border-strong bg-surface px-4 py-2 text-small font-medium hover:bg-sunken has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent">
                 Browse files
                 <input
                   ref={fileInput}
@@ -311,17 +311,17 @@ export function NewMeetingPage() {
                   onChange={(e) => void chooseFile(e.target.files?.[0] ?? null)}
                 />
               </label>
-              <p id="file-limits" className="mt-2 text-xs text-muted">
+              <p id="file-limits" className="mt-2 text-caption text-muted">
                 {limitsText}
               </p>
               {file && (
-                <p className="mt-3 text-sm text-slate-800" role="status">
+                <p className="mt-3 text-small text-text" role="status">
                   <span aria-hidden="true">✓ </span>Selected: {file.name}
                 </p>
               )}
             </div>
             {fileError && (
-              <p className="mt-2 text-sm text-red-700" role="alert">
+              <p className="mt-2 text-small text-danger" role="alert">
                 <span aria-hidden="true">⚠ </span>
                 {fileError}
               </p>
@@ -336,7 +336,7 @@ export function NewMeetingPage() {
 
         {(source === 'audio' || source === 'video') && (
           <div>
-            <label htmlFor="terms" className="block text-sm font-medium text-slate-800">
+            <label htmlFor="terms" className="block text-small font-medium text-text">
               Names and terms (optional)
             </label>
             <textarea
@@ -345,13 +345,13 @@ export function NewMeetingPage() {
               aria-describedby="terms-hint"
               aria-invalid={errors.terms ? true : undefined}
               placeholder={'Supabase, FastAPI\nAnita Menon'}
-              className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+              className="mt-1 block w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-small"
               {...register('terms')}
             />
-            <p id="terms-hint" className="mt-1 text-xs text-muted">
+            <p id="terms-hint" className="mt-1 text-caption text-muted">
               {TERMS_HELP} One per line or separated by commas.
             </p>
-            {errors.terms && <p className="mt-1 text-sm text-red-700">⚠ {errors.terms.message}</p>}
+            {errors.terms && <p className="mt-1 text-small text-danger">⚠ {errors.terms.message}</p>}
           </div>
         )}
 
@@ -366,11 +366,11 @@ export function NewMeetingPage() {
 
         {progress !== null && (
           <div>
-            <div className="flex justify-between text-sm text-slate-700">
+            <div className="flex justify-between text-small text-text">
               <span>Uploading…</span>
               <span>{progress}%</span>
             </div>
-            <progress className="mt-1 h-2 w-full accent-indigo-600" value={progress} max={100} aria-label="Upload progress">
+            <progress className="mt-1 h-2 w-full accent-accent" value={progress} max={100} aria-label="Upload progress">
               {progress}%
             </progress>
           </div>

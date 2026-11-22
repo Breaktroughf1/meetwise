@@ -15,8 +15,8 @@ export function RemindersSection({ profile }: { profile: Profile }) {
     },
   })
   return (
-    <section aria-labelledby="reminders-title" className="rounded-xl border border-slate-200 bg-white p-5">
-      <h2 id="reminders-title" className="text-lg font-semibold">
+    <section aria-labelledby="reminders-title" className="rounded-lg border border-border bg-surface p-5">
+      <h2 id="reminders-title" className="text-heading font-semibold">
         Email reminders
       </h2>
       <div className="mt-3">
@@ -31,7 +31,7 @@ export function RemindersSection({ profile }: { profile: Profile }) {
         />
       </div>
       {saved && (
-        <p role="status" className="mt-2 text-sm text-emerald-800">
+        <p role="status" className="mt-2 text-small text-success">
           <span aria-hidden="true">✓ </span>Saved
         </p>
       )}

@@ -83,11 +83,11 @@ export function TwoStepSection() {
   }
 
   return (
-    <section aria-labelledby="mfa-title" className="rounded-xl border border-slate-200 bg-white p-5">
-      <h2 id="mfa-title" className="text-lg font-semibold">
+    <section aria-labelledby="mfa-title" className="rounded-lg border border-border bg-surface p-5">
+      <h2 id="mfa-title" className="text-heading font-semibold">
         Two-step verification
       </h2>
-      <p className="mt-1 text-sm text-slate-600">
+      <p className="mt-1 text-small text-muted">
         Ask for a 6-digit code from an authenticator app (for example Google Authenticator, Microsoft
         Authenticator or 1Password) when you sign in.
       </p>
@@ -95,10 +95,10 @@ export function TwoStepSection() {
         {notice && <Alert kind="info">{notice}</Alert>}
         {error && <Alert kind="error">{error}</Alert>}
         {factors.isPending ? (
-          <p className="text-sm text-slate-600">Loading…</p>
+          <p className="text-small text-muted">Loading…</p>
         ) : verified ? (
           <>
-            <p className="text-sm">
+            <p className="text-small">
               <span aria-hidden="true">✓ </span>Status: <strong>On</strong>
             </p>
             <Button variant="secondary" disabled={busy} onClick={() => void turnOff()}>
@@ -107,11 +107,11 @@ export function TwoStepSection() {
           </>
         ) : enrollment ? (
           <form onSubmit={(e) => void confirm(e)} className="space-y-3">
-            <p className="text-sm">1. Scan this QR code with your authenticator app.</p>
-            <img src={enrollment.qr} alt="QR code for your authenticator app" className="h-44 w-44 rounded border" />
-            <p className="text-sm">
+            <p className="text-small">1. Scan this QR code with your authenticator app.</p>
+            <img src={enrollment.qr} alt="QR code for your authenticator app" className="h-44 w-44 rounded-sm border" />
+            <p className="text-small">
               Can't scan it? Enter this key instead:{' '}
-              <code className="break-all rounded bg-slate-100 px-1 py-0.5">{enrollment.secret}</code>
+              <code className="break-all rounded-sm bg-sunken px-1 py-0.5">{enrollment.secret}</code>
             </p>
             <TextField
               label="2. Enter the 6-digit code from the app"
@@ -132,7 +132,7 @@ export function TwoStepSection() {
           </form>
         ) : (
           <>
-            <p className="text-sm">Status: Off</p>
+            <p className="text-small">Status: Off</p>
             <Button disabled={busy} onClick={() => void start()}>
               Set up two-step verification
             </Button>

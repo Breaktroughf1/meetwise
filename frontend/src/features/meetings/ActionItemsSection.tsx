@@ -20,7 +20,7 @@ export function isOverdue(item: ActionItem, today = isoDate(new Date())): boolea
 
 export function OverdueBadge() {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-red-300 bg-red-50 px-2 py-0.5 text-xs font-medium text-red-800">
+    <span className="inline-flex items-center gap-1 rounded-full border border-danger/40 bg-danger-bg px-2 py-0.5 text-caption font-medium text-danger">
       <span aria-hidden="true">⏰</span>Overdue
     </span>
   )
@@ -37,7 +37,7 @@ export function DueCell({ item }: { item: ActionItem }) {
   if (item.due_date_text)
     return (
       <span>
-        <NotSpecified /> <span className="text-xs text-muted">(“{item.due_date_text}”)</span>
+        <NotSpecified /> <span className="text-caption text-muted">(“{item.due_date_text}”)</span>
       </span>
     )
   return <NotSpecified />
@@ -123,11 +123,11 @@ export function ActionItemsSection({
       )}
       {error && <Alert kind="error">{(error as Error).message}</Alert>}
       {items.length === 0 ? (
-        <p className="text-sm text-muted">No action items.</p>
+        <p className="text-small text-muted">No action items.</p>
       ) : (
         <div className="relative overflow-x-auto">
-          <table className="w-full min-w-[640px] text-left text-sm">
-            <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-muted">
+          <table className="w-full min-w-[640px] text-left text-small">
+            <thead className="border-b border-border text-caption uppercase tracking-wide text-muted">
               <tr>
                 <th scope="col" className="py-2 pr-3">Task</th>
                 <th scope="col" className="py-2 pr-3">Owner</th>
@@ -139,15 +139,15 @@ export function ActionItemsSection({
             </thead>
             <tbody>
               {items.map((item) => (
-                <tr key={item.id} className="border-b border-slate-100 align-top hover:bg-slate-50">
+                <tr key={item.id} className="border-b border-border align-top hover:bg-sunken">
                   <td className="py-2 pr-3">
                     {readOnly ? (
-                      <span className="font-medium text-slate-900">{item.task_text}</span>
+                      <span className="font-medium text-text">{item.task_text}</span>
                     ) : (
                       <button
                         type="button"
                         onClick={() => setEditing(item)}
-                        className="text-left font-medium text-slate-900 underline-offset-2 hover:underline"
+                        className="text-left font-medium text-text underline-offset-2 hover:underline"
                         aria-label={`Edit: ${item.task_text}`}
                       >
                         {item.task_text}
@@ -159,7 +159,7 @@ export function ActionItemsSection({
                           <button
                             type="button"
                             onClick={() => onSeekMedia(item.start_ms!)}
-                            className="rounded bg-indigo-50 px-1 py-0.5 font-mono text-[10px] font-semibold text-indigo-700 hover:bg-indigo-100"
+                            className="rounded-sm bg-accent/10 px-1 py-0.5 font-mono text-caption font-semibold text-accent hover:bg-accent/10"
                             title="Play recording at timestamp"
                             aria-label={`Play recording at ${mmss(item.start_ms)}`}
                           >
@@ -169,7 +169,7 @@ export function ActionItemsSection({
                         <button
                           type="button"
                           onClick={() => onOpenEvidence(item.segment_idx!)}
-                          className="block text-left text-xs italic text-muted hover:underline"
+                          className="block text-left text-caption italic text-muted hover:underline"
                         >
                           “{item.evidence}”
                         </button>

@@ -21,17 +21,17 @@ export function RetentionSection({ profile }: { profile: Profile }) {
     },
   })
   return (
-    <section aria-labelledby="retention-title" className="rounded-xl border border-slate-200 bg-white p-5">
-      <h2 id="retention-title" className="text-lg font-semibold">
+    <section aria-labelledby="retention-title" className="rounded-lg border border-border bg-surface p-5">
+      <h2 id="retention-title" className="text-heading font-semibold">
         Audio retention
       </h2>
       <fieldset className="mt-3">
-        <legend className="text-sm text-slate-700">
+        <legend className="text-small text-text">
           Delete recordings this long after they are processed. Transcripts and notes are kept.
         </legend>
         <div className="mt-2 space-y-2">
           {RETENTION_OPTIONS.map((o) => (
-            <label key={o.value} className="flex items-center gap-2 text-sm">
+            <label key={o.value} className="flex items-center gap-2 text-small">
               <input
                 type="radio"
                 name="retention"
@@ -49,7 +49,7 @@ export function RetentionSection({ profile }: { profile: Profile }) {
         </div>
       </fieldset>
       {saved && (
-        <p role="status" className="mt-2 text-sm text-emerald-800">
+        <p role="status" className="mt-2 text-small text-success">
           <span aria-hidden="true">✓ </span>Saved
         </p>
       )}

@@ -12,13 +12,13 @@ function StatCard({ label, value, icon, to }: { label: string; value: number; ic
   return (
     <Link
       to={to}
-      className="rounded-xl border border-slate-200 bg-white p-4 hover:border-indigo-300 hover:shadow-sm"
+      className="rounded-lg border border-border bg-surface p-4 hover:border-accent/40 hover:shadow-1"
     >
-      <p className="flex items-center gap-2 text-sm text-slate-600">
+      <p className="flex items-center gap-2 text-small text-muted">
         <span aria-hidden="true">{icon}</span>
         {label}
       </p>
-      <p className="mt-1 text-3xl font-semibold">{value}</p>
+      <p className="mt-1 text-display font-semibold">{value}</p>
     </Link>
   )
 }
@@ -33,7 +33,7 @@ export function DashboardPage() {
 
   return (
     <section aria-labelledby="dash-title" className="space-y-6">
-      <h1 id="dash-title" className="text-2xl font-semibold">
+      <h1 id="dash-title" className="text-title font-semibold">
         Dashboard
       </h1>
       {isLoading && <Spinner label="Loading dashboard" />}
@@ -47,13 +47,13 @@ export function DashboardPage() {
             <StatCard label="Overdue" value={data.overdue} icon="⏰" to="/tasks?due=overdue" />
           </div>
           <div>
-            <h2 className="mb-3 text-lg font-semibold">Recent meetings</h2>
+            <h2 className="mb-3 text-heading font-semibold">Recent meetings</h2>
             {data.recent.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center">
-                <p className="text-slate-600">No meetings yet.</p>
+              <div className="rounded-lg border border-dashed border-border-strong bg-surface p-10 text-center">
+                <p className="text-muted">No meetings yet.</p>
                 <Link
                   to="/meetings/new"
-                  className="mt-4 inline-block rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+                  className="mt-4 inline-block rounded-md bg-accent px-4 py-2 text-small font-medium text-on-accent hover:bg-accent"
                 >
                   Upload your first meeting
                 </Link>

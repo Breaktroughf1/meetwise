@@ -62,7 +62,7 @@ export function useAutosave<T>(save: (value: T) => Promise<unknown>, delay = AUT
 function SaveStatus({ state, error }: { state: SaveState; error: string | null }) {
   return (
     <>
-      <span role="status" aria-live="polite" className="text-xs text-slate-600">
+      <span role="status" aria-live="polite" className="text-caption text-muted">
         {state === 'saving' ? 'Saving…' : state === 'saved' ? 'All changes saved' : ''}
       </span>
       {state === 'error' && error && <Alert kind="error">{error}</Alert>}
@@ -157,16 +157,16 @@ export function OverviewEditor({ meeting }: { meeting: MeetingDetail }) {
             value={text}
             maxLength={3000}
             rows={6}
-            className="block w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+            className="block w-full rounded-md border border-border-strong px-3 py-2 text-small"
             onChange={(e) => {
               setText(e.target.value)
               if (e.target.value.trim()) ed.schedule(e.target.value)
             }}
           />
-          {!text.trim() && <p className="mt-1 text-sm text-red-700">{MESSAGES['E-GEN-03']}</p>}
+          {!text.trim() && <p className="mt-1 text-small text-danger">{MESSAGES['E-GEN-03']}</p>}
         </>
       ) : (
-        <p className="text-sm leading-6 whitespace-pre-line">{a.overview}</p>
+        <p className="text-small leading-6 whitespace-pre-line">{a.overview}</p>
       )}
       <SaveStatus state={ed.state} error={ed.error} />
     </div>
@@ -200,22 +200,22 @@ export function KeyPointsEditor({ meeting, view }: { meeting: MeetingDetail; vie
       {ed.editing ? (
         <div className="space-y-4">
           {draft.map((d, i) => (
-            <fieldset key={i} className="rounded-md border border-slate-200 p-3">
-              <legend className="px-1 text-xs text-slate-600">Topic {i + 1}</legend>
+            <fieldset key={i} className="rounded-md border border-border p-3">
+              <legend className="px-1 text-caption text-muted">Topic {i + 1}</legend>
               <TextField
                 label="Topic"
                 value={d.topic}
                 maxLength={150}
                 onChange={(e) => update(draft.map((x, j) => (j === i ? { ...x, topic: e.target.value } : x)))}
               />
-              <label className="mt-2 block text-sm font-medium text-slate-800" htmlFor={`kp-${i}`}>
+              <label className="mt-2 block text-small font-medium text-text" htmlFor={`kp-${i}`}>
                 Points (one per line, up to 5)
               </label>
               <textarea
                 id={`kp-${i}`}
                 value={d.points}
                 rows={4}
-                className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                className="mt-1 block w-full rounded-md border border-border-strong px-3 py-2 text-small"
                 onChange={(e) => update(draft.map((x, j) => (j === i ? { ...x, points: e.target.value } : x)))}
               />
               <Button variant="ghost" className="mt-2 px-3 py-1" onClick={() => update(draft.filter((_, j) => j !== i))}>
@@ -252,14 +252,14 @@ export function OpenQuestionsEditor({ meeting, view }: { meeting: MeetingDetail;
       }} onDone={() => void ed.done()} />
       {ed.editing ? (
         <>
-          <label htmlFor={id} className="block text-sm font-medium text-slate-800">
+          <label htmlFor={id} className="block text-small font-medium text-text">
             Open questions (one per line)
           </label>
           <textarea
             id={id}
             value={text}
             rows={5}
-            className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+            className="mt-1 block w-full rounded-md border border-border-strong px-3 py-2 text-small"
             onChange={(e) => {
               setText(e.target.value)
               ed.schedule(lines(e.target.value).slice(0, 30).map((q) => q.slice(0, 400)))

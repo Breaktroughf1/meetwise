@@ -11,11 +11,11 @@ import { DELETE_BODY, useDeleteMeeting } from './useDeleteMeeting'
 export function Snippet({ text }: { text: string }) {
   const parts = text.split(/(\u27e6[^\u27e7]*\u27e7)/)
   return (
-    <p className="mt-1 text-sm text-slate-700">
+    <p className="mt-1 text-small text-text">
       <span className="sr-only">Match: </span>
       {parts.map((part, i) =>
         part.startsWith('\u27e6') && part.endsWith('\u27e7') ? (
-          <mark key={i} className="rounded bg-yellow-200 px-0.5">
+          <mark key={i} className="rounded-sm bg-warning-bg px-0.5">
             {part.slice(1, -1)}
           </mark>
         ) : (
@@ -32,14 +32,14 @@ export function MeetingsList({ meetings, allowDelete = true }: { meetings: Meeti
   return (
     <>
       {remove.error && <Alert kind="error">{(remove.error as Error).message}</Alert>}
-      <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
+      <ul className="divide-y divide-border rounded-lg border border-border bg-surface">
         {meetings.map((m) => (
           <li key={m.id} className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
-              <Link to={`/meetings/${m.id}`} className="font-medium text-slate-900 hover:underline">
+              <Link to={`/meetings/${m.id}`} className="font-medium text-text hover:underline">
                 {m.title}
               </Link>
-              <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-600">
+              <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-muted">
                 <span>{formatDate(m.meeting_date)}</span>
                 <span>Duration {duration(m.duration_seconds)}</span>
                 <span>

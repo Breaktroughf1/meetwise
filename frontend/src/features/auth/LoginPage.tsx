@@ -111,7 +111,7 @@ export function LoginPage() {
           {...register('password')}
         />
         <Checkbox label="Keep me signed in on this device" {...register('keep')} />
-        <p className="-mt-2 text-xs text-slate-600">
+        <p className="-mt-2 text-caption text-muted">
           Leave unticked on shared computers: you are signed out when you close the tab or after 30
           minutes without activity.
         </p>
@@ -120,19 +120,19 @@ export function LoginPage() {
         </Button>
       </form>
       <GoogleSignIn />
-      <p className="mt-4 text-sm">
-        <Link to="/reset" className="font-medium text-indigo-700 underline">
+      <p className="mt-4 text-small">
+        <Link to="/reset" className="font-medium text-accent underline">
           Forgot password?
         </Link>
       </p>
-      <p className="mt-2 text-sm text-slate-600">
+      <p className="mt-2 text-small text-muted">
         New to MeetWise?{' '}
-        <Link to="/register" className="font-medium text-indigo-700 underline">
+        <Link to="/register" className="font-medium text-accent underline">
           Create an account
         </Link>
       </p>
-      <p className="mt-2 text-sm text-slate-600">
-        <Link to="/pricing" className="text-indigo-700 underline">
+      <p className="mt-2 text-small text-muted">
+        <Link to="/pricing" className="text-accent underline">
           Plans and pricing
         </Link>
       </p>

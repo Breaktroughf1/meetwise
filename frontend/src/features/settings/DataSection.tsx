@@ -15,11 +15,11 @@ export function DataSection() {
     },
   })
   return (
-    <section aria-labelledby="data-title" className="rounded-xl border border-slate-200 bg-white p-5">
-      <h2 id="data-title" className="text-lg font-semibold">
+    <section aria-labelledby="data-title" className="rounded-lg border border-border bg-surface p-5">
+      <h2 id="data-title" className="text-heading font-semibold">
         Download my data
       </h2>
-      <p className="mt-1 text-sm text-slate-600">
+      <p className="mt-1 text-small text-muted">
         A JSON file with your profile and every meeting you created: transcripts, notes, decisions, action items
         and feedback. Audio recordings are not included.
       </p>
@@ -36,7 +36,7 @@ export function DataSection() {
         </Button>
       </div>
       {done && (
-        <p role="status" className="mt-2 text-sm text-emerald-800">
+        <p role="status" className="mt-2 text-small text-success">
           <span aria-hidden="true">✓ </span>Downloaded
         </p>
       )}

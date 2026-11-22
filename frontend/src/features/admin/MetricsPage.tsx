@@ -9,10 +9,10 @@ const RANGES = [7, 30, 90, 180] as const
 
 function Tile({ label, value, detail }: { label: string; value: string; detail?: string }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4">
-      <p className="text-sm text-slate-600">{label}</p>
-      <p className="mt-1 text-3xl font-semibold tabular-nums">{value}</p>
-      {detail && <p className="mt-1 text-xs text-muted">{detail}</p>}
+    <div className="rounded-lg border border-border bg-surface p-4">
+      <p className="text-small text-muted">{label}</p>
+      <p className="mt-1 text-display font-semibold tabular-nums">{value}</p>
+      {detail && <p className="mt-1 text-caption text-muted">{detail}</p>}
     </div>
   )
 }
@@ -20,16 +20,16 @@ function Tile({ label, value, detail }: { label: string; value: string; detail?:
 function Counts({ title, rows }: { title: string; rows: Record<string, number> }) {
   const entries = Object.entries(rows).sort((x, y) => y[1] - x[1])
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-4">
-      <h2 className="text-base font-semibold">{title}</h2>
+    <section className="rounded-lg border border-border bg-surface p-4">
+      <h2 className="text-body font-semibold">{title}</h2>
       {entries.length === 0 ? (
-        <p className="mt-2 text-sm text-muted">No data yet.</p>
+        <p className="mt-2 text-small text-muted">No data yet.</p>
       ) : (
-        <table className="mt-2 w-full text-sm">
+        <table className="mt-2 w-full text-small">
           <tbody>
             {entries.map(([k, n]) => (
-              <tr key={k} className="border-t border-slate-100">
-                <th scope="row" className="py-1 text-left font-normal text-slate-700">
+              <tr key={k} className="border-t border-border">
+                <th scope="row" className="py-1 text-left font-normal text-text">
                   {k}
                 </th>
                 <td className="py-1 text-right tabular-nums">{n}</td>
@@ -66,11 +66,11 @@ function Dashboard({ m }: { m: Metrics }) {
         <Tile label="Waitlist" value={String(waitlistTotal)} detail="People who would pay (H4: 10 or more)" />
       </div>
 
-      <section className="overflow-x-auto rounded-xl border border-slate-200 bg-white p-4">
-        <h2 className="text-base font-semibold">By week</h2>
-        <table className="mt-2 w-full min-w-[40rem] text-sm">
+      <section className="overflow-x-auto rounded-lg border border-border bg-surface p-4">
+        <h2 className="text-body font-semibold">By week</h2>
+        <table className="mt-2 w-full min-w-[40rem] text-small">
           <thead>
-            <tr className="text-left text-slate-600">
+            <tr className="text-left text-muted">
               <th scope="col" className="py-1 font-medium">Week of</th>
               {['Active users', 'Sign-ups', 'Meetings', 'Completed', 'Failed', 'Notes viewed', 'Exports'].map((h) => (
                 <th key={h} scope="col" className="py-1 text-right font-medium">
@@ -81,7 +81,7 @@ function Dashboard({ m }: { m: Metrics }) {
           </thead>
           <tbody>
             {m.weekly.map((w) => (
-              <tr key={w.week} className="border-t border-slate-100 tabular-nums">
+              <tr key={w.week} className="border-t border-border tabular-nums">
                 <th scope="row" className="py-1 text-left font-normal">
                   {w.week}
                 </th>
@@ -135,15 +135,15 @@ export function MetricsPage() {
     <section aria-labelledby="metrics-title" className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 id="metrics-title" className="text-2xl font-semibold">
+          <h1 id="metrics-title" className="text-title font-semibold">
             Metrics
           </h1>
-          <p className="text-sm text-slate-600">Counts only, from events without meeting content.</p>
+          <p className="text-small text-muted">Counts only, from events without meeting content.</p>
         </div>
-        <label className="text-sm text-slate-800">
+        <label className="text-small text-text">
           Period{' '}
           <select
-            className="ml-1 rounded-md border border-slate-300 bg-white px-2 py-1"
+            className="ml-1 rounded-md border border-border-strong bg-surface px-2 py-1"
             value={days}
             onChange={(e) => setDays(Number(e.target.value) as (typeof RANGES)[number])}
           >

@@ -60,27 +60,27 @@ export function WorkspacePage() {
   return (
     <section aria-labelledby="ws-name" className="max-w-2xl space-y-5">
       <div>
-        <Link to="/workspaces" className="text-sm text-indigo-700 underline">
+        <Link to="/workspaces" className="text-small text-accent underline">
           All workspaces
         </Link>
-        <h1 id="ws-name" className="mt-1 text-2xl font-semibold break-words">
+        <h1 id="ws-name" className="mt-1 text-title font-semibold break-words">
           {w.name}
         </h1>
-        <p className="text-sm text-slate-600">
+        <p className="text-small text-muted">
           You are {admin ? 'an admin' : 'a member'}.{' '}
-          <Link to={`/meetings?space=${w.id}`} className="text-indigo-700 underline">
+          <Link to={`/meetings?space=${w.id}`} className="text-accent underline">
             Meetings in this workspace
           </Link>
         </p>
       </div>
 
-      <section aria-labelledby="members-title" className="rounded-xl border border-slate-200 bg-white p-5">
-        <h2 id="members-title" className="text-lg font-semibold">
+      <section aria-labelledby="members-title" className="rounded-lg border border-border bg-surface p-5">
+        <h2 id="members-title" className="text-heading font-semibold">
           Members ({w.members.length})
         </h2>
-        <ul className="mt-3 divide-y divide-slate-100">
+        <ul className="mt-3 divide-y divide-border">
           {w.members.map((m) => (
-            <li key={m.user_id} className="flex items-center justify-between gap-3 py-2 text-sm">
+            <li key={m.user_id} className="flex items-center justify-between gap-3 py-2 text-small">
               <span className="break-all">
                 {m.label}
                 {m.is_you && ' (you)'} · {m.role === 'admin' ? 'Admin' : 'Member'}
@@ -96,11 +96,11 @@ export function WorkspacePage() {
       </section>
 
       {admin && (
-        <section aria-labelledby="invite-title" className="rounded-xl border border-slate-200 bg-white p-5">
-          <h2 id="invite-title" className="text-lg font-semibold">
+        <section aria-labelledby="invite-title" className="rounded-lg border border-border bg-surface p-5">
+          <h2 id="invite-title" className="text-heading font-semibold">
             Invite people
           </h2>
-          <p className="mt-1 text-sm text-slate-700">{INVITE_HELP}</p>
+          <p className="mt-1 text-small text-text">{INVITE_HELP}</p>
           <form
             className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end"
             onSubmit={(e) => {
@@ -121,8 +121,8 @@ export function WorkspacePage() {
             </Button>
           </form>
           {link && (
-            <div className="mt-3 rounded-md border border-slate-200 bg-slate-50 p-3">
-              {emailedTo && <p className="mb-2 text-sm text-slate-700">We also emailed the link to {emailedTo}.</p>}
+            <div className="mt-3 rounded-md border border-border bg-sunken p-3">
+              {emailedTo && <p className="mb-2 text-small text-text">We also emailed the link to {emailedTo}.</p>}
               <TextField label="Invitation link" value={link} readOnly onFocus={(e) => e.currentTarget.select()} />
               <Button
                 variant="secondary"
@@ -133,17 +133,17 @@ export function WorkspacePage() {
               >
                 Copy link
               </Button>
-              <span role="status" aria-live="polite" className="ml-2 text-sm text-slate-700">
+              <span role="status" aria-live="polite" className="ml-2 text-small text-text">
                 {copied ? 'Link copied' : ''}
               </span>
             </div>
           )}
           {w.invites.length > 0 && (
             <>
-              <h3 className="mt-4 text-sm font-semibold">Open invitations</h3>
-              <ul className="mt-2 divide-y divide-slate-100">
+              <h3 className="mt-4 text-small font-semibold">Open invitations</h3>
+              <ul className="mt-2 divide-y divide-border">
                 {w.invites.map((i) => (
-                  <li key={i.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                  <li key={i.id} className="flex items-center justify-between gap-3 py-2 text-small">
                     <span className="break-all">
                       {i.email} · expires {formatDate(i.expires_at.slice(0, 10))}
                     </span>

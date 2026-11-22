@@ -23,34 +23,34 @@ export function SharedNotesPage() {
   }, [])
   return (
     <main className="mx-auto max-w-3xl space-y-4 p-6">
-      <p className="text-sm font-semibold text-indigo-700">MeetWise · shared notes (read only)</p>
+      <p className="text-small font-semibold text-accent">MeetWise · shared notes (read only)</p>
       {notes.isLoading && <Spinner label="Loading notes" />}
-      {notes.error && <p className="text-slate-700">{SHARED_UNAVAILABLE}</p>}
+      {notes.error && <p className="text-text">{SHARED_UNAVAILABLE}</p>}
       {notes.data && (
         <article aria-labelledby="shared-title" className="space-y-5">
           <header>
-            <h1 id="shared-title" className="text-2xl font-semibold break-words">
+            <h1 id="shared-title" className="text-title font-semibold break-words">
               {notes.data.title}
             </h1>
-            <p className="text-sm text-slate-600">
+            <p className="text-small text-muted">
               {formatDate(notes.data.meeting_date)} · Duration {duration(notes.data.duration_seconds)} · Link expires{' '}
               {formatDate(notes.data.expires_at.slice(0, 10))}
             </p>
           </header>
-          <p role="note" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          <p role="note" className="rounded-md border border-warning/40 bg-warning-bg p-3 text-small text-warning">
             <span aria-hidden="true">⚠ </span>
             {SHARED_DISCLAIMER}
           </p>
           <section aria-labelledby="s-ov">
-            <h2 id="s-ov" className="text-lg font-semibold">Overview</h2>
-            <p className="mt-1 text-sm leading-6 whitespace-pre-line">{notes.data.overview}</p>
+            <h2 id="s-ov" className="text-heading font-semibold">Overview</h2>
+            <p className="mt-1 text-small leading-6 whitespace-pre-line">{notes.data.overview}</p>
           </section>
           <section aria-labelledby="s-kp">
-            <h2 id="s-kp" className="text-lg font-semibold">Key points</h2>
+            <h2 id="s-kp" className="text-heading font-semibold">Key points</h2>
             {notes.data.key_points.map((t, i) => (
               <div key={i} className="mt-2">
-                <h3 className="text-sm font-semibold">{t.topic}</h3>
-                <ul className="mt-1 list-disc pl-5 text-sm">
+                <h3 className="text-small font-semibold">{t.topic}</h3>
+                <ul className="mt-1 list-disc pl-5 text-small">
                   {t.points.map((p, j) => (
                     <li key={j}>{p}</li>
                   ))}
@@ -59,8 +59,8 @@ export function SharedNotesPage() {
             ))}
           </section>
           <section aria-labelledby="s-dec">
-            <h2 id="s-dec" className="text-lg font-semibold">Decisions</h2>
-            <ol className="mt-1 list-decimal pl-5 text-sm">
+            <h2 id="s-dec" className="text-heading font-semibold">Decisions</h2>
+            <ol className="mt-1 list-decimal pl-5 text-small">
               {notes.data.decisions.map((d, i) => (
                 <li key={i}>
                   {d.decision_text}
@@ -70,15 +70,15 @@ export function SharedNotesPage() {
             </ol>
           </section>
           <section aria-labelledby="s-tasks">
-            <h2 id="s-tasks" className="text-lg font-semibold">Action items</h2>
-            <ul className="mt-1 space-y-2 text-sm">
+            <h2 id="s-tasks" className="text-heading font-semibold">Action items</h2>
+            <ul className="mt-1 space-y-2 text-small">
               {notes.data.action_items.map((t, i) => (
                 <li key={i}>
                   <p className="font-medium">
                     {t.task_text}
                     {!t.confirmed && <span className="font-normal text-muted"> (unconfirmed)</span>}
                   </p>
-                  <p className="text-slate-700">
+                  <p className="text-text">
                     Owner: {t.owner ?? <NotSpecified />} · Due:{' '}
                     {t.due_date ? formatDate(t.due_date) : t.due_date_text ?? <NotSpecified />} ·{' '}
                     <TaskStatusText status={t.status} />
@@ -88,8 +88,8 @@ export function SharedNotesPage() {
             </ul>
           </section>
           <section aria-labelledby="s-q">
-            <h2 id="s-q" className="text-lg font-semibold">Open questions</h2>
-            <ul className="mt-1 list-disc pl-5 text-sm">
+            <h2 id="s-q" className="text-heading font-semibold">Open questions</h2>
+            <ul className="mt-1 list-disc pl-5 text-small">
               {notes.data.open_questions.map((q, i) => (
                 <li key={i}>{q}</li>
               ))}

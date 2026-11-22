@@ -26,7 +26,7 @@ function Highlighted({ text, query }: { text: string; query: string }) {
     <>
       {parts.map((p, k) =>
         p.hit ? (
-          <mark key={k} className="rounded bg-yellow-200 px-0.5">
+          <mark key={k} className="rounded-sm bg-warning-bg px-0.5">
             {p.s}
           </mark>
         ) : (
@@ -66,13 +66,13 @@ function RenameSpeakers({
   return (
     <form
       aria-label="Rename speakers"
-      className="mt-3 rounded-md border border-slate-200 bg-slate-50 p-3"
+      className="mt-3 rounded-md border border-border bg-sunken p-3"
       onSubmit={(e) => {
         e.preventDefault()
         save.mutate()
       }}
     >
-      <p className="text-sm text-slate-700">
+      <p className="text-small text-text">
         Names are shown in the transcript and used the next time the notes are regenerated.
       </p>
       <div className="mt-2 grid gap-3 sm:grid-cols-2">
@@ -167,7 +167,7 @@ export function TranscriptTab({
   return (
     <div>
       <div className="flex flex-wrap items-center gap-3">
-        <label htmlFor="transcript-search" className="text-sm font-medium">
+        <label htmlFor="transcript-search" className="text-small font-medium">
           Search transcript
         </label>
         <input
@@ -175,10 +175,10 @@ export function TranscriptTab({
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          className="w-64 max-w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm"
+          className="w-64 max-w-full rounded-md border border-border-strong px-3 py-1.5 text-small"
         />
         {query.trim() && (
-          <span className="text-sm text-slate-600" role="status">
+          <span className="text-small text-muted" role="status">
             {matches} {matches === 1 ? 'match' : 'matches'}
           </span>
         )}
@@ -224,7 +224,7 @@ export function TranscriptTab({
         <RenameSpeakers meetingId={meetingId} labels={labels} current={speakerNames} onDone={() => setRenaming(false)} />
       )}
       {editing && (
-        <p className="mt-2 text-sm text-slate-600">
+        <p className="mt-2 text-small text-muted">
           The original transcript is kept. Notes whose quotes no longer match are marked Needs review.
         </p>
       )}
@@ -247,12 +247,13 @@ export function TranscriptTab({
                 if (el) refs.current.set(s.idx, el)
               }}
               tabIndex={-1}
-              className={`grid grid-cols-[5rem_1fr] gap-2 rounded-md p-2 text-sm transition-all ${
+              data-highlighted={flash === s.idx || undefined}
+              className={`grid grid-cols-[5rem_1fr] gap-2 rounded-md p-2 text-small transition-all ${
                 flash === s.idx
-                  ? 'bg-yellow-100 ring-2 ring-yellow-400'
+                  ? 'bg-warning-bg ring-2 ring-warning'
                   : isPlayingThis
-                  ? 'bg-indigo-50 border-l-4 border-indigo-600 pl-3 shadow-sm'
-                  : 'hover:bg-slate-50'
+                  ? 'bg-accent/10 border-l-4 border-accent pl-3 shadow-1'
+                  : 'hover:bg-sunken'
               }`}
             >
               {onSeek && s.start_ms !== null && s.start_ms !== undefined ? (
@@ -261,16 +262,16 @@ export function TranscriptTab({
                   onClick={() => onSeek(s.start_ms!)}
                   title="Play from this timestamp"
                   aria-label={`Play from ${mmss(s.start_ms)}`}
-                  className="font-mono text-xs font-semibold text-indigo-600 hover:text-indigo-800 hover:underline text-left"
+                  className="font-mono text-caption font-semibold text-accent hover:text-accent hover:underline text-left"
                 >
                   ▶ {mmss(s.start_ms)}
                 </button>
               ) : (
-                <span className="font-mono text-xs text-muted">{mmss(s.start_ms)}</span>
+                <span className="font-mono text-caption text-muted">{mmss(s.start_ms)}</span>
               )}
             {editing ? (
               <div>
-                <label htmlFor={`seg-edit-${s.idx}`} className="text-xs font-semibold text-slate-700">
+                <label htmlFor={`seg-edit-${s.idx}`} className="text-caption font-semibold text-text">
                   {s.speaker ?? 'Unknown speaker'} at {mmss(s.start_ms)}
                 </label>
                 <textarea
@@ -279,7 +280,7 @@ export function TranscriptTab({
                   maxLength={5000}
                   rows={Math.min(6, Math.max(2, Math.ceil(s.text.length / 90)))}
                   onChange={(e) => setDraft({ ...draft, [s.idx]: e.target.value })}
-                  className="mt-1 block w-full rounded-md border border-slate-300 px-2 py-1 text-sm"
+                  className="mt-1 block w-full rounded-md border border-border-strong px-2 py-1 text-small"
                 />
               </div>
             ) : (

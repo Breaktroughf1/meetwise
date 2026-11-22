@@ -75,22 +75,22 @@ export function ActionItemDrawer({
   }
 
   return (
-    <div className="fixed inset-0 z-30 flex justify-end bg-slate-900/40" onClick={onClose}>
+    <div className="fixed inset-0 z-30 flex justify-end bg-scrim" onClick={onClose}>
       <div
         ref={panel}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         onClick={(e) => e.stopPropagation()}
-        className="h-full w-full max-w-md overflow-y-auto bg-white p-6 shadow-xl"
+        className="h-full w-full max-w-md overflow-y-auto bg-surface p-6 shadow-3"
       >
-        <h2 id={titleId} className="text-lg font-semibold">
+        <h2 id={titleId} className="text-heading font-semibold">
           {item ? 'Edit action item' : 'New action item'}
         </h2>
         <form onSubmit={submit} className="mt-4 space-y-4" noValidate>
           {error && <Alert kind="error">{error}</Alert>}
           <div>
-            <label htmlFor={`${titleId}-task`} className="block text-sm font-medium">
+            <label htmlFor={`${titleId}-task`} className="block text-small font-medium">
               Task
             </label>
             <textarea
@@ -100,9 +100,9 @@ export function ActionItemDrawer({
               rows={3}
               onChange={(e) => setTask(e.target.value)}
               aria-invalid={taskError ? true : undefined}
-              className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+              className="mt-1 block w-full rounded-md border border-border-strong px-3 py-2 text-small"
             />
-            {taskError && <p className="mt-1 text-sm text-red-700">⚠ {taskError}</p>}
+            {taskError && <p className="mt-1 text-small text-danger">⚠ {taskError}</p>}
           </div>
           <TextField
             label="Owner"
@@ -119,14 +119,14 @@ export function ActionItemDrawer({
           </datalist>
           {members && (
             <div>
-              <label htmlFor={linkId} className="block text-sm font-medium text-slate-800">
+              <label htmlFor={linkId} className="block text-small font-medium text-text">
                 Linked member
               </label>
               <select
                 id={linkId}
                 value={linked}
                 onChange={(e) => setLinked(e.target.value)}
-                className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+                className="mt-1 block w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-small"
                 aria-describedby={`${linkId}-hint`}
               >
                 <option value="">Not linked</option>
@@ -136,7 +136,7 @@ export function ActionItemDrawer({
                   </option>
                 ))}
               </select>
-              <p id={`${linkId}-hint`} className="mt-1 text-xs text-muted">
+              <p id={`${linkId}-hint`} className="mt-1 text-caption text-muted">
                 The linked member sees this task in My Tasks and can update its status.
               </p>
             </div>
@@ -153,15 +153,15 @@ export function ActionItemDrawer({
             }
           />
           {item?.due_date_text && (
-            <p className="text-sm text-slate-600">
+            <p className="text-small text-muted">
               Original wording: <span className="italic">“{item.due_date_text}”</span>
             </p>
           )}
           <fieldset>
-            <legend className="text-sm font-medium">Status</legend>
+            <legend className="text-small font-medium">Status</legend>
             <div className="mt-1 flex flex-wrap gap-4">
               {STATUSES.map((s) => (
-                <label key={s.value} className="flex items-center gap-2 text-sm">
+                <label key={s.value} className="flex items-center gap-2 text-small">
                   <input
                     type="radio"
                     name="status"
@@ -175,13 +175,13 @@ export function ActionItemDrawer({
             </div>
           </fieldset>
           {item?.evidence && (
-            <div className="text-sm text-slate-600">
-              <p className="font-medium text-slate-800">Evidence</p>
+            <div className="text-small text-muted">
+              <p className="font-medium text-text">Evidence</p>
               <p className="italic">“{item.evidence}”</p>
               {item.segment_idx !== null && onOpenEvidence && (
                 <button
                   type="button"
-                  className="mt-1 text-indigo-700 underline"
+                  className="mt-1 text-accent underline"
                   onClick={() => {
                     onClose()
                     onOpenEvidence(item.segment_idx!)

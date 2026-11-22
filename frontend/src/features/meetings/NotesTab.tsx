@@ -14,8 +14,8 @@ import {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   const id = `sec-${title.toLowerCase().replace(/\s+/g, '-')}`
   return (
-    <section aria-labelledby={id} className="rounded-xl border border-slate-200 bg-white p-5">
-      <h2 id={id} className="text-lg font-semibold">
+    <section aria-labelledby={id} className="rounded-lg border border-border bg-surface p-5">
+      <h2 id={id} className="text-heading font-semibold">
         {title}
       </h2>
       <div className="mt-3">{children}</div>
@@ -24,7 +24,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <p className="text-sm text-muted">{children}</p>
+  return <p className="text-small text-muted">{children}</p>
 }
 
 export function NotesTab({
@@ -51,8 +51,8 @@ export function NotesTab({
       <div className="space-y-3">
         {a.key_points.map((t, i) => (
           <div key={i}>
-            <h3 className="text-sm font-semibold">{t.topic}</h3>
-            <ul className="mt-1 list-disc space-y-1 pl-5 text-sm">
+            <h3 className="text-small font-semibold">{t.topic}</h3>
+            <ul className="mt-1 list-disc space-y-1 pl-5 text-small">
               {t.points.map((p, j) => (
                 <li key={j}>{p}</li>
               ))}
@@ -65,7 +65,7 @@ export function NotesTab({
     a.open_questions.length === 0 ? (
       <Empty>No open questions.</Empty>
     ) : (
-      <ul className="list-disc space-y-1 pl-5 text-sm">
+      <ul className="list-disc space-y-1 pl-5 text-small">
         {a.open_questions.map((q, i) => (
           <li key={i}>{q}</li>
         ))}
@@ -77,7 +77,7 @@ export function NotesTab({
         {editable ? (
           <OverviewEditor meeting={meeting} />
         ) : (
-          <p className="text-sm leading-6 whitespace-pre-line">{a.overview}</p>
+          <p className="text-small leading-6 whitespace-pre-line">{a.overview}</p>
         )}
       </Section>
 
@@ -93,7 +93,7 @@ export function NotesTab({
             {meeting.decisions.map((d) => (
               <li key={d.id} className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                 <div>
-                  <p className="text-sm font-medium">{d.decision_text}</p>
+                  <p className="text-small font-medium">{d.decision_text}</p>
                   <Evidence
                     quote={d.evidence}
                     segmentIdx={d.segment_idx}
@@ -125,9 +125,9 @@ export function NotesTab({
           ) : (
             <ul className="space-y-3">
               {meeting.action_items.map((t) => (
-                <li key={t.id} className="text-sm">
+                <li key={t.id} className="text-small">
                   <p className="font-medium">{t.task_text}</p>
-                  <p className="text-slate-700">
+                  <p className="text-text">
                     Owner: {t.owner ?? <NotSpecified />} · Due:{' '}
                     {t.due_date ? formatDate(t.due_date) : t.due_date_text ?? <NotSpecified />} ·{' '}
                     <TaskStatusText status={t.status} />

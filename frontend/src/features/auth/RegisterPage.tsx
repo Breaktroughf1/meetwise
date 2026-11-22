@@ -102,7 +102,7 @@ export function RegisterPage() {
           label={
             <>
               I have read the{' '}
-              <Link to="/privacy" target="_blank" rel="noopener noreferrer" className="text-indigo-700 underline">
+              <Link to="/privacy" target="_blank" rel="noopener noreferrer" className="text-accent underline">
                 Privacy Notice
               </Link>
             </>
@@ -110,9 +110,9 @@ export function RegisterPage() {
           error={errors.privacy?.message}
           {...register('privacy')}
         />
-        <p className="text-xs text-slate-600">
+        <p className="text-caption text-muted">
           By creating an account you agree to the{' '}
-          <Link to="/terms" target="_blank" rel="noopener noreferrer" className="text-indigo-700 underline">
+          <Link to="/terms" target="_blank" rel="noopener noreferrer" className="text-accent underline">
             Terms of use
           </Link>
           .
@@ -122,9 +122,9 @@ export function RegisterPage() {
         </Button>
       </form>
       <GoogleSignIn />
-      <p className="mt-4 text-sm text-slate-600">
+      <p className="mt-4 text-small text-muted">
         Already have an account?{' '}
-        <Link to="/login" className="font-medium text-indigo-700 underline">
+        <Link to="/login" className="font-medium text-accent underline">
           Sign in
         </Link>
       </p>

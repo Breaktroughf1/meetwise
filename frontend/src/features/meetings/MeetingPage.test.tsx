@@ -82,7 +82,7 @@ test('evidence link opens the transcript at that segment', async () => {
   await user.click(await screen.findByRole('button', { name: 'Go to transcript at 00:48' }))
   expect(screen.getByRole('tab', { name: 'Transcript' })).toHaveAttribute('aria-selected', 'true')
   const seg = await screen.findByText('Final answer: Supabase.')
-  expect(seg.closest('li')).toHaveClass('bg-yellow-100')
+  expect(seg.closest('li')).toHaveAttribute('data-highlighted', 'true')
 })
 
 test('transcript search highlights matches', async () => {

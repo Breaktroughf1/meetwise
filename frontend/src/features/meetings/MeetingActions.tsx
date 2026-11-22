@@ -93,7 +93,7 @@ export function MeetingActions({ meeting }: { meeting: MeetingDetail }) {
       </div>
       {error && <Alert kind="error">{(error as Error).message}</Alert>}
       {moving && workspaces.data && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/40 p-4" onClick={() => setMoving(false)}>
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-scrim p-4" onClick={() => setMoving(false)}>
           <form
             role="dialog"
             aria-modal="true"
@@ -104,13 +104,13 @@ export function MeetingActions({ meeting }: { meeting: MeetingDetail }) {
               e.preventDefault()
               move.mutate()
             }}
-            className="w-full max-w-sm rounded-xl bg-white p-5 shadow-xl"
+            className="w-full max-w-sm rounded-lg bg-surface p-5 shadow-3"
           >
-            <h2 id="move-title" className="text-lg font-semibold">
+            <h2 id="move-title" className="text-heading font-semibold">
               Move to a workspace?
             </h2>
-            <p className="mt-2 text-sm text-slate-700">{MOVE_BODY}</p>
-            <label htmlFor="move-target" className="mt-3 block text-sm font-medium">
+            <p className="mt-2 text-small text-text">{MOVE_BODY}</p>
+            <label htmlFor="move-target" className="mt-3 block text-small font-medium">
               Workspace
             </label>
             <select
@@ -118,7 +118,7 @@ export function MeetingActions({ meeting }: { meeting: MeetingDetail }) {
               autoFocus
               value={target}
               onChange={(e) => setTarget(e.target.value)}
-              className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+              className="mt-1 block w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-small"
             >
               {workspaces.data.map((w) => (
                 <option key={w.id} value={w.id}>

@@ -65,10 +65,10 @@ export function Recorder({ onRecorded }: { onRecorded: (file: File) => void }) {
   }
 
   return (
-    <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
+    <div className="rounded-md border border-border bg-sunken p-3">
       {state === 'recording' ? (
         <div className="flex flex-wrap items-center gap-3">
-          <span role="status" aria-live="polite" className="inline-flex items-center gap-2 text-sm font-medium text-red-800">
+          <span role="status" aria-live="polite" className="inline-flex items-center gap-2 text-small font-medium text-danger">
             <span aria-hidden="true">●</span> Recording {mmss(elapsed * 1000)}
           </span>
           <Button variant="secondary" onClick={() => recorder.current?.stop()}>
@@ -80,7 +80,7 @@ export function Recorder({ onRecorded }: { onRecorded: (file: File) => void }) {
           <Button variant="secondary" onClick={() => void start()}>
             <span aria-hidden="true">🎙</span> Record in the browser
           </Button>
-          <span className="text-xs text-slate-600">{RECORDING_HINT}</span>
+          <span className="text-caption text-muted">{RECORDING_HINT}</span>
         </div>
       )}
       {error && <Alert kind="error">{error}</Alert>}

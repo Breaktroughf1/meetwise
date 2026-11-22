@@ -16,10 +16,10 @@ export function AcceptInvitePage() {
   })
   return (
     <section aria-labelledby="invite-title" className="max-w-lg space-y-4">
-      <h1 id="invite-title" className="text-2xl font-semibold">
+      <h1 id="invite-title" className="text-title font-semibold">
         Join a workspace
       </h1>
-      <p className="text-sm text-slate-700">
+      <p className="text-small text-text">
         You were invited to a MeetWise workspace. Members can read its meetings and update the tasks
         linked to them.
       </p>

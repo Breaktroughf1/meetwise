@@ -13,12 +13,12 @@ export function UnsubscribePage() {
   const stop = useMutation({ mutationFn: () => unsubscribeReminders(params.get('u') ?? '', params.get('t') ?? '') })
   return (
     <main className="mx-auto max-w-md space-y-4 p-6">
-      <h1 className="text-2xl font-semibold">Reminder emails</h1>
+      <h1 className="text-title font-semibold">Reminder emails</h1>
       {stop.isSuccess ? (
         <p role="status">{UNSUBSCRIBED}</p>
       ) : (
         <>
-          <p className="text-sm text-slate-700">Stop the daily email about tasks due today or overdue?</p>
+          <p className="text-small text-text">Stop the daily email about tasks due today or overdue?</p>
           <Button onClick={() => stop.mutate()} disabled={stop.isPending}>
             Stop reminder emails
           </Button>

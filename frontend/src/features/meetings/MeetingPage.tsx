@@ -104,21 +104,21 @@ export function MeetingPage({ slots = {} }: { slots?: MeetingPageSlots }) {
     <article aria-labelledby="meeting-title" className="space-y-5">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 id="meeting-title" className="text-2xl font-semibold break-words">
+          <h1 id="meeting-title" className="text-title font-semibold break-words">
             {m.title}
           </h1>
-          <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-600">
+          <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-muted">
             <span>{formatDate(m.meeting_date)}</span>
             <span>Duration {duration(m.duration_seconds)}</span>
             {m.original_filename && <span className="break-all">{m.original_filename}</span>}
             <StatusBadge status={completed ? 'completed' : current.status} />
             {m.template && m.template !== 'general' && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700 capitalize">
+              <span className="inline-flex items-center gap-1 rounded-full border border-accent/40 bg-accent/10 px-2.5 py-0.5 text-caption font-medium text-accent capitalize">
                 ⚡ {m.template.replace(/_/g, ' ')}
               </span>
             )}
             {m.workspace_name && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+              <span className="inline-flex items-center gap-1 rounded-full bg-sunken px-2 py-0.5 text-caption font-medium text-text">
                 <span aria-hidden="true">◇</span>
                 {m.workspace_name}
                 {!m.is_owner && ' · read only'}
@@ -129,7 +129,7 @@ export function MeetingPage({ slots = {} }: { slots?: MeetingPageSlots }) {
         {slots.headerActions ? slots.headerActions(m) : <MeetingActions meeting={m} />}
       </header>
       {m.is_sample && (
-        <p role="note" className="rounded-md border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm text-indigo-900">
+        <p role="note" className="rounded-md border border-accent/40 bg-accent/10 px-3 py-2 text-small text-accent">
           <span aria-hidden="true">ⓘ </span>
           This is a sample meeting from a made-up script. Explore it, edit it or delete it whenever you like.
         </p>

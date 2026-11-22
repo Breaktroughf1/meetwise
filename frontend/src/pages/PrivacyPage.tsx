@@ -8,7 +8,7 @@ import { PRIVACY_NOTICE_VERSION, PROVIDER_NOTICE, PROVIDER_NOTICE_FREE } from '.
 function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section>
-      <h2 className="mt-6 text-lg font-semibold text-slate-900">{title}</h2>
+      <h2 className="mt-6 text-heading font-semibold text-text">{title}</h2>
       <div className="mt-2 space-y-2">{children}</div>
     </section>
   )
@@ -18,7 +18,7 @@ export function GrievanceContact() {
   return GRIEVANCE_EMAIL ? (
     <p>
       Grievance officer: {GRIEVANCE_NAME || 'MeetWise grievance officer'},{' '}
-      <a className="text-indigo-700 underline" href={`mailto:${GRIEVANCE_EMAIL}`}>
+      <a className="text-accent underline" href={`mailto:${GRIEVANCE_EMAIL}`}>
         {GRIEVANCE_EMAIL}
       </a>
       . We reply within 7 days and resolve within 90 days at the latest.
@@ -36,9 +36,9 @@ export function PrivacyPage() {
   const notice = health.data?.llm_tier === 'free' ? PROVIDER_NOTICE_FREE : PROVIDER_NOTICE
   return (
     <main className="mx-auto max-w-2xl p-6">
-      <h1 className="text-2xl font-semibold">Privacy Notice</h1>
-      <p className="mt-1 text-sm text-slate-600">Version {PRIVACY_NOTICE_VERSION} (draft, to be reviewed before launch)</p>
-      <div className="mt-2 text-sm leading-6 text-slate-700">
+      <h1 className="text-title font-semibold">Privacy Notice</h1>
+      <p className="mt-1 text-small text-muted">Version {PRIVACY_NOTICE_VERSION} (draft, to be reviewed before launch)</p>
+      <div className="mt-2 text-small leading-6 text-text">
         <Part title="What we collect">
           <p>
             Your email address and password (handled by our sign-in provider), your confirmation that you
@@ -99,7 +99,7 @@ export function PrivacyPage() {
         </Part>
         <p className="mt-6">
           See also the{' '}
-          <Link to="/terms" className="text-indigo-700 underline">
+          <Link to="/terms" className="text-accent underline">
             Terms of use
           </Link>
           .

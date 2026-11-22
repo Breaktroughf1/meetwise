@@ -64,7 +64,7 @@ export function FollowUpDialog({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/40 p-4"
+      className="fixed inset-0 z-40 flex items-center justify-center bg-scrim p-4"
       onClick={onClose}
     >
       <div
@@ -72,10 +72,10 @@ export function FollowUpDialog({
         aria-modal="true"
         aria-labelledby={`${id}-t`}
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[90vh] w-full max-w-2xl flex-col rounded-xl bg-white shadow-xl"
+        className="flex max-h-[90vh] w-full max-w-2xl flex-col rounded-lg bg-surface shadow-3"
       >
-        <div className="flex items-center justify-between border-b border-slate-200 p-4">
-          <h2 id={`${id}-t`} className="text-lg font-semibold">
+        <div className="flex items-center justify-between border-b border-border p-4">
+          <h2 id={`${id}-t`} className="text-heading font-semibold">
             Follow-Up Email Drafter
           </h2>
           <Button ref={closeRef} variant="ghost" onClick={onClose} aria-label="Close dialog">
@@ -83,7 +83,7 @@ export function FollowUpDialog({
           </Button>
         </div>
 
-        <div className="flex flex-col gap-3 border-b border-slate-200 p-4">
+        <div className="flex flex-col gap-3 border-b border-border p-4">
           <TextField
             label="Recipients (comma-separated emails)"
             value={recipientsInput}
@@ -108,23 +108,23 @@ export function FollowUpDialog({
           </div>
 
           {done && (
-            <p role="status" className="text-sm font-medium text-emerald-700">
+            <p role="status" className="text-small font-medium text-success">
               {done}
             </p>
           )}
           {error && <Alert kind="error">{(error as Error).message}</Alert>}
         </div>
 
-        <div className="overflow-y-auto bg-slate-50 p-4 font-sans text-sm">
+        <div className="overflow-y-auto bg-sunken p-4 font-sans text-small">
           {draft.isLoading && <p className="text-muted">Generating follow-up draft…</p>}
           {draft.data && (
             <div className="space-y-3">
-              <div className="rounded border border-slate-200 bg-white p-3">
-                <p className="font-semibold text-slate-800">
-                  Subject: <span className="font-normal text-slate-600">{draft.data.subject}</span>
+              <div className="rounded-sm border border-border bg-surface p-3">
+                <p className="font-semibold text-text">
+                  Subject: <span className="font-normal text-muted">{draft.data.subject}</span>
                 </p>
               </div>
-              <p className="whitespace-pre-wrap rounded border border-slate-200 bg-white p-4 shadow-sm">
+              <p className="whitespace-pre-wrap rounded-sm border border-border bg-surface p-4 shadow-1">
                 {draft.data.body_text}
               </p>
             </div>

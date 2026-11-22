@@ -68,23 +68,23 @@ export function ExportDialog({ meeting, onClose }: { meeting: MeetingDetail; onC
       }
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/40 p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-scrim p-4" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={`${id}-t`}
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[90vh] w-full max-w-3xl flex-col rounded-xl bg-white shadow-xl"
+        className="flex max-h-[90vh] w-full max-w-3xl flex-col rounded-lg bg-surface shadow-3"
       >
-        <div className="flex items-center justify-between border-b border-slate-200 p-4">
-          <h2 id={`${id}-t`} className="text-lg font-semibold">
+        <div className="flex items-center justify-between border-b border-border p-4">
+          <h2 id={`${id}-t`} className="text-heading font-semibold">
             Export notes
           </h2>
           <Button ref={closeRef} variant="ghost" onClick={onClose} aria-label="Close export">
             <span aria-hidden="true">✕</span>
           </Button>
         </div>
-        <div className="flex flex-col gap-3 border-b border-slate-200 p-4">
+        <div className="flex flex-col gap-3 border-b border-border p-4">
           <Checkbox
             label="Include unconfirmed items (marked “(unconfirmed)”)"
             checked={includeUnconfirmed}
@@ -110,12 +110,12 @@ export function ExportDialog({ meeting, onClose }: { meeting: MeetingDetail; onC
               <span aria-hidden="true">▲</span> Copy Linear Issues
             </Button>
           </div>
-          <span role="status" aria-live="polite" className="text-sm text-slate-700">
+          <span role="status" aria-live="polite" className="text-small text-text">
             {done}
           </span>
           {error && <Alert kind="error">{(error as Error).message}</Alert>}
         </div>
-        <div className="overflow-y-auto bg-slate-50 p-4" aria-label="Export preview" role="region">
+        <div className="overflow-y-auto bg-sunken p-4" aria-label="Export preview" role="region">
           <NotesTab meeting={preview} onOpenEvidence={() => undefined} />
         </div>
       </div>

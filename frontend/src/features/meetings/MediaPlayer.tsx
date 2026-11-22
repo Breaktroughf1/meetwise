@@ -128,7 +128,7 @@ export const MediaPlayer = forwardRef<MediaPlayerHandle, MediaPlayerProps>(funct
 
   if (loadError) {
     return (
-      <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+      <div className="rounded-lg border border-danger/40 bg-danger-bg p-3 text-small text-danger">
         Failed to load media: {loadError}
       </div>
     )
@@ -141,10 +141,10 @@ export const MediaPlayer = forwardRef<MediaPlayerHandle, MediaPlayerProps>(funct
   return (
     <div
       aria-label="Meeting media player"
-      className="sticky top-2 z-20 rounded-xl border border-slate-200 bg-white/95 p-3 shadow-md backdrop-blur-sm transition-all"
+      className="sticky top-2 z-20 rounded-lg border border-border bg-surface p-3 shadow-2 backdrop-blur-sm transition-all"
     >
       {isVideo && (
-        <div className="relative mb-3 overflow-hidden rounded-lg bg-black">
+        <div className="relative mb-3 overflow-hidden rounded-lg bg-text">
           {isVideoExpanded ? (
             <video
               ref={mediaRef as React.RefObject<HTMLVideoElement>}
@@ -173,7 +173,7 @@ export const MediaPlayer = forwardRef<MediaPlayerHandle, MediaPlayerProps>(funct
           <button
             type="button"
             onClick={() => setIsVideoExpanded((v) => !v)}
-            className="absolute top-2 right-2 rounded bg-black/60 px-2 py-1 text-xs font-medium text-white hover:bg-black/80"
+            className="absolute top-2 right-2 rounded-sm bg-text px-2 py-1 text-caption font-medium text-on-accent hover:bg-text"
             title={isVideoExpanded ? 'Collapse video' : 'Expand video'}
           >
             {isVideoExpanded ? 'Hide Video' : 'Show Video'}
@@ -195,45 +195,45 @@ export const MediaPlayer = forwardRef<MediaPlayerHandle, MediaPlayerProps>(funct
 
       {/* Scrubber progress slider */}
       <div className="flex items-center gap-3">
-        <span className="font-mono text-xs font-medium text-slate-600">{mmss(currentMs)}</span>
+        <span className="font-mono text-caption font-medium text-muted">{mmss(currentMs)}</span>
         <input
           type="range"
           min={0}
           max={durationMs || 100}
           value={currentMs}
           onChange={handleSeek}
-          className="h-2 flex-1 cursor-pointer appearance-none rounded-lg bg-slate-200 accent-indigo-600 focus:outline-none"
+          className="h-2 flex-1 cursor-pointer appearance-none rounded-lg bg-border accent-accent focus:outline-none"
           aria-label="Timeline scrubber"
         />
-        <span className="font-mono text-xs font-medium text-muted">{mmss(durationMs)}</span>
+        <span className="font-mono text-caption font-medium text-muted">{mmss(durationMs)}</span>
       </div>
 
       {/* Control bar */}
-      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 text-sm">
+      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2 text-small">
         <div className="flex items-center gap-2">
           {/* Skip -10s */}
           <button
             type="button"
             onClick={() => skip(-10)}
-            className="rounded p-1.5 text-slate-600 hover:bg-slate-100"
+            className="rounded-sm p-1.5 text-muted hover:bg-sunken"
             title="Rewind 10 seconds"
             aria-label="Rewind 10 seconds"
           >
-            <span className="text-xs font-semibold">↺ 10s</span>
+            <span className="text-caption font-semibold">↺ 10s</span>
           </button>
 
           {/* Play/Pause */}
           <button
             type="button"
             onClick={togglePlay}
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-indigo-600 text-white shadow hover:bg-indigo-700 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-accent text-on-accent shadow-1 hover:bg-accent focus:ring-2 focus:ring-accent focus:outline-none"
             title={isPlaying ? 'Pause' : 'Play'}
             aria-label={isPlaying ? 'Pause' : 'Play'}
           >
             {isPlaying ? (
-              <span className="text-sm font-bold">❚❚</span>
+              <span className="text-small font-bold">❚❚</span>
             ) : (
-              <span className="ml-0.5 text-sm font-bold">▶</span>
+              <span className="ml-0.5 text-small font-bold">▶</span>
             )}
           </button>
 
@@ -241,22 +241,22 @@ export const MediaPlayer = forwardRef<MediaPlayerHandle, MediaPlayerProps>(funct
           <button
             type="button"
             onClick={() => skip(10)}
-            className="rounded p-1.5 text-slate-600 hover:bg-slate-100"
+            className="rounded-sm p-1.5 text-muted hover:bg-sunken"
             title="Fast forward 10 seconds"
             aria-label="Fast forward 10 seconds"
           >
-            <span className="text-xs font-semibold">10s ↻</span>
+            <span className="text-caption font-semibold">10s ↻</span>
           </button>
 
           {/* Speed selector */}
-          <div className="ml-2 flex items-center gap-1 rounded-md bg-slate-100 p-0.5">
+          <div className="ml-2 flex items-center gap-1 rounded-md bg-sunken p-0.5">
             {[0.75, 1, 1.25, 1.5, 2].map((rate) => (
               <button
                 key={rate}
                 type="button"
                 onClick={() => handleRateChange(rate)}
-                className={`rounded px-1.5 py-0.5 text-xs font-medium transition-colors ${
-                  playbackRate === rate ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                className={`rounded-sm px-1.5 py-0.5 text-caption font-medium transition-colors ${
+                  playbackRate === rate ? 'bg-surface text-accent shadow-1' : 'text-muted hover:text-text'
                 }`}
               >
                 {rate}x
@@ -270,7 +270,7 @@ export const MediaPlayer = forwardRef<MediaPlayerHandle, MediaPlayerProps>(funct
           <button
             type="button"
             onClick={toggleMute}
-            className="p-1 text-slate-600 hover:text-slate-900"
+            className="p-1 text-muted hover:text-text"
             aria-label={isMuted ? 'Unmute' : 'Mute'}
           >
             {isMuted || volume === 0 ? '🔇' : '🔊'}
@@ -282,7 +282,7 @@ export const MediaPlayer = forwardRef<MediaPlayerHandle, MediaPlayerProps>(funct
             step={0.05}
             value={isMuted ? 0 : volume}
             onChange={(e) => handleVolumeChange(Number(e.target.value))}
-            className="h-1.5 w-16 cursor-pointer appearance-none rounded-lg bg-slate-200 accent-indigo-600"
+            className="h-1.5 w-16 cursor-pointer appearance-none rounded-lg bg-border accent-accent"
             aria-label="Volume slider"
           />
         </div>

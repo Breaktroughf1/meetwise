@@ -30,7 +30,7 @@ export function ParticipantsInput({
 
   return (
     <div>
-      <label htmlFor={id} className="block text-sm font-medium text-slate-800">
+      <label htmlFor={id} className="block text-small font-medium text-text">
         Participants <span className="font-normal text-muted">(optional, up to {MAX})</span>
       </label>
       <div className="mt-1 flex gap-2">
@@ -42,7 +42,7 @@ export function ParticipantsInput({
           onKeyDown={onKeyDown}
           placeholder="Type a name and press Enter"
           disabled={value.length >= MAX}
-          className="block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+          className="block w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-small"
         />
         <Button variant="secondary" onClick={add} disabled={!draft.trim() || value.length >= MAX}>
           Add
@@ -53,13 +53,13 @@ export function ParticipantsInput({
           {value.map((name) => (
             <li
               key={name}
-              className="flex items-center gap-1 rounded-full bg-slate-100 py-1 pl-3 pr-1 text-sm"
+              className="flex items-center gap-1 rounded-full bg-sunken py-1 pl-3 pr-1 text-small"
             >
               {name}
               <button
                 type="button"
                 onClick={() => onChange(value.filter((n) => n !== name))}
-                className="rounded-full px-2 text-slate-600 hover:bg-slate-200"
+                className="rounded-full px-2 text-muted hover:bg-border"
                 aria-label={`Remove ${name}`}
               >
                 ×

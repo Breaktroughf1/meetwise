@@ -43,8 +43,8 @@ export function ProcessingView({
   )
 
   return (
-    <section aria-labelledby="proc-title" className="rounded-xl border border-slate-200 bg-white p-5">
-      <h2 id="proc-title" className="text-lg font-semibold">
+    <section aria-labelledby="proc-title" className="rounded-lg border border-border bg-surface p-5">
+      <h2 id="proc-title" className="text-heading font-semibold">
         {status.status === 'failed' ? 'Processing failed' : 'Processing your meeting'}
       </h2>
       <ol className="mt-4 flex flex-col gap-3 sm:flex-row sm:gap-6" aria-label="Processing steps">
@@ -58,8 +58,8 @@ export function ProcessingView({
             <li
               key={step.key}
               aria-current={active ? 'step' : undefined}
-              className={`flex items-center gap-2 text-sm ${
-                failedHere ? 'text-red-700' : done ? 'text-emerald-700' : active ? 'font-semibold text-indigo-700' : 'text-muted'
+              className={`flex items-center gap-2 text-small ${
+                failedHere ? 'text-danger' : done ? 'text-success' : active ? 'font-semibold text-accent' : 'text-muted'
               }`}
             >
               <span aria-hidden="true" className={active ? 'animate-pulse' : ''}>
@@ -72,7 +72,7 @@ export function ProcessingView({
         })}
       </ol>
       {status.status !== 'failed' ? (
-        <p className="mt-4 text-sm text-slate-600" role="status" aria-live="polite">
+        <p className="mt-4 text-small text-muted" role="status" aria-live="polite">
           Elapsed {elapsed}. This page updates automatically.
         </p>
       ) : (

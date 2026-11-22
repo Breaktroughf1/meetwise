@@ -17,8 +17,8 @@ export function WelcomePage() {
   })
   return (
     <main className="mx-auto max-w-md space-y-4 p-6">
-      <h1 className="text-2xl font-semibold">Welcome to MeetWise</h1>
-      <p className="text-sm text-slate-700">{message('E-AUTH-09')}</p>
+      <h1 className="text-title font-semibold">Welcome to MeetWise</h1>
+      <p className="text-small text-text">{message('E-AUTH-09')}</p>
       <form
         className="space-y-3"
         onSubmit={(e) => {
@@ -31,7 +31,7 @@ export function WelcomePage() {
           label={
             <>
               I have read the{' '}
-              <Link to="/privacy" target="_blank" rel="noopener noreferrer" className="text-indigo-700 underline">
+              <Link to="/privacy" target="_blank" rel="noopener noreferrer" className="text-accent underline">
                 Privacy Notice
               </Link>
             </>

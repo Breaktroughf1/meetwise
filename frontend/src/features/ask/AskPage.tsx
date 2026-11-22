@@ -11,15 +11,15 @@ function HitList({ hits, label }: { hits: SearchHit[]; label: string }) {
   return (
     <ul aria-label={label} className="mt-2 space-y-2">
       {hits.map((h) => (
-        <li key={`${h.meeting_id}-${h.segment_idx}`} className="rounded-md border border-slate-200 bg-white p-3 text-sm">
-          <Link to={`/meetings/${h.meeting_id}`} className="font-medium text-indigo-700 underline">
+        <li key={`${h.meeting_id}-${h.segment_idx}`} className="rounded-md border border-border bg-surface p-3 text-small">
+          <Link to={`/meetings/${h.meeting_id}`} className="font-medium text-accent underline">
             {h.title}
           </Link>
-          <span className="text-slate-600">
+          <span className="text-muted">
             {' '}
             · {formatDate(h.meeting_date)} · {mmss(h.start_ms)}
           </span>
-          <p className="mt-1 text-slate-800">
+          <p className="mt-1 text-text">
             {h.speaker && <span className="font-semibold">{h.speaker}: </span>}
             {h.text}
           </p>
@@ -38,14 +38,14 @@ export function AskPage() {
   const search = useMutation({ mutationFn: () => semanticSearch(q.trim()) })
   return (
     <section aria-labelledby="ask-title" className="max-w-3xl space-y-6">
-      <h1 id="ask-title" className="text-2xl font-semibold">
+      <h1 id="ask-title" className="text-title font-semibold">
         Ask your meetings
       </h1>
-      <section aria-labelledby="question-title" className="rounded-xl border border-slate-200 bg-white p-5">
-        <h2 id="question-title" className="text-lg font-semibold">
+      <section aria-labelledby="question-title" className="rounded-lg border border-border bg-surface p-5">
+        <h2 id="question-title" className="text-heading font-semibold">
           Ask a question
         </h2>
-        <p className="mt-1 text-sm text-slate-700">
+        <p className="mt-1 text-small text-text">
           Answers use only your meetings and show where they come from. AI answers can be wrong: check the sources.
         </p>
         <form
@@ -64,19 +64,19 @@ export function AskPage() {
           {ask.data &&
             (ask.data.found ? (
               <div className="mt-4">
-                <p className="whitespace-pre-line text-sm">{ask.data.answer}</p>
-                <h3 className="mt-3 text-sm font-semibold">Sources</h3>
+                <p className="whitespace-pre-line text-small">{ask.data.answer}</p>
+                <h3 className="mt-3 text-small font-semibold">Sources</h3>
                 <HitList hits={ask.data.citations} label="Sources" />
               </div>
             ) : (
-              <p className="mt-4 text-sm text-slate-700">{NOT_FOUND_ANSWER}</p>
+              <p className="mt-4 text-small text-text">{NOT_FOUND_ANSWER}</p>
             ))}
         </div>
         {ask.error && <Alert kind="error">{(ask.error as Error).message}</Alert>}
       </section>
 
-      <section aria-labelledby="moments-title" className="rounded-xl border border-slate-200 bg-white p-5">
-        <h2 id="moments-title" className="text-lg font-semibold">
+      <section aria-labelledby="moments-title" className="rounded-lg border border-border bg-surface p-5">
+        <h2 id="moments-title" className="text-heading font-semibold">
           Find moments by meaning
         </h2>
         <form
@@ -96,7 +96,7 @@ export function AskPage() {
             (search.data.items.length ? (
               <HitList hits={search.data.items} label="Matching moments" />
             ) : (
-              <p className="mt-3 text-sm text-slate-700">No matching moments.</p>
+              <p className="mt-3 text-small text-text">No matching moments.</p>
             ))}
         </div>
         {search.error && <Alert kind="error">{(search.error as Error).message}</Alert>}

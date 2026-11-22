@@ -12,15 +12,15 @@ export function PrintableNotes({ meeting: m }: { meeting: MeetingDetail }) {
   if (!a) return null
   const unconfirmed = ' (unconfirmed)'
   return (
-    <div aria-hidden="true" className="print-area hidden text-[11pt] leading-snug text-black print:block">
-      <h1 className="text-2xl font-bold">{m.title}</h1>
+    <div aria-hidden="true" className="print-area hidden text-[11pt] leading-snug text-text print:block">
+      <h1 className="text-title font-bold">{m.title}</h1>
       <p className="mt-1">
         <strong>Date:</strong> {m.meeting_date} · <strong>Duration:</strong> {duration(m.duration_seconds)} ·{' '}
         <strong>Participants:</strong> {m.participants.join(', ') || 'Not listed'}
       </p>
-      <h2 className="mt-4 text-lg font-bold">Overview</h2>
+      <h2 className="mt-4 text-heading font-bold">Overview</h2>
       <p>{a.overview}</p>
-      <h2 className="mt-4 text-lg font-bold">Key points</h2>
+      <h2 className="mt-4 text-heading font-bold">Key points</h2>
       {a.key_points.map((t, i) => (
         <div key={i} className="mt-2 break-inside-avoid">
           <h3 className="font-semibold">{t.topic}</h3>
@@ -31,7 +31,7 @@ export function PrintableNotes({ meeting: m }: { meeting: MeetingDetail }) {
           </ul>
         </div>
       ))}
-      <h2 className="mt-4 text-lg font-bold">Decisions</h2>
+      <h2 className="mt-4 text-heading font-bold">Decisions</h2>
       <ol className="list-decimal pl-5">
         {m.decisions.map((d) => (
           <li key={d.id} className="break-inside-avoid">
@@ -42,12 +42,12 @@ export function PrintableNotes({ meeting: m }: { meeting: MeetingDetail }) {
           </li>
         ))}
       </ol>
-      <h2 className="mt-4 text-lg font-bold">Action items</h2>
+      <h2 className="mt-4 text-heading font-bold">Action items</h2>
       <table className="mt-1 w-full border-collapse text-left">
         <thead>
           <tr>
             {['Task', 'Owner', 'Due', 'Status'].map((h) => (
-              <th key={h} className="border border-slate-400 px-2 py-1">
+              <th key={h} className="border border-border-strong px-2 py-1">
                 {h}
               </th>
             ))}
@@ -56,24 +56,24 @@ export function PrintableNotes({ meeting: m }: { meeting: MeetingDetail }) {
         <tbody>
           {m.action_items.map((t) => (
             <tr key={t.id} className="break-inside-avoid">
-              <td className="border border-slate-400 px-2 py-1">
+              <td className="border border-border-strong px-2 py-1">
                 {t.task_text}
                 {!t.confirmed && unconfirmed}
               </td>
-              <td className="border border-slate-400 px-2 py-1">{t.owner ?? 'Not specified'}</td>
-              <td className="border border-slate-400 px-2 py-1">{t.due_date ?? t.due_date_text ?? 'Not specified'}</td>
-              <td className="border border-slate-400 px-2 py-1">{taskStatusLabel(t.status)}</td>
+              <td className="border border-border-strong px-2 py-1">{t.owner ?? 'Not specified'}</td>
+              <td className="border border-border-strong px-2 py-1">{t.due_date ?? t.due_date_text ?? 'Not specified'}</td>
+              <td className="border border-border-strong px-2 py-1">{taskStatusLabel(t.status)}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      <h2 className="mt-4 text-lg font-bold">Open questions</h2>
+      <h2 className="mt-4 text-heading font-bold">Open questions</h2>
       <ul className="list-disc pl-5">
         {a.open_questions.map((q, i) => (
           <li key={i}>{q}</li>
         ))}
       </ul>
-      <hr className="my-4 border-slate-400" />
+      <hr className="my-4 border-border-strong" />
       <p className="text-[9pt] italic">{DISCLAIMER}</p>
     </div>
   )

@@ -19,8 +19,8 @@ export function FeedbackWidget({ meetingId }: { meetingId: string }) {
     },
   })
   return (
-    <section aria-labelledby="fb-title" className="rounded-xl border border-slate-200 bg-white p-5">
-      <h2 id="fb-title" className="text-lg font-semibold">
+    <section aria-labelledby="fb-title" className="rounded-lg border border-border bg-surface p-5">
+      <h2 id="fb-title" className="text-heading font-semibold">
         Were these notes useful?
       </h2>
       <div className="mt-2 flex gap-2" role="group" aria-label="Rate these notes">
@@ -46,14 +46,14 @@ export function FeedbackWidget({ meetingId }: { meetingId: string }) {
             send.mutate()
           }}
         >
-          <label htmlFor="fb-comment" className="block text-sm font-medium">
+          <label htmlFor="fb-comment" className="block text-small font-medium">
             Anything we should improve? (optional)
           </label>
-          <textarea id="fb-comment" value={comment} maxLength={1000} rows={2} onChange={(e) => setComment(e.target.value)} className="block w-full rounded-md border border-slate-300 px-3 py-2 text-sm" />
+          <textarea id="fb-comment" value={comment} maxLength={1000} rows={2} onChange={(e) => setComment(e.target.value)} className="block w-full rounded-md border border-border-strong px-3 py-2 text-small" />
           <Button type="submit" variant="secondary" disabled={send.isPending}>
             Send feedback
           </Button>
-          <span role="status" aria-live="polite" className="ml-2 text-sm text-emerald-800">
+          <span role="status" aria-live="polite" className="ml-2 text-small text-success">
             {sent ? 'Thanks for the feedback' : ''}
           </span>
         </form>

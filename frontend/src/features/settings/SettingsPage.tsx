@@ -56,15 +56,15 @@ export function SettingsPage() {
 
   return (
     <section aria-labelledby="settings-title" className="max-w-2xl space-y-6">
-      <h1 id="settings-title" className="text-2xl font-semibold">
+      <h1 id="settings-title" className="text-title font-semibold">
         Settings
       </h1>
 
-      <section aria-labelledby="profile-title" className="rounded-xl border border-slate-200 bg-white p-5">
-        <h2 id="profile-title" className="text-lg font-semibold">
+      <section aria-labelledby="profile-title" className="rounded-lg border border-border bg-surface p-5">
+        <h2 id="profile-title" className="text-heading font-semibold">
           Profile
         </h2>
-        <dl className="mt-3 grid grid-cols-[8rem_1fr] gap-y-2 text-sm">
+        <dl className="mt-3 grid grid-cols-[8rem_1fr] gap-y-2 text-small">
           <dt className="text-muted">Email</dt>
           <dd className="break-all">{profile.email ?? '—'}</dd>
           <dt className="text-muted">Member since</dt>
@@ -88,7 +88,7 @@ export function SettingsPage() {
           </Button>
         </form>
         {saved && (
-          <p role="status" className="mt-2 text-sm text-emerald-800">
+          <p role="status" className="mt-2 text-small text-success">
             <span aria-hidden="true">✓ </span>Saved
           </p>
         )}
@@ -103,44 +103,44 @@ export function SettingsPage() {
 
       <DataSection />
 
-      <section aria-labelledby="legal-title" className="rounded-xl border border-slate-200 bg-white p-5">
-        <h2 id="legal-title" className="text-lg font-semibold">
+      <section aria-labelledby="legal-title" className="rounded-lg border border-border bg-surface p-5">
+        <h2 id="legal-title" className="text-heading font-semibold">
           Privacy and terms
         </h2>
-        <ul className="mt-2 space-y-1 text-sm">
+        <ul className="mt-2 space-y-1 text-small">
           <li>
-            <Link to="/privacy" className="text-indigo-700 underline">
+            <Link to="/privacy" className="text-accent underline">
               Privacy Notice
             </Link>
           </li>
           <li>
-            <Link to="/terms" className="text-indigo-700 underline">
+            <Link to="/terms" className="text-accent underline">
               Terms of use
             </Link>
           </li>
           <li>
-            <Link to="/pricing" className="text-indigo-700 underline">
+            <Link to="/pricing" className="text-accent underline">
               Plans and pricing
             </Link>
           </li>
           {profile.is_admin && (
             <li>
-              <Link to="/admin/metrics" className="text-indigo-700 underline">
+              <Link to="/admin/metrics" className="text-accent underline">
                 Metrics (admins)
               </Link>
             </li>
           )}
         </ul>
-        <div className="mt-2 text-sm text-slate-700">
+        <div className="mt-2 text-small text-text">
           <GrievanceContact />
         </div>
       </section>
 
-      <section aria-labelledby="delete-title" className="rounded-xl border border-red-200 bg-white p-5">
-        <h2 id="delete-title" className="text-lg font-semibold text-red-800">
+      <section aria-labelledby="delete-title" className="rounded-lg border border-danger/40 bg-surface p-5">
+        <h2 id="delete-title" className="text-heading font-semibold text-danger">
           Delete account
         </h2>
-        <p className="mt-2 text-sm text-slate-700">
+        <p className="mt-2 text-small text-text">
           This permanently deletes your account and every meeting in it: recordings, transcripts, notes,
           decisions and tasks. It cannot be undone.
         </p>

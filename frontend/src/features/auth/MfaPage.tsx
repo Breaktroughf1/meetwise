@@ -60,10 +60,10 @@ export function MfaPage() {
           {busy ? 'Checking…' : 'Verify'}
         </Button>
       </form>
-      <p className="mt-4 text-sm">
+      <p className="mt-4 text-small">
         <button
           type="button"
-          className="font-medium text-indigo-700 underline"
+          className="font-medium text-accent underline"
           onClick={() => void signOut().then(() => navigate('/login', { replace: true }))}
         >
           Sign out
