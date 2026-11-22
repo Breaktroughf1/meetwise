@@ -1,6 +1,6 @@
 # 05 · Product Vision Board & Product Strategy
 
-> Snapshot of the planning pack, 10 Nov 2026.
+> Planning baseline (10 Nov 2026), updated 22 Nov 2026 with the 100% offline air-gapped local AI pillar and post-M8 capabilities implemented on `develop`.
 
 MeetWise's strategy: win trust first, then win the team. Phase one makes a single user's notes demonstrably accurate, with evidence for every item. Phase two turns those trusted notes into a shared team record. Live capture and integrations come only after both work.
 
@@ -15,7 +15,8 @@ MeetWise's strategy: win trust first, then win the team. Phase one makes a singl
 1. **Faithful by construction.** Evidence is required for every decision and task. Unknown stays unknown (`null` plus a *Needs review* flag). Users review before anything is "confirmed". This is the main differentiator, so it is enforced in code and measured in every release.
 2. **Any meeting, anywhere.** Upload-first works with in-person meetings, phone recordings and every call platform, with no bot to admit and no host permission needed.
 3. **Built for Indian teams.** Tuned and tested on Indian-accented English; INR pricing; DPDP-ready privacy; works on low-end phones and slow connections.
-4. **From notes to follow-through.** Tasks have owners, dates and status. V1 adds team spaces, share links and reminders, so the notes keep paying off after the meeting.
+4. **From notes to follow-through.** Tasks have owners, dates and status, plus one-click GitHub/Linear/Jira exports, personalized follow-up email drafting, team workspaces, share links and daily email reminders.
+5. **100% offline & air-gapped option (added 22 Nov 2026).** Regulated teams and privacy-conscious users can run transcription (`Faster-Whisper large-v3-turbo`), structured notes (`Ollama Qwen 2.5 7B Instruct`), and semantic search (`nomic-embed-text`) entirely on a local consumer GPU (8 GB VRAM) with zero outbound data egress.
 
 ## 3. Product principles (use these to settle design debates)
 

@@ -46,9 +46,10 @@ Layout: a left sidebar (Dashboard, Meetings, My Tasks, Settings) that collapses 
 | Meeting date | Date picker; default today; cannot be more than 1 day in the future (BR-07) |
 | Participants | Optional tag input, up to 20 names (each ≤ 60 characters) |
 | Names and terms | Audio only, optional (STT-05). Text box labelled "Names and terms (optional)", one entry per line or separated by commas: product names, acronyms, unusual names. Up to 50 entries, each ≤ 50 characters and ≤ 6 words. Helper text: "Helps the transcript spell names and jargon correctly." Sent with the participant names to the transcription provider as vocabulary hints; not used for the notes. Invalid input: "Use up to 50 names or terms, each up to 50 characters and 6 words." (server: E-GEN-03 with field `terms`) |
-| Input type | Segmented control: **Audio file** · **Transcript file** · **Paste text** |
-| File drop zone | Drag-and-drop or browse. Shows accepted formats and limits: "MP3, WAV, M4A up to 50 MB and 60 minutes" (demo: 25 MB / 30 min) or "TXT, DOCX, VTT, SRT up to 2 MB" (demo: TXT) |
-| Provider notice | "Audio is transcribed by AssemblyAI and analysed by Google Gemini (paid API; your content is not used to train their models)." Links to the privacy notice. With `GEMINI_TIER=free` (AI-03, MVP/college only): "Audio is transcribed by AssemblyAI and analysed by Google Gemini on its free tier: Google may use this content to improve its products. Use sample recordings, or recordings everyone has agreed to share." (also on the Privacy page) |
+| Input type | Segmented control: **Audio file** · **Video file** · **Transcript file** · **Paste text** · **Record audio** |
+| Meeting template | Domain extraction persona: **General** (default), **Sprint Planning**, **Sales Discovery & Demo (BANT)**, **1-on-1 Coaching**, or **Executive Brief** (`template_type`). |
+| File drop zone | Drag-and-drop or browse. Shows accepted formats and limits: "MP3, WAV, M4A up to 50 MB and 60 minutes", "MP4, WebM, MOV, MKV up to 50 MB and 60 minutes", or "TXT, DOCX, VTT, SRT up to 2 MB". |
+| Provider notice | "Meetings are transcribed and analysed locally on-device (100% offline via Faster-Whisper and Ollama) or by the configured AI provider; your content is never used for model training." Links to the privacy notice. With `GEMINI_TIER=free` (AI-03): displays the explicit free-tier notice. |
 | Consent checkbox | Required (ING-06) |
 | Submit | "Upload and process"; disabled until valid; shows upload progress with Cancel |
 
@@ -56,7 +57,9 @@ Client checks run first: extension, size and (audio) duration via the browser's 
 
 ### S-05 Meeting detail
 
-- **Header:** title (editable inline), meeting date, duration, source file name, status badge, and a menu: *Regenerate analysis*, *Export*, *Delete*.
+- **Header:** title (editable inline), meeting date, duration, source file name, template badge (when non-general), status badge, and actions: *✉ Draft Follow-up*, *Share*, *Regenerate analysis*, *Export*, *Delete*.
+- **Sticky Media Player (`MediaPlayer.tsx`):** shown on completed audio/video meetings; streams via `GET /api/meetings/{id}/media` (HTTP 206 Partial Content byte-range seeking) with play/pause, timeline scrubber, volume control, ±10s skip buttons, and playback speed selector (`0.75x`, `1x`, `1.25x`, `1.5x`, `2x`). Clicking any timestamp chip on decisions, action items, evidence quotes, or transcript rows seeks playback immediately and highlights the active spoken segment in real time (**karaoke sync**).
+- **Follow-Up Email Drafter (`FollowUpDialog.tsx`):** opened via *✉ Draft Follow-up* (`POST /api/meetings/{id}/follow-up`); displays a tailored email subject, summary overview, decisions, and per-owner action items with **Copy Email** and **Open in Email Client (`mailto:`)** actions.
 - **Regenerate analysis (AI-11):** confirmation dialog "Regenerate the notes?" — "MeetWise will analyse the transcript again. AI items you have not confirmed or edited will be replaced; items you confirmed or edited are kept." Buttons *Cancel* and *Regenerate*. Only for a completed meeting; the page then shows the processing view until the new notes are ready.
 - **Processing view:** while status ≠ completed, a stepper (Uploaded → Transcribing → Analysing → Done) with elapsed time. On *failed*: error message (catalogue section 5) plus **Retry**.
 - **AI banner (REV-07):** shown while any item has needs_review=true or is unconfirmed: "AI-generated notes may contain errors. Review owners, dates and decisions before sharing."
@@ -87,7 +90,7 @@ Table with Task · Meeting (link) · Owner · Due · Status. Filters: status (de
 
 ### S-09 Export preview
 
-Dialog "Export notes", opened from the *Export* button in the S-05 header. Shows the rendered notes (region "Export preview"). Buttons: **Download PDF**, **Download Markdown**, **Copy Markdown**, **Copy for chat**. Option: "Include unconfirmed items (marked “(unconfirmed)”)" (default on; unticked, the preview and every export leave out unconfirmed decisions and tasks). After copying, a status line reads "Markdown copied to the clipboard" or "Chat text copied to the clipboard". Escape or *Close export* closes it. Built in M2: the PDF is generated on the server (EXP-01, file `meeting-notes-YYYY-MM-DD-<slug>.pdf`); chat text uses *asterisks* for headings and neutralises formatting characters inside the content (EXP-03). Browser print of the page still works.
+Dialog "Export notes", opened from the *Export* button in the S-05 header. Shows the rendered notes (region "Export preview"). Buttons: **Download PDF**, **Download Markdown**, **Copy Markdown**, **Copy for chat**, plus issue-tracker exports (**Copy GitHub Issues**, **Copy Linear Tasks** via `POST /api/meetings/{id}/export-tasks`, formatting each task with owner, due date, labels, and verbatim transcript quote blockquote). Option: "Include unconfirmed items (marked “(unconfirmed)”)" (default on; unticked, the preview and every export leave out unconfirmed decisions and tasks). After copying, a status line confirms clipboard copy. Escape or *Close export* closes it. Built in M2: the PDF is generated on the server (EXP-01, file `meeting-notes-YYYY-MM-DD-<slug>.pdf`); chat text uses *asterisks* for headings and neutralises formatting characters inside the content (EXP-03). Browser print of the page still works.
 
 ### S-10 Settings
 

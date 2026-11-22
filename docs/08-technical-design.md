@@ -1,8 +1,8 @@
 # 08 · Technical Design & Architecture (SAD)
 
-> Snapshot of the planning pack, 10 Nov 2026, **updated with the as-built MVP (§10)**. Demo-week shortcuts (DD-01…DD-07) are listed in `docs/decisions.md`; where this document and the demo plan differ, the **demo plan wins until 14 Nov**.
+> Updated **22 Nov 2026** with the complete as-built architecture (§10), including M1–M8, the 100% offline air-gapped local AI engine (`Ollama` + `Faster-Whisper` + `nomic-embed-text`), video meeting uploads, HTTP 206 media streaming, task exports, follow-up email drafter, and domain templates.
 
-MeetWise is a React single-page app talking to a FastAPI backend. Supabase supplies Postgres (with Row Level Security), authentication and private file storage. Audio goes from the browser straight to storage and then to the speech-to-text provider, never through the API server (demo: through the API, ≤ 25 MB, DD-02). A Postgres-backed job runner drives transcription and a Gemini analysis, validated by Pydantic (demo: FastAPI BackgroundTasks, DD-01).
+MeetWise is a React 19 single-page app talking to a FastAPI backend. Supabase (open-source local Docker stack or hosted cloud) supplies Postgres 16 + `pgvector` (with Row Level Security), GoTrue authentication, and private file storage. Media uploads (`MP3`, `WAV`, `M4A`, `WebM`, `MP4`, `MOV`, `MKV`) go via signed direct-to-storage URLs and are validated server-side for magic bytes and container duration. A durable Postgres-backed async job worker drives speech-to-text transcription, Pydantic-validated structured LLM extraction, and 768-dim vector embeddings — running either **100% offline on a local GPU** (`Ollama` + `Faster-Whisper`, zero data egress) or via optional cloud APIs (`AssemblyAI` + `Gemini`).
 
 ## 1. Architecture overview
 
@@ -43,8 +43,9 @@ The browser never calls an AI provider. AssemblyAI fetches the audio itself thro
 | Database | Supabase Postgres 15+ with RLS; pgvector in R2 | System of record | Supabase (free → Pro for the pilot) |
 | Auth | Supabase Auth (email/password; Google in R2) | Identity, JWT issuing | Supabase |
 | File storage | Supabase Storage, private bucket `meeting-audio` | Audio and transcript files | Supabase |
-| Speech-to-text | AssemblyAI Universal (batch) via `TranscriptionProvider` | Transcript, timestamps, speaker labels | External API |
-| LLM | Google Gemini 3.5 Flash, paid tier, fallback 3.1 Flash-Lite (AI-01), via `LLMProvider` | Summary, extraction, repair | External API |
+| Speech-to-text | `FasterWhisperProvider` (`large-v3-turbo` on CUDA, offline) or `AssemblyAIProvider` (cloud) via `TranscriptionProvider` | Transcript, timestamps, speaker labels | Local GPU / External API |
+| LLM | `OllamaProvider` (`qwen2.5:7b-instruct-q4_K_M`, 16k ctx, JSON schema, offline) or `GeminiProvider` (cloud) via `LLMProvider` | Summary, extraction, repair, templates | Local GPU / External API |
+| Embeddings | `OllamaEmbeddingProvider` (`nomic-embed-text`, 768d, offline) or `GeminiEmbeddingProvider` (`gemini-embedding-001`, 768d) | Semantic search & cross-meeting Ask AI | Local GPU / External API |
 | Monitoring | Sentry (frontend + backend), structured logs | Errors, performance | SaaS free tier |
 
 ## 2. Key flows
@@ -71,7 +72,7 @@ Tables: `profiles` (1:1 with `auth.users`; 18+ confirmation and notice version r
 
 Relationships: profiles 1–n meetings; meetings 1–n transcript_segments, analyses, decisions, action_items, jobs. All child rows cascade on meeting delete.
 
-**R2 additions:** `workspaces`, `workspace_members(role)`, `share_links(token_hash, expires_at, revoked_at)`, `segment_embeddings(vector(768))` with pgvector, `feedback`, `usage_monthly`. RLS policies are extended to "owner OR workspace member".
+**R2 & Post-M8 additions:** `workspaces`, `workspace_members(role)`, `share_links(token_hash, expires_at, revoked_at)`, `segment_embeddings(vector(768))` with `pgvector`, `feedback`, `usage_monthly`, `analytics_events`, `waitlist_entries`, `'video'` source type enum (migration `0019`), and `meetings.template_type` / `meetings.series_id` (migration `0020`). RLS policies enforce "owner OR workspace member".
 
 **How the API respects RLS.** The API checks the Supabase JWT (HS256 secret or JWKS, audience `authenticated`, expiry, issuer). It logs in to Postgres as **`meetwise_app`** (no superuser, no BYPASSRLS). For each user request it opens a transaction that runs `set local role meetwise_api` (a member of `authenticated`, so the owner policies apply) and `select set_config('request.jwt.claims', '<claims json>', true)`, so Postgres RLS applies to every query; it also checks that the caller's profile still exists. App-level `user_id` filters are a second layer. Background processing runs as `meetwise_app` through explicit service policies and always works from a specific `meeting_id`; account deletion and the email lookup go through two `SECURITY DEFINER` functions. The browser roles `anon` and `authenticated` have **no** direct table, function or storage access (supabase-js is used for auth only). Migrations `…0002` to `…0006`.
 
@@ -235,13 +236,22 @@ Environment variables: see `backend/.env.example` and `frontend/.env.example`.
 | ADR-007 | Relative dates resolved deterministically in code, not by the LLM | Accepted |
 | ADR-008 | Evidence verified by fuzzy matching in code; unverifiable items flagged | Accepted |
 | ADR-009 | ReportLab (Platypus) for PDFs, so there are no system dependencies on Render | Accepted (demo: browser print) |
-| ADR-010 | pgvector in Supabase for semantic search (R2), instead of a separate vector database | Proposed |
+| ADR-010 | pgvector in Supabase for semantic search (R2), instead of a separate vector database | Accepted (implemented in M6) |
+| ADR-011 | 100% offline & air-gapped local AI engine (`AIRGAPPED=true`): Ollama (`qwen2.5:7b-instruct-q4_K_M` + `nomic-embed-text`) and Faster-Whisper (`large-v3-turbo` INT8/FP16 on CUDA) with Linux container bridge (`docker/scripts/ollama_forwarder.py`) | Accepted (`AIR-01`, 22 Nov 2026) |
+| ADR-012 | HTTP 206 Partial Content byte-range streaming (`GET /api/meetings/{id}/media`) with JWT query-token auth for sticky HTML5 audio/video playback & real-time karaoke transcript verification | Accepted (`FEAT-01`, 22 Nov 2026) |
 
-## 10. As-built MVP (10 Nov 2026)
+## 10. As-built Architecture (22 Nov 2026)
 
-What the MVP on `develop`/`main` actually runs, where it differs from or extends §1–§9.
+What the codebase on `develop` currently runs (M1–M8 + Offline Air-Gapped AI + Multimedia & Workflow Suite):
 
-**Local-first runtime.** `./meetwise up` starts everything in Docker: Postgres 16, GoTrue (auth), Storage API, Kong (gateway), Mailpit (auth emails), `api` (FastAPI image, non-root, read-only FS, no capabilities) and `web` (production build on unprivileged nginx). All ports bind to `127.0.0.1`. A hosted Supabase project replaces db/auth/storage later by configuration only (`docs/security/cloud-deploy-checklist.md`).
+**Local-first & Air-Gapped runtime (`AIR-01`).** `./meetwise up` starts the full stack in Docker: `pgvector/pgvector:0.8.1-pg16`, GoTrue `v2.197.0`, Storage API `v1.95.0`, Kong `3.9.4`, Mailpit `v1.33`, `api` (FastAPI, non-root, read-only FS), `worker` (`python -m app.worker`), `web` (production React 19 build on unprivileged nginx `1.30`), and `docker/scripts/ollama_forwarder.py` bridging host Ollama (`127.0.0.1:11434`) to Linux containers without requiring root. On an 8 GB VRAM GPU (RTX 3070), `qwen2.5:7b-instruct-q4_K_M` uses ~5.4 GB VRAM (~590 tokens/s prompt eval, ~21s full meeting analysis) and `nomic-embed-text` produces 768-dim vectors matching `segment_embeddings`.
+
+**Multimedia, Templates & Workflow Suite (`FEAT-01`).**
+- **Video uploads:** `MP4`, `WebM`, `MOV`, and `MKV` supported with magic-byte sniffing (`ftyp`, EBML `\x1a\x45\xdf\xa3`) and container duration validation (`20261122000019_add_video_source_type.sql`).
+- **Interactive MediaPlayer:** `GET /api/meetings/{id}/media` streams byte ranges (`HTTP 206 Partial Content`) for sticky `<audio>` / `<video>` playback with `0.75x`–`2x` speed controls, ±10s skip, real-time karaoke segment highlight, and click-to-seek timestamp chips across decisions, action items, evidence quotes, and transcript rows.
+- **Task Tracker Exports & Follow-Up Email:** `POST /api/meetings/{id}/export-tasks` formats tasks with verbatim transcript evidence blockquotes for GitHub Issues, Linear, and Jira; `POST /api/meetings/{id}/follow-up` powers `FollowUpDialog` with one-click copy and `mailto:` launcher.
+- **Domain Templates & Series:** `template_type` (`general`, `sprint_planning`, `sales_bant`, `one_on_one`, `executive_brief`) and `series_id` (`20261122000020_add_meeting_templates_and_series.sql`) inject specialized prompt guidance in `services/prompts.py`.
+- **Verification & Test Kit:** `./meetwise test` runs 161 backend unit tests in ~4s; `./meetwise verify` runs RLS, Auth, DB deploy checks, and 16/16 HTTP/CSP/CORS checks; `test-kit/` provides 15 pre-validated dummy media, video, transcript, and negative/security test files with a complete manual QA plan (`test-kit/TEST-PLAN.md`).
 
 **Hosted beta (DEP-01).** Render (API from the Docker image, `APP_ENV=staging`, worker in-process on the free plan), Vercel (web, exact-host CSP via `scripts/set_web_hosts.py`), Supabase cloud; checklist in `docs/security/cloud-deploy-checklist.md`.
 

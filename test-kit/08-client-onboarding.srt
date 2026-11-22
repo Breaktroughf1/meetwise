@@ -1,0 +1,27 @@
+1
+00:00:00,000 --> 00:00:08,500
+Elena: Welcome Acme Corp team! Today we are planning your on-premise MeetWise rollout.
+
+2
+00:00:09,000 --> 00:00:20,000
+Carlos: Thanks Elena. Our IT security team approved the air-gapped Docker Compose stack yesterday.
+
+3
+00:00:21,000 --> 00:00:32,000
+Elena: Wonderful. Decision: we will enable ClamAV malware scanning and 30-day raw audio retention for Acme's workspace.
+
+4
+00:00:33,000 --> 00:00:44,500
+Carlos: I will provision the Ubuntu GPU workstation with an RTX 4080 by Friday.
+
+5
+00:00:45,000 --> 00:00:56,000
+Elena: And I will send over the TLS certificate guide and workspace invite links tomorrow.
+
+6
+00:00:57,000 --> 00:01:08,000
+Carlos: Also, someone on our operations team needs to schedule the 15-minute staff training session.
+
+7
+00:01:09,000 --> 00:01:18,000
+Elena: Open question: will Acme need custom domain templates for legal compliance reviews?

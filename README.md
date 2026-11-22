@@ -33,6 +33,7 @@ frontend/                 React 19 SPA
 docker/                   local Supabase-compatible stack (Postgres/pgvector, Auth, Storage, Kong, Ollama bridge)
 supabase/migrations/      database schema, RLS and storage policies
 eval/                     gold dataset (scoring in backend/app/evaluation)
+test-kit/                 15-file dummy audio, video, transcript & security test kit + TEST-PLAN.md
 e2e/                      browser tests (full flow, accessibility, auth flows)
 scripts/                  deploy checks (check_deploy.py, set_web_hosts.py)
 .claude/                  Claude Code settings and slash commands
@@ -136,7 +137,8 @@ Full list and automated post-deploy checks: [`docs/security/cloud-deploy-checkli
 | 15 | [Security, privacy & responsible AI](docs/15-security-privacy-rai.md) |
 | 16 | [Claude Code kickoff](docs/16-claude-code-kickoff.md) |
 | 17 | [Roadmap after the beta (M1–M8)](docs/17-roadmap-post-beta.md) |
-| — | [Decision log](docs/decisions.md) · [Devlog](docs/devlog.md) · [Security audits](docs/security/) |
+| — | [Decision log](docs/decisions.md) · [Devlog](docs/devlog.md) · [Security audits](docs/security/) · [Test Plan](test-kit/TEST-PLAN.md) |
+| PDF | **[Complete Compiled Documentation Compendium](docs/MeetWise-Complete-Documentation.pdf)** (all docs combined for teammates & literature review) |
 
 The editable master copy of the planning pack is the Claude doc *MeetWise — Project Initiation & Planning Pack*. The files in `docs/` are a snapshot from 10 Nov 2026; update them when the master changes.
 

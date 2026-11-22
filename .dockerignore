@@ -8,5 +8,6 @@
 **/.pytest_cache
 **/.ruff_cache
 frontend/dist
+test-kit
 .git
 docker/db

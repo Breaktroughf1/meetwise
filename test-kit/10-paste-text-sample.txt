@@ -1,0 +1,6 @@
+Priya: Quick standup on Project Hyperion and our KubeFlow pipeline.
+Ravi: The pgvector cosine index on segment_embeddings cut Ask AI latency to 40 milliseconds.
+Anita: Decision: we will use nomic-embed-text across all air-gapped workspaces.
+Priya: Ravi, can you benchmark hybrid search on 500 meetings by Thursday?
+Ravi: Yes, I will run the hybrid search benchmark by Thursday.
+Anita: Open question: should we expose a public REST API key in Settings next month?
