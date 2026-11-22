@@ -1,3 +1,5 @@
+import { Pause, Play, RotateCcw, RotateCw, Volume2, VolumeX } from 'lucide-react'
+import { Icon } from '../../components/ui'
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { mmss } from '../../lib/dates'
 import { supabase } from '../../lib/supabase'
@@ -203,7 +205,7 @@ export const MediaPlayer = forwardRef<MediaPlayerHandle, MediaPlayerProps>(funct
           value={currentMs}
           onChange={handleSeek}
           className="h-2 flex-1 cursor-pointer appearance-none rounded-lg bg-border accent-accent focus:outline-none"
-          aria-label="Timeline scrubber"
+          aria-label="Position in the recording"
         />
         <span className="font-mono text-caption font-medium text-muted">{mmss(durationMs)}</span>
       </div>
@@ -215,37 +217,35 @@ export const MediaPlayer = forwardRef<MediaPlayerHandle, MediaPlayerProps>(funct
           <button
             type="button"
             onClick={() => skip(-10)}
-            className="rounded-sm p-1.5 text-muted hover:bg-sunken"
+            className="inline-flex min-h-11 items-center gap-1 rounded-sm px-2 text-caption font-semibold text-muted hover:bg-sunken hover:text-text"
             title="Rewind 10 seconds"
             aria-label="Rewind 10 seconds"
           >
-            <span className="text-caption font-semibold">↺ 10s</span>
+            <Icon as={RotateCcw} size="sm" />
+            10s
           </button>
 
           {/* Play/Pause */}
           <button
             type="button"
             onClick={togglePlay}
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-accent text-on-accent shadow-1 hover:bg-accent focus:ring-2 focus:ring-accent focus:outline-none"
+            className="flex size-11 items-center justify-center rounded-full bg-accent text-on-accent shadow-1 transition-transform duration-(--mw-duration-press) ease-press hover:bg-accent-hover active:scale-(--mw-scale-press)"
             title={isPlaying ? 'Pause' : 'Play'}
             aria-label={isPlaying ? 'Pause' : 'Play'}
           >
-            {isPlaying ? (
-              <span className="text-small font-bold">❚❚</span>
-            ) : (
-              <span className="ml-0.5 text-small font-bold">▶</span>
-            )}
+            <Icon as={isPlaying ? Pause : Play} className={isPlaying ? undefined : 'ml-0.5'} />
           </button>
 
           {/* Skip +10s */}
           <button
             type="button"
             onClick={() => skip(10)}
-            className="rounded-sm p-1.5 text-muted hover:bg-sunken"
+            className="inline-flex min-h-11 items-center gap-1 rounded-sm px-2 text-caption font-semibold text-muted hover:bg-sunken hover:text-text"
             title="Fast forward 10 seconds"
             aria-label="Fast forward 10 seconds"
           >
-            <span className="text-caption font-semibold">10s ↻</span>
+            10s
+            <Icon as={RotateCw} size="sm" />
           </button>
 
           {/* Speed selector */}
@@ -255,7 +255,9 @@ export const MediaPlayer = forwardRef<MediaPlayerHandle, MediaPlayerProps>(funct
                 key={rate}
                 type="button"
                 onClick={() => handleRateChange(rate)}
-                className={`rounded-sm px-1.5 py-0.5 text-caption font-medium transition-colors ${
+                aria-pressed={playbackRate === rate}
+                aria-label={`Playback speed ${rate}x`}
+                className={`min-h-9 rounded-sm px-2 text-caption font-medium tabular-nums transition-colors ${
                   playbackRate === rate ? 'bg-surface text-accent shadow-1' : 'text-muted hover:text-text'
                 }`}
               >
@@ -270,10 +272,10 @@ export const MediaPlayer = forwardRef<MediaPlayerHandle, MediaPlayerProps>(funct
           <button
             type="button"
             onClick={toggleMute}
-            className="p-1 text-muted hover:text-text"
+            className="flex size-11 items-center justify-center rounded-sm text-muted hover:bg-sunken hover:text-text"
             aria-label={isMuted ? 'Unmute' : 'Mute'}
           >
-            {isMuted || volume === 0 ? '🔇' : '🔊'}
+            <Icon as={isMuted || volume === 0 ? VolumeX : Volume2} />
           </button>
           <input
             type="range"
@@ -283,7 +285,7 @@ export const MediaPlayer = forwardRef<MediaPlayerHandle, MediaPlayerProps>(funct
             value={isMuted ? 0 : volume}
             onChange={(e) => handleVolumeChange(Number(e.target.value))}
             className="h-1.5 w-16 cursor-pointer appearance-none rounded-lg bg-border accent-accent"
-            aria-label="Volume slider"
+            aria-label="Volume"
           />
         </div>
       </div>

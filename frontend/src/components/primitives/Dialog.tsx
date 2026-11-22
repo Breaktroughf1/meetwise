@@ -23,7 +23,7 @@ export function useDialogClose(): () => void {
   return ctx.requestClose
 }
 
-const SIZE = { sm: 'sm:max-w-sm', md: 'sm:max-w-lg', lg: 'sm:max-w-2xl' } as const
+const SIZE = { sm: 'sm:max-w-sm', md: 'sm:max-w-lg', lg: 'sm:max-w-2xl', xl: 'sm:max-w-3xl' } as const
 
 export function Dialog({
   title,
@@ -95,6 +95,12 @@ export function Dialog({
         onCancel={(e) => {
           e.preventDefault() // Escape: close with the exit motion
           requestClose()
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault() // one path for every browser (requestClose ignores repeats)
+            requestClose()
+          }
         }}
         onClick={(e) => {
           if (e.target === e.currentTarget) requestClose() // click on the scrim

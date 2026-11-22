@@ -1,8 +1,8 @@
+import { Check, Pencil, Play, UserPen } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { EditedChip } from '../../components/badges'
-import { Spinner } from '../../components/Spinner'
-import { Alert, Button, Checkbox, TextField } from '../../components/ui'
+import { Alert, Button, Checkbox, Icon, LoadingRegion, Skeleton, TextField, controlClasses, cx } from '../../components/ui'
 import { editTranscript, getTranscript, updateMeeting } from '../../lib/api'
 import { mmss } from '../../lib/dates'
 
@@ -66,7 +66,7 @@ function RenameSpeakers({
   return (
     <form
       aria-label="Rename speakers"
-      className="mt-3 rounded-md border border-border bg-sunken p-3"
+      className="mt-4 rounded-md bg-sunken p-4"
       onSubmit={(e) => {
         e.preventDefault()
         save.mutate()
@@ -87,7 +87,7 @@ function RenameSpeakers({
         ))}
       </div>
       <div className="mt-3 flex gap-2">
-        <Button type="submit" disabled={save.isPending}>
+        <Button type="submit" loading={save.isPending}>
           Save names
         </Button>
         <Button variant="secondary" onClick={onDone}>
@@ -158,31 +158,41 @@ export function TranscriptTab({
     [data, query],
   )
 
-  if (isLoading) return <Spinner label="Loading transcript" />
+  if (isLoading)
+    return (
+      <LoadingRegion label="Loading transcript" className="space-y-4">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="space-y-1.5">
+            <Skeleton className="h-3 w-24" />
+            <Skeleton className="h-3 w-full" />
+            <Skeleton className="h-3 w-4/5" />
+          </div>
+        ))}
+      </LoadingRegion>
+    )
   if (error) return <Alert kind="error">{(error as Error).message}</Alert>
   const anyEdited = data?.segments.some((s) => s.edited) ?? false
   const emptyEdit = Object.values(draft).some((t) => !t.trim())
+  const timed = (data?.segments ?? []).some((s) => s.start_ms !== null && s.start_ms !== undefined)
   const labels = [...new Set((data?.segments ?? []).map((s) => s.speaker_label).filter((l): l is string => !!l))]
 
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-3">
-        <label htmlFor="transcript-search" className="text-small font-medium">
-          Search transcript
-        </label>
-        <input
+      <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
+        <TextField
           id="transcript-search"
           type="search"
+          label="Search transcript"
+          className="w-full max-w-xs"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          className="w-64 max-w-full rounded-md border border-border-strong px-3 py-1.5 text-small"
         />
         {query.trim() && (
-          <span className="text-small text-muted" role="status">
+          <span className="pb-3 text-small text-muted" role="status">
             {matches} {matches === 1 ? 'match' : 'matches'}
           </span>
         )}
-        <div className="ml-auto flex flex-wrap items-center gap-3">
+        <div className="ml-auto flex flex-wrap items-center gap-2">
           {anyEdited && !editing && (
             <Checkbox
               label="View original"
@@ -192,29 +202,31 @@ export function TranscriptTab({
           )}
           {readOnly ? null : editing ? (
             <>
-              <Button onClick={() => save.mutate()} disabled={save.isPending || emptyEdit}>
+              <Button size="sm" icon={Check} onClick={() => save.mutate()} disabled={emptyEdit} loading={save.isPending}>
                 {save.isPending ? 'Saving…' : 'Save changes'}
               </Button>
-              <Button variant="secondary" onClick={() => setEditing(false)}>
+              <Button size="sm" variant="secondary" onClick={() => setEditing(false)}>
                 Cancel
               </Button>
             </>
           ) : (
             <>
             {labels.length > 0 && (
-              <Button variant="secondary" onClick={() => setRenaming((v) => !v)} aria-expanded={renaming}>
+              <Button size="sm" variant="secondary" icon={UserPen} onClick={() => setRenaming((v) => !v)} aria-expanded={renaming}>
                 Rename speakers
               </Button>
             )}
             <Button
+              size="sm"
               variant="secondary"
+              icon={Pencil}
               onClick={() => {
                 setDraft({})
                 setShowOriginal(false)
                 setEditing(true)
               }}
             >
-              <span aria-hidden="true">✎</span> Edit transcript
+              Edit transcript
             </Button>
             </>
           )}
@@ -230,7 +242,7 @@ export function TranscriptTab({
       )}
       {emptyEdit && editing && <Alert kind="error">A segment can't be empty.</Alert>}
       {save.error && <Alert kind="error">{(save.error as Error).message}</Alert>}
-      <ol className="mt-4 space-y-2" aria-label="Transcript">
+      <ol className="mt-5 space-y-1" aria-label="Transcript">
         {data?.segments.map((s) => {
           const isPlayingThis =
             currentTimeMs !== undefined &&
@@ -248,23 +260,26 @@ export function TranscriptTab({
               }}
               tabIndex={-1}
               data-highlighted={flash === s.idx || undefined}
-              className={`grid grid-cols-[5rem_1fr] gap-2 rounded-md p-2 text-small transition-all ${
+              className={cx(
+                'rounded-md px-2.5 py-2 text-small transition-[background-color,box-shadow] duration-(--mw-duration-smooth) ease-spring-smooth',
+                timed && 'grid grid-cols-[4.5rem_minmax(0,1fr)] gap-2',
                 flash === s.idx
-                  ? 'bg-warning-bg ring-2 ring-warning'
+                  ? 'bg-evidence/12 shadow-[inset_3px_0_0_var(--mw-evidence)]'
                   : isPlayingThis
-                  ? 'bg-accent/10 border-l-4 border-accent pl-3 shadow-1'
-                  : 'hover:bg-sunken'
-              }`}
+                    ? 'bg-accent/10 shadow-[inset_3px_0_0_var(--mw-accent)]'
+                    : 'hover:bg-sunken',
+              )}
             >
-              {onSeek && s.start_ms !== null && s.start_ms !== undefined ? (
+              {!timed ? null : onSeek && s.start_ms !== null && s.start_ms !== undefined ? (
                 <button
                   type="button"
                   onClick={() => onSeek(s.start_ms!)}
                   title="Play from this timestamp"
                   aria-label={`Play from ${mmss(s.start_ms)}`}
-                  className="font-mono text-caption font-semibold text-accent hover:text-accent hover:underline text-left"
+                  className="relative inline-flex h-fit items-center gap-1 text-left font-mono text-caption font-semibold text-accent before:absolute before:-inset-2 before:content-[''] hover:underline"
                 >
-                  ▶ {mmss(s.start_ms)}
+                  <Icon as={Play} size="sm" />
+                  {mmss(s.start_ms)}
                 </button>
               ) : (
                 <span className="font-mono text-caption text-muted">{mmss(s.start_ms)}</span>
@@ -280,7 +295,7 @@ export function TranscriptTab({
                   maxLength={5000}
                   rows={Math.min(6, Math.max(2, Math.ceil(s.text.length / 90)))}
                   onChange={(e) => setDraft({ ...draft, [s.idx]: e.target.value })}
-                  className="mt-1 block w-full rounded-md border border-border-strong px-2 py-1 text-small"
+                  className={cx(controlClasses, 'mt-1 py-2 text-small')}
                 />
               </div>
             ) : (

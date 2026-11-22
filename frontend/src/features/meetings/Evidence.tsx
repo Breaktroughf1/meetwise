@@ -1,45 +1,48 @@
+import { Play } from 'lucide-react'
+import { Icon, Receipt, ReceiptAction } from '../../components/ui'
 import { mmss } from '../../lib/dates'
 
+/** The receipt under an AI item: its source quote, with ways to check it in the transcript or the
+ * recording. Dashed when the item still needs review. Plain text only (CLAUDE.md rule 4). */
 export function Evidence({
   quote,
   segmentIdx,
   startMs,
   onOpen,
   onSeek,
+  needsReview = false,
 }: {
   quote: string | null
   segmentIdx: number | null
   startMs: number | null
   onOpen: (idx: number) => void
-  onSeek?: (ms: number) => void
+  onSeek?: ((ms: number) => void) | undefined
+  needsReview?: boolean
 }) {
   if (!quote) return null
+  const at = startMs !== null ? mmss(startMs) : null
   return (
-    <p className="mt-1 text-small text-muted">
-      <span className="italic">“{quote}”</span>{' '}
-      {segmentIdx !== null && (
-        <span className="inline-flex items-center gap-1.5 ml-1">
-          {onSeek && startMs !== null && (
-            <button
-              type="button"
-              onClick={() => onSeek(startMs)}
-              className="inline-flex items-center rounded-sm bg-accent/10 px-1.5 py-0.5 font-mono text-caption font-semibold text-accent hover:bg-accent/10"
-              title={`Play recording at ${mmss(startMs)}`}
-              aria-label={`Play recording at ${mmss(startMs)}`}
-            >
-              ▶ {mmss(startMs)}
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => onOpen(segmentIdx)}
-            className="font-mono text-caption text-accent underline"
-            aria-label={`Go to transcript at ${mmss(startMs)}`}
-          >
-            (transcript)
-          </button>
-        </span>
-      )}
-    </p>
+    <Receipt
+      quote={quote}
+      needsReview={needsReview}
+      source={at ?? undefined}
+      action={
+        segmentIdx !== null && (
+          <>
+            {onSeek && startMs !== null && (
+              <ReceiptAction onClick={() => onSeek(startMs)} label={`Play recording at ${at}`}>
+                <span className="inline-flex items-center gap-1">
+                  <Icon as={Play} size="sm" />
+                  Play from {at}
+                </span>
+              </ReceiptAction>
+            )}
+            <ReceiptAction onClick={() => onOpen(segmentIdx)} label={`Go to transcript at ${at ?? 'this line'}`}>
+              Show in transcript
+            </ReceiptAction>
+          </>
+        )
+      }
+    />
   )
 }

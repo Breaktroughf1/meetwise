@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useId, useRef, useState } from 'react'
-import { Alert, Button } from '../../components/ui'
+import { Check, Clock, Copy, Link2 } from 'lucide-react'
+import { useId, useState } from 'react'
+import { Alert, Button, Dialog, Icon, SelectField, TextField } from '../../components/ui'
 import { createShareLink, listShareLinks, revokeShareLink } from '../../lib/api'
 import { formatDate } from '../../lib/dates'
 
@@ -11,7 +12,6 @@ export const SHARE_HELP =
 export function ShareDialog({ meetingId, onClose }: { meetingId: string; onClose: () => void }) {
   const id = useId()
   const queryClient = useQueryClient()
-  const closeRef = useRef<HTMLButtonElement>(null)
   const [days, setDays] = useState<1 | 7 | 30>(7)
   const [link, setLink] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
@@ -26,83 +26,75 @@ export function ShareDialog({ meetingId, onClose }: { meetingId: string; onClose
     },
   })
   const revoke = useMutation({ mutationFn: (linkId: string) => revokeShareLink(meetingId, linkId), onSuccess: refresh })
-  useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null
-    closeRef.current?.focus()
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('keydown', onKey)
-      previous?.focus?.()
-    }
-  }, [onClose])
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-scrim p-4" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-labelledby={`${id}-t`} onClick={(e) => e.stopPropagation()} className="w-full max-w-lg rounded-lg bg-surface p-5 shadow-3">
-        <div className="flex items-center justify-between">
-          <h2 id={`${id}-t`} className="text-heading font-semibold">
-            Share read-only notes
-          </h2>
-          <Button ref={closeRef} variant="ghost" onClick={onClose} aria-label="Close sharing">
-            <span aria-hidden="true">✕</span>
-          </Button>
-        </div>
-        <p className="mt-2 text-small text-text">{SHARE_HELP}</p>
-        <div className="mt-3 flex flex-wrap items-end gap-3">
-          <div>
-            <label htmlFor={`${id}-days`} className="block text-small font-medium">
-              Link expires after
-            </label>
-            <select
-              id={`${id}-days`}
-              value={days}
-              onChange={(e) => setDays(Number(e.target.value) as 1 | 7 | 30)}
-              className="mt-1 rounded-md border border-border-strong bg-surface px-3 py-2 text-small"
-            >
-              <option value={1}>1 day</option>
-              <option value={7}>7 days</option>
-              <option value={30}>30 days</option>
-            </select>
-          </div>
-          <Button onClick={() => create.mutate()} disabled={create.isPending}>
+    <Dialog title="Share read-only notes" description={SHARE_HELP} onClose={onClose} closeLabel="Close sharing">
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-end gap-3">
+          <SelectField
+            id={`${id}-days`}
+            label="Link expires after"
+            className="w-44"
+            value={days}
+            onChange={(e) => setDays(Number(e.target.value) as 1 | 7 | 30)}
+          >
+            <option value={1}>1 day</option>
+            <option value={7}>7 days</option>
+            <option value={30}>30 days</option>
+          </SelectField>
+          <Button icon={Link2} onClick={() => create.mutate()} loading={create.isPending}>
             Create link
           </Button>
         </div>
         {link && (
-          <div className="mt-3 rounded-md border border-border bg-sunken p-3">
-            <label htmlFor={`${id}-link`} className="block text-small font-medium">
-              Share link
-            </label>
-            <input id={`${id}-link`} readOnly value={link} onFocus={(e) => e.currentTarget.select()} className="mt-1 block w-full rounded-md border border-border-strong px-3 py-2 text-small" />
-            <Button
-              variant="secondary"
-              className="mt-2"
-              onClick={() => void navigator.clipboard.writeText(link).then(() => setCopied(true), () => setCopied(false))}
-            >
-              Copy link
-            </Button>
-            <span role="status" aria-live="polite" className="ml-2 text-small">
+          <div className="rounded-md bg-sunken p-4">
+            <TextField
+              id={`${id}-link`}
+              label="Share link"
+              readOnly
+              value={link}
+              onFocus={(e) => e.currentTarget.select()}
+              trailing={
+                <Button
+                  variant="secondary"
+                  icon={copied ? Check : Copy}
+                  onClick={() => void navigator.clipboard.writeText(link).then(() => setCopied(true), () => setCopied(false))}
+                >
+                  Copy link
+                </Button>
+              }
+            />
+            <p role="status" aria-live="polite" className="mt-1.5 min-h-5 text-small font-medium text-success">
               {copied ? 'Link copied' : ''}
-            </span>
+            </p>
           </div>
         )}
         {(links.data?.length ?? 0) > 0 && (
-          <>
-            <h3 className="mt-4 text-small font-semibold">Active links</h3>
+          <section aria-labelledby={`${id}-active`}>
+            <h3 id={`${id}-active`} className="text-small font-semibold">
+              Active links
+            </h3>
             <ul className="mt-1 divide-y divide-border text-small">
               {links.data!.map((l) => (
-                <li key={l.id} className="flex items-center justify-between py-2">
-                  <span>Expires {formatDate(l.expires_at.slice(0, 10))}</span>
-                  <Button variant="ghost" className="px-2 py-1" onClick={() => revoke.mutate(l.id)} aria-label={`Turn off link expiring ${formatDate(l.expires_at.slice(0, 10))}`}>
+                <li key={l.id} className="flex items-center justify-between gap-3 py-1.5">
+                  <span className="inline-flex items-center gap-1.5 text-muted">
+                    <Icon as={Clock} size="sm" />
+                    Expires {formatDate(l.expires_at.slice(0, 10))}
+                  </span>
+                  <Button
+                    variant="danger-quiet"
+                    size="sm"
+                    onClick={() => revoke.mutate(l.id)}
+                    aria-label={`Turn off link expiring ${formatDate(l.expires_at.slice(0, 10))}`}
+                  >
                     Turn off
                   </Button>
                 </li>
               ))}
             </ul>
-          </>
+          </section>
         )}
         {(create.error ?? revoke.error) && <Alert kind="error">{((create.error ?? revoke.error) as Error).message}</Alert>}
       </div>
-    </div>
+    </Dialog>
   )
 }

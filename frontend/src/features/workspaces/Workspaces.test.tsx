@@ -76,7 +76,7 @@ test('a member sees a workspace meeting read-only (TEAM-02)', async () => {
   renderApp(<App />, '/meetings/m1')
   await screen.findByRole('heading', { name: 'Action items' })
   expect(screen.getByText(/Capstone team/)).toHaveTextContent('read only')
-  for (const name of [/Regenerate analysis/, /Add task/, 'Edit overview', 'Delete']) {
+  for (const name of ['More actions', /Add task/, 'Edit overview', 'Delete']) {
     expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
   }
   expect(screen.getByRole('button', { name: /Export/ })).toBeInTheDocument()
@@ -87,10 +87,13 @@ test('owner moves a personal meeting into a workspace (TEAM-03)', async () => {
   api.updateMeeting.mockResolvedValue(meetingFixture({ workspace_id: 'w1', workspace_name: 'Capstone team' }))
   const user = userEvent.setup()
   renderApp(<App />, '/meetings/m1')
-  await user.click(await screen.findByRole('button', { name: /Move to workspace/ }))
+  await user.click(await screen.findByRole('button', { name: 'More actions' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Move to workspace' }))
   const dialog = screen.getByRole('dialog', { name: 'Move to a workspace?' })
   expect(dialog).toHaveTextContent("can't be moved back to Personal")
   await user.click(within(dialog).getByRole('button', { name: 'Move meeting' }))
   expect(api.updateMeeting).toHaveBeenCalledWith('m1', { workspace_id: 'w1' })
-  await waitFor(() => expect(screen.queryByRole('button', { name: /Move to workspace/ })).not.toBeInTheDocument())
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Move to a workspace?' })).not.toBeInTheDocument())
+  await user.click(screen.getByRole('button', { name: 'More actions' }))
+  expect(screen.queryByRole('menuitem', { name: 'Move to workspace' })).not.toBeInTheDocument()
 })

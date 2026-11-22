@@ -30,7 +30,7 @@ export function Receipt({
       )}
     >
       <blockquote className="font-serif text-body text-text italic">
-        <p className="before:content-['“'] after:content-['”']">{quote}</p>
+        <p>“{quote}”</p>
       </blockquote>
       {(source || action) && (
         <figcaption className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-muted">

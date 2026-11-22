@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react'
-import { LoaderCircle } from 'lucide-react'
+import { CircleCheck, LoaderCircle } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cx } from './cx'
 import { Icon } from './Icon'
@@ -100,6 +100,16 @@ export function RequirementHint({ id, missing, className }: { id: string; missin
   return (
     <p id={id} className={cx('mt-2 text-small text-muted', className)}>
       To continue, {list}.
+    </p>
+  )
+}
+
+/** Inline success confirmation ("Saved", "Downloaded"): icon plus text, announced politely. */
+export function SuccessText({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <p role="status" className={cx('inline-flex items-center gap-1.5 text-small font-medium text-success', className)}>
+      <Icon as={CircleCheck} size="sm" />
+      {children}
     </p>
   )
 }

@@ -1,8 +1,9 @@
+import { Check, Pencil, Trash } from 'lucide-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { EditedChip } from '../../components/badges'
-import { Alert, Button, TextField } from '../../components/ui'
+import { Alert, Button, IconButton, TextField } from '../../components/ui'
 import { createDecision, deleteDecision, editDecision, patchAnalysis } from '../../lib/api'
 import { MESSAGES } from '../../lib/messages'
 import type { Analysis, Decision, MeetingDetail, Topic } from '../../lib/types'
@@ -104,15 +105,16 @@ function EditBar({
   onDone: () => void
 }) {
   return (
-    <div className="mb-2 flex items-center justify-end gap-2">
+    // Sits in the section's heading row (the section wrapper is the positioning context).
+    <div className="absolute top-0 right-0 flex items-center gap-2">
       {edited && <EditedChip />}
       {editing ? (
-        <Button variant="secondary" className="px-3 py-1" onClick={onDone}>
+        <Button variant="secondary" size="sm" icon={Check} onClick={onDone}>
           Done
         </Button>
       ) : (
-        <Button variant="ghost" className="px-3 py-1" onClick={onEdit} aria-label={`Edit ${label}`}>
-          <span aria-hidden="true">✎</span> Edit
+        <Button variant="ghost" size="sm" icon={Pencil} onClick={onEdit} aria-label={`Edit ${label}`}>
+          Edit
         </Button>
       )}
     </div>
@@ -301,26 +303,34 @@ export function DecisionEditControls({ meetingId, decision }: { meetingId: strin
         >
           <TextField label="Decision" value={text} maxLength={400} onChange={(e) => setText(e.target.value)} />
           <div className="flex gap-2">
-            <Button type="submit" className="px-3 py-1" disabled={!text.trim() || save.isPending}>
+            <Button type="submit" size="sm" disabled={!text.trim()} loading={save.isPending}>
               Save
             </Button>
-            <Button variant="secondary" className="px-3 py-1" onClick={() => setEditing(false)}>
+            <Button variant="secondary" size="sm" onClick={() => setEditing(false)}>
               Cancel
             </Button>
           </div>
         </form>
       ) : (
-        <div className="flex flex-wrap gap-1">
+        <div className="flex flex-wrap items-center gap-0.5">
           {decision.edited_by_user && <EditedChip />}
-          <Button variant="ghost" className="px-2 py-1" aria-label={`Edit decision: ${decision.decision_text}`} onClick={() => {
-            setText(decision.decision_text)
-            setEditing(true)
-          }}>
-            <span aria-hidden="true">✎</span> Edit
-          </Button>
-          <Button variant="ghost" className="px-2 py-1" aria-label={`Delete decision: ${decision.decision_text}`} onClick={() => setConfirmDelete(true)}>
-            Delete
-          </Button>
+          <IconButton
+            icon={Pencil}
+            label={`Edit decision: ${decision.decision_text}`}
+            title="Edit"
+            className="text-muted hover:text-text"
+            onClick={() => {
+              setText(decision.decision_text)
+              setEditing(true)
+            }}
+          />
+          <IconButton
+            icon={Trash}
+            label={`Delete decision: ${decision.decision_text}`}
+            title="Delete"
+            className="text-muted hover:text-danger"
+            onClick={() => setConfirmDelete(true)}
+          />
         </div>
       )}
       {(save.error ?? remove.error) && <Alert kind="error">{((save.error ?? remove.error) as Error).message}</Alert>}

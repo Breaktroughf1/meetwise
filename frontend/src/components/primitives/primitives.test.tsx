@@ -128,7 +128,7 @@ test('Toast: announces politely and can be dismissed', async () => {
 
 test('Receipt: quote as plain text; review state is dashed', () => {
   const { container } = render(<Receipt quote="<b>not html</b>" source="Priya · 02:31" needsReview />)
-  expect(screen.getByText('<b>not html</b>')).toBeInTheDocument()
+  expect(screen.getByText('“<b>not html</b>”')).toBeInTheDocument()
   expect(container.querySelector('figure')?.className).toContain('border-dashed')
 })
 

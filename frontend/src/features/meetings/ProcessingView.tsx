@@ -1,5 +1,6 @@
+import { Circle, CircleCheck, CircleX, LoaderCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Alert, Button } from '../../components/ui'
+import { Alert, Button, Icon } from '../../components/ui'
 import { mmss } from '../../lib/dates'
 import type { MeetingStatus, SourceType } from '../../lib/types'
 
@@ -43,7 +44,7 @@ export function ProcessingView({
   )
 
   return (
-    <section aria-labelledby="proc-title" className="rounded-lg border border-border bg-surface p-5">
+    <section aria-labelledby="proc-title" className="rounded-lg bg-surface p-5 shadow-1 sm:p-6">
       <h2 id="proc-title" className="text-heading font-semibold">
         {status.status === 'failed' ? 'Processing failed' : 'Processing your meeting'}
       </h2>
@@ -52,7 +53,7 @@ export function ProcessingView({
           const failedHere = status.status === 'failed' && i === currentIdx
           const done = status.status === 'completed' || i < currentIdx
           const active = !done && !failedHere && i === currentIdx
-          const icon = failedHere ? '✕' : done ? '✓' : active ? '◔' : '○'
+          const icon = failedHere ? CircleX : done ? CircleCheck : active ? LoaderCircle : Circle
           const state = failedHere ? 'failed' : done ? 'done' : active ? 'in progress' : 'waiting'
           return (
             <li
@@ -62,9 +63,7 @@ export function ProcessingView({
                 failedHere ? 'text-danger' : done ? 'text-success' : active ? 'font-semibold text-accent' : 'text-muted'
               }`}
             >
-              <span aria-hidden="true" className={active ? 'animate-pulse' : ''}>
-                {icon}
-              </span>
+              <Icon as={icon} className={active ? 'motion-safe:animate-spin' : undefined} />
               {step.label}
               <span className="sr-only">({state})</span>
             </li>

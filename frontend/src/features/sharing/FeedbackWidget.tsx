@@ -1,6 +1,7 @@
+import { ThumbsDown, ThumbsUp } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Alert, Button } from '../../components/ui'
+import { Alert, Button, Icon } from '../../components/ui'
 import { getFeedback, sendFeedback, type Feedback } from '../../lib/api'
 
 /** ENG-02: thumbs up/down on the notes plus an optional comment (stored with the meeting). */
@@ -34,7 +35,7 @@ export function FeedbackWidget({ meetingId }: { meetingId: string }) {
               setSent(false)
             }}
           >
-            <span aria-hidden="true">{r === 'up' ? '👍' : '👎'}</span> {r === 'up' ? 'Useful' : 'Not useful'}
+            <Icon as={r === 'up' ? ThumbsUp : ThumbsDown} size="sm" /> {r === 'up' ? 'Useful' : 'Not useful'}
           </Button>
         ))}
       </div>
