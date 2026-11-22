@@ -83,7 +83,7 @@ export function PricingPage() {
             <h2 className="text-lg font-semibold">{p.name}</h2>
             <p className="mt-1 text-xl font-semibold">{p.price}</p>
             {p.yearly && <p className="text-sm text-slate-600">or {p.yearly}</p>}
-            {p.survey && <p className="mt-1 text-xs text-slate-500">Later; tell us if your team wants it.</p>}
+            {p.survey && <p className="mt-1 text-xs text-muted">Later; tell us if your team wants it.</p>}
             <ul className="mt-3 flex-1 space-y-1 text-sm text-slate-700">
               {p.features.map((f) => (
                 <li key={f}>
@@ -130,7 +130,7 @@ export function PricingPage() {
           </li>
         ))}
       </ul>
-      <p className="mt-6 text-xs text-slate-500">
+      <p className="mt-6 text-xs text-muted">
         Prices in Indian rupees. Plans and prices may change before launch.
       </p>
     </main>

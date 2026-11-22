@@ -115,7 +115,7 @@ export function TasksPage() {
       {tasks.data && tasks.data.items.length > 0 && (
         <div className="relative overflow-x-auto rounded-xl border border-slate-200 bg-white">
           <table className="w-full min-w-[720px] text-left text-sm">
-            <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+            <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-muted">
               <tr>
                 <th scope="col" className="px-4 py-2">Task</th>
                 <th scope="col" className="px-4 py-2">Meeting</th>

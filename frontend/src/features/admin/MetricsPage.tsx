@@ -12,7 +12,7 @@ function Tile({ label, value, detail }: { label: string; value: string; detail?:
     <div className="rounded-xl border border-slate-200 bg-white p-4">
       <p className="text-sm text-slate-600">{label}</p>
       <p className="mt-1 text-3xl font-semibold tabular-nums">{value}</p>
-      {detail && <p className="mt-1 text-xs text-slate-500">{detail}</p>}
+      {detail && <p className="mt-1 text-xs text-muted">{detail}</p>}
     </div>
   )
 }
@@ -23,7 +23,7 @@ function Counts({ title, rows }: { title: string; rows: Record<string, number> }
     <section className="rounded-xl border border-slate-200 bg-white p-4">
       <h2 className="text-base font-semibold">{title}</h2>
       {entries.length === 0 ? (
-        <p className="mt-2 text-sm text-slate-500">No data yet.</p>
+        <p className="mt-2 text-sm text-muted">No data yet.</p>
       ) : (
         <table className="mt-2 w-full text-sm">
           <tbody>
@@ -96,7 +96,7 @@ function Dashboard({ m }: { m: Metrics }) {
             ))}
             {m.weekly.length === 0 && (
               <tr>
-                <td colSpan={8} className="py-2 text-slate-500">
+                <td colSpan={8} className="py-2 text-muted">
                   No data yet.
                 </td>
               </tr>

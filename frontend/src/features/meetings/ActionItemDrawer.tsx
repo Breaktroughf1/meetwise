@@ -136,7 +136,7 @@ export function ActionItemDrawer({
                   </option>
                 ))}
               </select>
-              <p id={`${linkId}-hint`} className="mt-1 text-xs text-slate-500">
+              <p id={`${linkId}-hint`} className="mt-1 text-xs text-muted">
                 The linked member sees this task in My Tasks and can update its status.
               </p>
             </div>

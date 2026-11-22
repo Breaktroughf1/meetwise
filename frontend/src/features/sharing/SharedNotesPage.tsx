@@ -64,7 +64,7 @@ export function SharedNotesPage() {
               {notes.data.decisions.map((d, i) => (
                 <li key={i}>
                   {d.decision_text}
-                  {!d.confirmed && <span className="text-slate-500"> (unconfirmed)</span>}
+                  {!d.confirmed && <span className="text-muted"> (unconfirmed)</span>}
                 </li>
               ))}
             </ol>
@@ -76,7 +76,7 @@ export function SharedNotesPage() {
                 <li key={i}>
                   <p className="font-medium">
                     {t.task_text}
-                    {!t.confirmed && <span className="font-normal text-slate-500"> (unconfirmed)</span>}
+                    {!t.confirmed && <span className="font-normal text-muted"> (unconfirmed)</span>}
                   </p>
                   <p className="text-slate-700">
                     Owner: {t.owner ?? <NotSpecified />} · Due:{' '}

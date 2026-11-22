@@ -65,11 +65,11 @@ export function SettingsPage() {
           Profile
         </h2>
         <dl className="mt-3 grid grid-cols-[8rem_1fr] gap-y-2 text-sm">
-          <dt className="text-slate-500">Email</dt>
+          <dt className="text-muted">Email</dt>
           <dd className="break-all">{profile.email ?? '—'}</dd>
-          <dt className="text-slate-500">Member since</dt>
+          <dt className="text-muted">Member since</dt>
           <dd>{formatDate(profile.created_at.slice(0, 10))}</dd>
-          <dt className="text-slate-500">Meetings</dt>
+          <dt className="text-muted">Meetings</dt>
           <dd>{profile.meetings}</dd>
         </dl>
         <form onSubmit={submitName} className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">

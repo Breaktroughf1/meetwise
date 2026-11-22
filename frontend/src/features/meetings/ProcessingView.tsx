@@ -59,7 +59,7 @@ export function ProcessingView({
               key={step.key}
               aria-current={active ? 'step' : undefined}
               className={`flex items-center gap-2 text-sm ${
-                failedHere ? 'text-red-700' : done ? 'text-emerald-700' : active ? 'font-semibold text-indigo-700' : 'text-slate-500'
+                failedHere ? 'text-red-700' : done ? 'text-emerald-700' : active ? 'font-semibold text-indigo-700' : 'text-muted'
               }`}
             >
               <span aria-hidden="true" className={active ? 'animate-pulse' : ''}>

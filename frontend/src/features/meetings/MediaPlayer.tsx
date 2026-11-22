@@ -205,7 +205,7 @@ export const MediaPlayer = forwardRef<MediaPlayerHandle, MediaPlayerProps>(funct
           className="h-2 flex-1 cursor-pointer appearance-none rounded-lg bg-slate-200 accent-indigo-600 focus:outline-none"
           aria-label="Timeline scrubber"
         />
-        <span className="font-mono text-xs font-medium text-slate-500">{mmss(durationMs)}</span>
+        <span className="font-mono text-xs font-medium text-muted">{mmss(durationMs)}</span>
       </div>
 
       {/* Control bar */}

@@ -116,7 +116,7 @@ export function FollowUpDialog({
         </div>
 
         <div className="overflow-y-auto bg-slate-50 p-4 font-sans text-sm">
-          {draft.isLoading && <p className="text-slate-500">Generating follow-up draft…</p>}
+          {draft.isLoading && <p className="text-muted">Generating follow-up draft…</p>}
           {draft.data && (
             <div className="space-y-3">
               <div className="rounded border border-slate-200 bg-white p-3">

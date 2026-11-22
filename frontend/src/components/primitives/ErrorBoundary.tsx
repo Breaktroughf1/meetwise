@@ -5,7 +5,7 @@ import { buttonClasses } from './Button'
 import { Notice } from './Notice'
 
 /** Catches render errors so one broken view never blanks the whole app; offers a way back. */
-export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+export class ErrorBoundary extends Component<{ children: ReactNode; inline?: boolean }, { failed: boolean }> {
   state = { failed: false }
 
   static getDerivedStateFromError() {
@@ -21,7 +21,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
   render() {
     if (!this.state.failed) return this.props.children
     return (
-      <main id="main" className="mx-auto max-w-lg p-6 pt-16">
+      <Wrapper inline={this.props.inline}>
         <Notice tone="danger" title="Something went wrong.">
           This page couldn’t be shown. Reload it, or go back to your dashboard. Your meetings are safe.
         </Notice>
@@ -34,7 +34,18 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
             Go to dashboard
           </a>
         </div>
-      </main>
+      </Wrapper>
     )
   }
+}
+
+/** Full-page fallback owns <main>; inside the app shell (which has its own <main>) it's a div. */
+function Wrapper({ inline, children }: { inline?: boolean | undefined; children: ReactNode }) {
+  return inline ? (
+    <div className="mx-auto max-w-lg py-10">{children}</div>
+  ) : (
+    <main id="main" className="mx-auto max-w-lg p-6 pt-16">
+      {children}
+    </main>
+  )
 }

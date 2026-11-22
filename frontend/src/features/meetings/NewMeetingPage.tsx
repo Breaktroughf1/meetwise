@@ -209,7 +209,7 @@ export function NewMeetingPage() {
                 </option>
               ))}
             </select>
-            <p id="meeting-space-hint" className="mt-1 text-xs text-slate-500">
+            <p id="meeting-space-hint" className="mt-1 text-xs text-muted">
               Workspace members can read the meeting; only you can edit it.
             </p>
           </div>
@@ -231,7 +231,7 @@ export function NewMeetingPage() {
               </option>
             ))}
           </select>
-          <p id="meeting-template-hint" className="mt-1 text-xs text-slate-500">
+          <p id="meeting-template-hint" className="mt-1 text-xs text-muted">
             {TEMPLATES.find((t) => t.value === template)?.desc}
           </p>
         </div>
@@ -280,7 +280,7 @@ export function NewMeetingPage() {
               className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-sm"
               {...register('text')}
             />
-            <p id="paste-hint" className="mt-1 text-xs text-slate-500">
+            <p id="paste-hint" className="mt-1 text-xs text-muted">
               One line per speaker turn, optionally starting with “Name:”. Up to{' '}
               {LIMITS.transcriptChars.toLocaleString('en-IN')} characters.
             </p>
@@ -311,7 +311,7 @@ export function NewMeetingPage() {
                   onChange={(e) => void chooseFile(e.target.files?.[0] ?? null)}
                 />
               </label>
-              <p id="file-limits" className="mt-2 text-xs text-slate-500">
+              <p id="file-limits" className="mt-2 text-xs text-muted">
                 {limitsText}
               </p>
               {file && (
@@ -348,7 +348,7 @@ export function NewMeetingPage() {
               className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
               {...register('terms')}
             />
-            <p id="terms-hint" className="mt-1 text-xs text-slate-500">
+            <p id="terms-hint" className="mt-1 text-xs text-muted">
               {TERMS_HELP} One per line or separated by commas.
             </p>
             {errors.terms && <p className="mt-1 text-sm text-red-700">⚠ {errors.terms.message}</p>}

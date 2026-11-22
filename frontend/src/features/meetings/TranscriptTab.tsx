@@ -266,7 +266,7 @@ export function TranscriptTab({
                   ▶ {mmss(s.start_ms)}
                 </button>
               ) : (
-                <span className="font-mono text-xs text-slate-500">{mmss(s.start_ms)}</span>
+                <span className="font-mono text-xs text-muted">{mmss(s.start_ms)}</span>
               )}
             {editing ? (
               <div>

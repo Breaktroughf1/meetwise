@@ -31,7 +31,7 @@ export function ParticipantsInput({
   return (
     <div>
       <label htmlFor={id} className="block text-sm font-medium text-slate-800">
-        Participants <span className="font-normal text-slate-500">(optional, up to {MAX})</span>
+        Participants <span className="font-normal text-muted">(optional, up to {MAX})</span>
       </label>
       <div className="mt-1 flex gap-2">
         <input

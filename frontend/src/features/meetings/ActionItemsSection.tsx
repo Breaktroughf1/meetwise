@@ -37,7 +37,7 @@ export function DueCell({ item }: { item: ActionItem }) {
   if (item.due_date_text)
     return (
       <span>
-        <NotSpecified /> <span className="text-xs text-slate-500">(“{item.due_date_text}”)</span>
+        <NotSpecified /> <span className="text-xs text-muted">(“{item.due_date_text}”)</span>
       </span>
     )
   return <NotSpecified />
@@ -123,11 +123,11 @@ export function ActionItemsSection({
       )}
       {error && <Alert kind="error">{(error as Error).message}</Alert>}
       {items.length === 0 ? (
-        <p className="text-sm text-slate-500">No action items.</p>
+        <p className="text-sm text-muted">No action items.</p>
       ) : (
         <div className="relative overflow-x-auto">
           <table className="w-full min-w-[640px] text-left text-sm">
-            <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+            <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-muted">
               <tr>
                 <th scope="col" className="py-2 pr-3">Task</th>
                 <th scope="col" className="py-2 pr-3">Owner</th>
@@ -169,7 +169,7 @@ export function ActionItemsSection({
                         <button
                           type="button"
                           onClick={() => onOpenEvidence(item.segment_idx!)}
-                          className="block text-left text-xs italic text-slate-500 hover:underline"
+                          className="block text-left text-xs italic text-muted hover:underline"
                         >
                           “{item.evidence}”
                         </button>
