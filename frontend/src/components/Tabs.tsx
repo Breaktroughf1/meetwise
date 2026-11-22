@@ -1,7 +1,9 @@
 import { useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { cx } from './primitives/cx'
 
 export type TabDef = { id: string; label: string }
 
+/** Tabs (WAI-ARIA): arrow keys / Home / End move and select; one tab stop. Segmented look. */
 export function Tabs({
   tabs,
   active,
@@ -20,7 +22,15 @@ export function Tabs({
   function onKeyDown(e: KeyboardEvent) {
     const i = tabs.findIndex((t) => t.id === active)
     const next =
-      e.key === 'ArrowRight' ? tabs[(i + 1) % tabs.length] : e.key === 'ArrowLeft' ? tabs[(i - 1 + tabs.length) % tabs.length] : null
+      e.key === 'ArrowRight'
+        ? tabs[(i + 1) % tabs.length]
+        : e.key === 'ArrowLeft'
+          ? tabs[(i - 1 + tabs.length) % tabs.length]
+          : e.key === 'Home'
+            ? tabs[0]
+            : e.key === 'End'
+              ? tabs[tabs.length - 1]
+              : null
     if (next) {
       e.preventDefault()
       onChange(next.id)
@@ -30,7 +40,7 @@ export function Tabs({
 
   return (
     <div>
-      <div role="tablist" aria-label={label} className="flex gap-1 border-b border-slate-200" onKeyDown={onKeyDown}>
+      <div role="tablist" aria-label={label} className="inline-flex gap-1 rounded-md bg-sunken p-1" onKeyDown={onKeyDown}>
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -44,15 +54,17 @@ export function Tabs({
             aria-controls={`panel-${t.id}`}
             tabIndex={active === t.id ? 0 : -1}
             onClick={() => onChange(t.id)}
-            className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium ${
-              active === t.id ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-600 hover:text-slate-900'
-            }`}
+            className={cx(
+              'min-h-11 rounded-sm px-4 text-small font-medium',
+              'transition-[background-color,color,box-shadow] duration-(--mw-duration-snappy) ease-spring-snappy',
+              active === t.id ? 'bg-surface text-text shadow-1' : 'text-muted hover:text-text',
+            )}
           >
             {t.label}
           </button>
         ))}
       </div>
-      <div role="tabpanel" id={`panel-${active}`} aria-labelledby={`tab-${active}`} className="pt-4">
+      <div role="tabpanel" id={`panel-${active}`} aria-labelledby={`tab-${active}`} className="pt-6">
         {children}
       </div>
     </div>

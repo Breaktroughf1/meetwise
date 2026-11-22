@@ -1,29 +1,32 @@
+import { AudioLines, Circle, CircleCheck, CircleDashed, CircleDot, CircleX, FileSearch, Pencil, TriangleAlert, Upload } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import type { MeetingStatusValue, TaskStatus } from '../lib/types'
+import { Chip, type ChipTone } from './primitives/Chip'
+import { Icon } from './primitives/Icon'
 
 // Status is always shown with text and an icon, never colour alone (CLAUDE.md rule 10).
-const MEETING: Record<MeetingStatusValue, { label: string; icon: string; style: string }> = {
-  draft: { label: 'Draft', icon: '○', style: 'bg-slate-100 text-slate-700' },
-  uploaded: { label: 'Uploaded', icon: '↑', style: 'bg-sky-100 text-sky-800' },
-  transcribing: { label: 'Transcribing', icon: '◔', style: 'bg-sky-100 text-sky-800' },
-  analyzing: { label: 'Analysing', icon: '◑', style: 'bg-violet-100 text-violet-800' },
-  completed: { label: 'Completed', icon: '✓', style: 'bg-emerald-100 text-emerald-800' },
-  failed: { label: 'Failed', icon: '✕', style: 'bg-red-100 text-red-800' },
+const MEETING: Record<MeetingStatusValue, { label: string; icon: LucideIcon; tone: ChipTone }> = {
+  draft: { label: 'Draft', icon: Circle, tone: 'neutral' },
+  uploaded: { label: 'Uploaded', icon: Upload, tone: 'accent' },
+  transcribing: { label: 'Transcribing', icon: AudioLines, tone: 'accent' },
+  analyzing: { label: 'Analysing', icon: FileSearch, tone: 'accent' },
+  completed: { label: 'Completed', icon: CircleCheck, tone: 'success' },
+  failed: { label: 'Failed', icon: CircleX, tone: 'danger' },
 }
 
 export function StatusBadge({ status }: { status: MeetingStatusValue }) {
   const s = MEETING[status]
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${s.style}`}>
-      <span aria-hidden="true">{s.icon}</span>
+    <Chip tone={s.tone} icon={s.icon}>
       {s.label}
-    </span>
+    </Chip>
   )
 }
 
-const TASK: Record<TaskStatus, { label: string; icon: string }> = {
-  pending: { label: 'Pending', icon: '○' },
-  in_progress: { label: 'In progress', icon: '◑' },
-  completed: { label: 'Completed', icon: '✓' },
+const TASK: Record<TaskStatus, { label: string; icon: LucideIcon }> = {
+  pending: { label: 'Pending', icon: CircleDashed },
+  in_progress: { label: 'In progress', icon: CircleDot },
+  completed: { label: 'Completed', icon: CircleCheck },
 }
 
 export function taskStatusLabel(status: TaskStatus): string {
@@ -32,8 +35,8 @@ export function taskStatusLabel(status: TaskStatus): string {
 
 export function TaskStatusText({ status }: { status: TaskStatus }) {
   return (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap text-sm">
-      <span aria-hidden="true">{TASK[status].icon}</span>
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-small text-text">
+      <Icon as={TASK[status].icon} size="sm" className={status === 'completed' ? 'text-success' : 'text-muted'} />
       {TASK[status].label}
     </span>
   )
@@ -41,28 +44,28 @@ export function TaskStatusText({ status }: { status: TaskStatus }) {
 
 export function NeedsReviewChip() {
   return (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-900">
-      <span aria-hidden="true">⚠</span>Needs review
-    </span>
+    <Chip tone="warning" icon={TriangleAlert}>
+      Needs review
+    </Chip>
   )
 }
 
 export function ConfirmedChip() {
   return (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-900">
-      <span aria-hidden="true">✓</span>Confirmed
-    </span>
+    <Chip tone="success" icon={CircleCheck}>
+      Confirmed
+    </Chip>
   )
 }
 
 export function NotSpecified() {
-  return <span className="text-slate-500 italic">Not specified</span>
+  return <span className="text-muted italic">Not specified</span>
 }
 
 export function EditedChip() {
   return (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-slate-300 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-700">
-      <span aria-hidden="true">✎</span>Edited
-    </span>
+    <Chip tone="neutral" icon={Pencil}>
+      Edited
+    </Chip>
   )
 }

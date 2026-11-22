@@ -1,9 +1,37 @@
 @import 'tailwindcss';
+@import './styles/tokens.css';
 
-/* Visible focus for keyboard users (CLAUDE.md rule 10). */
-:focus-visible {
-  outline: 2px solid var(--color-indigo-600);
-  outline-offset: 2px;
+@layer base {
+  html {
+    background: var(--mw-canvas);
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--mw-canvas);
+    color: var(--mw-text);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    -webkit-font-smoothing: antialiased;
+  }
+  /* One visible focus ring everywhere (CLAUDE.md rule 10): 2 px accent, 2 px offset. */
+  :focus-visible {
+    outline: 2px solid var(--mw-accent);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--mw-accent) 22%, transparent);
+  }
+  /* Native controls follow the brand colour. */
+  input[type='checkbox'],
+  input[type='radio'],
+  progress {
+    accent-color: var(--mw-accent);
+  }
+  /* Modal dialogs and sheets: dim the page behind (native top layer). */
+  dialog::backdrop {
+    background: var(--mw-scrim);
+  }
 }
 
 /* Print-to-PDF (ADR-009): only the print-only notes are printed. */
