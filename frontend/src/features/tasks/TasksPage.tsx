@@ -131,11 +131,9 @@ export function TasksPage() {
                   <div className="flex min-w-0 items-center gap-1.5">
                     <dt className="sr-only">Meeting</dt>
                     <dd className="min-w-0">
-                      <Link to={`/meetings/${t.meeting_id}`} className="inline-flex max-w-full items-center gap-1 font-medium text-accent hover:underline">
-                        <Icon as={FileText} size="sm" />
-                        <span className="truncate" title={t.meeting_title}>
-                          {t.meeting_title}
-                        </span>
+                      <Link to={`/meetings/${t.meeting_id}`} className="inline-flex max-w-full items-start gap-1 font-medium text-accent hover:underline">
+                        <Icon as={FileText} size="sm" className="mt-0.5" />
+                        <span className="[overflow-wrap:anywhere]">{t.meeting_title}</span>
                       </Link>
                     </dd>
                   </div>

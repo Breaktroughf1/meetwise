@@ -113,7 +113,7 @@ export function ActionItemsSection({
   return (
     <div>
       {!readOnly && (
-        <div className="absolute top-0 right-0 flex flex-wrap items-center justify-end gap-1">
+        <div className="mb-3 flex flex-wrap items-center gap-1 sm:absolute sm:top-0 sm:right-0 sm:mb-0 sm:justify-end">
           {unconfirmed.length > 0 && (
             <Button variant="secondary" size="sm" icon={Check} onClick={() => confirmAll.mutate()} loading={confirmAll.isPending}>
               Confirm all ({unconfirmed.length})
