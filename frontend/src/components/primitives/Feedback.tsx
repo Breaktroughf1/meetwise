@@ -87,3 +87,19 @@ export function Progress({
     />
   )
 }
+
+/**
+ * Explains a disabled primary action (FSD: some submits stay disabled until the form is valid):
+ * lists what is still missing, so the button is never a dead end. Link it from the button with
+ * aria-describedby={id}.
+ */
+export function RequirementHint({ id, missing, className }: { id: string; missing: string[]; className?: string }) {
+  if (missing.length === 0) return null
+  const list =
+    missing.length === 1 ? missing[0] : `${missing.slice(0, -1).join(', ')} and ${missing[missing.length - 1]}`
+  return (
+    <p id={id} className={cx('mt-2 text-small text-muted', className)}>
+      To continue, {list}.
+    </p>
+  )
+}
