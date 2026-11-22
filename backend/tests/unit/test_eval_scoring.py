@@ -71,7 +71,7 @@ def test_score_meeting_counts_suggestions_as_decisions() -> None:
     assert round(s.unsupported_evidence, 3) == 0.333
 
 
-def test_offline_run_on_the_demo_gold_meeting(tmp_path) -> None:
+def test_offline_run_on_the_gold_meeting(tmp_path) -> None:
     out = eval_run.asyncio.run(
         eval_run.evaluate(
             eval_run.argparse.Namespace(
@@ -80,10 +80,10 @@ def test_offline_run_on_the_demo_gold_meeting(tmp_path) -> None:
         )
     )
     results = json.loads((out / "results.json").read_text())
-    demo = results["meetings"]["demo-sprint-planning"][0]
-    # The fake LLM returns the reference-quality demo notes: the harness must score them as such.
-    assert demo["action_f1"] == 1.0 and demo["decision_precision"] == 1.0
-    assert demo["owner_accuracy"] == 1.0 and demo["date_accuracy"] == 1.0
-    assert demo["suggestions_as_decisions"] == 0
+    sample = results["meetings"]["sprint-planning"][0]
+    # The fake LLM returns the reference-quality notes: the harness must score them as such.
+    assert sample["action_f1"] == 1.0 and sample["decision_precision"] == 1.0
+    assert sample["owner_accuracy"] == 1.0 and sample["date_accuracy"] == 1.0
+    assert sample["suggestions_as_decisions"] == 0
     assert (out / "report.md").read_text().startswith("# MeetWise evaluation run")
     assert "human_confirm" in (out / "review.csv").read_text()

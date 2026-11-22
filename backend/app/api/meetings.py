@@ -1,4 +1,4 @@
-"""Meetings API (docs/08 §4). Demo: multipart create for audio, TXT and pasted text (DD-02)."""
+"""Meetings API (docs/08 §4): upload, media streaming, analysis, task export, and follow-up."""
 
 import contextlib
 import logging

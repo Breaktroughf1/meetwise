@@ -9,7 +9,7 @@ folder per meeting:
 | `transcript.txt` | Human-corrected reference transcript, one line per utterance: `Name: text` (optional `[mm:ss]` prefix). Used for WER and as the input when no audio is scored |
 | `notes.json` | Reference notes (annotation guide §4.3): `decisions` [{`decision`, `evidence`}], `not_decisions` [suggestions or rejected ideas that must not become decisions], `action_items` [{`task`, `owner` or null, `due_date` ISO or null, `due_date_text` or null, `evidence`}], `open_questions` |
 
-`demo-sprint-planning/` is the first entry (the demo role-play, text only). Recordings with real
+`sprint-planning/` is the first entry (synthetic role-play script, text only). Recordings with real
 voices must have every speaker's consent, and must not be committed if they contain personal
 matters; keep them outside the repository and point `audio` at a local copy.
 

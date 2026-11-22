@@ -21,7 +21,7 @@ MESSAGES: dict[str, str] = {
     ),
     "E-UPL-01": (
         "This file type isn't supported. Use MP3, WAV or M4A audio, "
-        "or a TXT, DOCX, VTT or SRT transcript."
+        "MP4, WebM, MOV or MKV video, or a TXT, DOCX, VTT or SRT transcript."
     ),
     "E-UPL-02": "This file is larger than {limit} MB.",
     "E-UPL-03": "Recordings can be up to {limit} minutes.",

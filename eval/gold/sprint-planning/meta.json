@@ -2,7 +2,7 @@
   "title": "Capstone sprint planning",
   "meeting_date": "2026-11-10",
   "participants": ["Priya", "Ravi", "Anita"],
-  "source": "Role-play script fixtures/transcripts/demo-sprint-planning.txt (text only; no audio)",
+  "source": "Synthetic role-play script backend/app/samples/sprint-planning.txt (text only; no audio)",
   "annotators": ["script author"],
   "notes": "Reference notes from the script's expected output. Meeting date is a Tuesday."
 }

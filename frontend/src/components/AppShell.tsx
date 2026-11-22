@@ -1,8 +1,5 @@
-import { useQuery } from '@tanstack/react-query'
 import { useCallback } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router'
-import { getHealth } from '../lib/api'
-import { DEMO_MODE } from '../lib/messages'
 import { useAuth } from '../features/auth/authContext'
 import { IDLE_SIGNED_OUT_KEY, useIdleSignOut } from '../features/auth/useIdleSignOut'
 import { supabase } from '../lib/supabase'
@@ -20,7 +17,6 @@ const nav = [
 export function AppShell() {
   const { session, signOut } = useAuth()
   const navigate = useNavigate()
-  const health = useQuery({ queryKey: ['health'], queryFn: getHealth, staleTime: 5 * 60_000 })
 
   const handleIdle = useCallback(() => {
     try {
@@ -84,12 +80,6 @@ export function AppShell() {
             </Button>
           </div>
         </header>
-        {health.data?.mode === 'demo' && (
-          <p role="note" className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900">
-            <span aria-hidden="true">ℹ </span>
-            {DEMO_MODE}
-          </p>
-        )}
         <main id="main" className="mx-auto w-full max-w-5xl flex-1 p-4 md:p-6">
           <Outlet />
         </main>

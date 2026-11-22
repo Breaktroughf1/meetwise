@@ -17,10 +17,8 @@ WORKDIR /app
 COPY --from=build /app/.venv /app/.venv
 COPY backend/app ./app
 COPY backend/scripts ./scripts
-COPY fixtures/transcripts ./fixtures/transcripts
 ENV PATH="/app/.venv/bin:$PATH" \
-    PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
-    FIXTURES_DIR=/app/fixtures
+    PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 USER app
 EXPOSE 8000
 HEALTHCHECK --interval=5s --timeout=3s --retries=30 \

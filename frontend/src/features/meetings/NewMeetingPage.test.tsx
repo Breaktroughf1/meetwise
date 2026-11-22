@@ -39,9 +39,9 @@ async function open(opts: Parameters<typeof userEvent.setup>[0] = {}) {
   return userEvent.setup(opts)
 }
 
-test('shows the provider notice and demo limits', async () => {
+test('shows the provider notice and upload limits', async () => {
   await open()
-  expect(screen.getByText(/transcribed by AssemblyAI and analysed by Google Gemini/)).toBeInTheDocument()
+  expect(screen.getByText(/transcribed and analysed locally on-device/)).toBeInTheDocument()
   expect(screen.getByText('MP3, WAV, M4A up to 50 MB and 60 minutes')).toBeInTheDocument()
 })
 
@@ -49,7 +49,7 @@ test('free Gemini tier shows the free-tier notice instead (AI-03)', async () => 
   getHealth.mockResolvedValue({ status: 'ok', version: 't', mode: 'live', llm_tier: 'free' })
   await open()
   expect(await screen.findByText(/on its free tier: Google may use this content/)).toBeInTheDocument()
-  expect(screen.queryByText(/your content is not used to train/)).not.toBeInTheDocument()
+  expect(screen.queryByText(/never used for model training/)).not.toBeInTheDocument()
 })
 
 test('rejects an unsupported audio file type on the client', async () => {

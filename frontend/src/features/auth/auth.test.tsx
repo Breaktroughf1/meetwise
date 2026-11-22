@@ -192,21 +192,6 @@ describe('routing', () => {
   })
 })
 
-test('shows the demo-mode notice when the API uses simulated providers', async () => {
-  setSession(fakeSession)
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string) =>
-      String(url).endsWith('/api/health')
-        ? new Response(JSON.stringify({ status: 'ok', version: '0.1.0', mode: 'demo' }), { status: 200 })
-        : new Response(JSON.stringify({ error: { code: 'E-GEN-02', message: 'x' } }), { status: 404 }),
-    ),
-  )
-  renderApp(<App />, '/settings')
-  expect(await screen.findByRole('note')).toHaveTextContent('Demo mode: transcription and notes are simulated')
-  vi.unstubAllGlobals()
-})
-
 describe('two-step verification (RR-5)', () => {
   const mfaSession = (aal: string) => ({
     access_token: jwtWith({ aal }),

@@ -10,7 +10,7 @@ export const MESSAGES = {
   'E-AUTH-08': "That code didn't work. Check your authenticator app and try again.",
   'E-AUTH-07': 'You were signed out after 30 minutes without activity.',
   'E-UPL-01':
-    "This file type isn't supported. Use MP3, WAV or M4A audio, or a TXT, DOCX, VTT or SRT transcript.",
+    "This file type isn't supported. Use MP3, WAV or M4A audio, MP4, WebM, MOV or MKV video, or a TXT, DOCX, VTT or SRT transcript.",
   'E-UPL-02': 'This file is larger than {limit} MB.',
   'E-UPL-03': 'Recordings can be up to {limit} minutes.',
   'E-UPL-04': "We couldn't read this file. It may be damaged.",
@@ -31,11 +31,11 @@ export function message(code: MessageCode, params: Record<string, string> = {}):
 export const SIGNUP_SUCCESS = 'Check your inbox to verify your email.'
 export const PRIVACY_NOTICE_VERSION = 'v0.3'
 
-// Demo limits (docs/demo/00-mvp-demo-plan.md §2); the server re-checks everything (BR-01..04).
+// Client-side upload limits; the server re-checks everything (BR-01..04).
 export const LIMITS = { audioMb: 50, audioMin: 60, transcriptMb: 2, transcriptChars: 120_000 }
 
 export const PROVIDER_NOTICE =
-  'Audio is transcribed by AssemblyAI and analysed by Google Gemini (paid API; your content is not used to train their models).'
+  'Meetings are transcribed and analysed locally on-device (100% offline via Faster-Whisper and Ollama) or by the configured AI provider; your content is never used for model training.'
 
 // AI-03: shown instead when Gemini runs on its free tier (GEMINI_TIER=free; MVP/college use only).
 export const PROVIDER_NOTICE_FREE =
@@ -55,5 +55,3 @@ export const RESET_SENT =
 export const RESET_LINK_INVALID = 'This reset link is invalid or has expired. Request a new one.'
 export const PASSWORD_CHANGED = 'Your password has been changed. Sign in with your new password.'
 export const PASSWORD_CHANGED_KEY = 'meetwise.passwordChanged'
-export const DEMO_MODE =
-  'Demo mode: transcription and notes are simulated with sample data. Add AssemblyAI and Gemini keys in backend/.env for real results.'

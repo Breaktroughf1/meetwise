@@ -6,7 +6,7 @@ import type { MeetingDetail } from '../../lib/types'
 export const DISCLAIMER =
   'MeetWise generates automated meeting notes and task suggestions. AI output may contain omissions or errors. Please review the transcript, decisions, owners and deadlines before relying on or sharing the notes.'
 
-/** Print-only layout used for "Print / Save as PDF" (demo: browser print, ADR-009). */
+/** Print-only layout used for "Print / Save as PDF" (browser print, ADR-009). */
 export function PrintableNotes({ meeting: m }: { meeting: MeetingDetail }) {
   const a = m.analysis
   if (!a) return null

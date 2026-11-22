@@ -25,7 +25,7 @@ def parse_transcript_text(text: str) -> list[Segment]:
     segments: list[Segment] = []
     for raw in text.splitlines():
         line = raw.strip()
-        if not line or line.startswith("#"):  # '#' lines are reader notes (fixtures/README.md)
+        if not line or line.startswith("#"):  # '#' lines are comment/reader notes
             continue
         start_ms: int | None = None
         ts = _TS.match(line)

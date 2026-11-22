@@ -1,8 +1,8 @@
 """Upload validation (BR-01, BR-02). Pure functions: no I/O.
 
-Audio is accepted only if extension, MIME type and file signature all agree on MP3, WAV or M4A, or
-WebM for recordings made in the browser (ING-08).
-Demo: transcripts are TXT only (DD-04); duration is checked from the provider result (DD-05).
+Audio is accepted only if extension, MIME type and file signature agree on MP3, WAV, M4A, or WebM.
+Video is accepted if extension, MIME type and container signature agree on MP4, WebM, MOV, or MKV.
+Transcripts support TXT, DOCX, VTT, and SRT; audio/video duration is verified server-side.
 """
 
 from pathlib import PurePath
@@ -138,7 +138,7 @@ def validate_text(text: str, *, max_chars: int) -> str:
 
 
 def validate_transcript_file(filename: str, mime: str | None, data: bytes, max_chars: int) -> str:
-    """TXT transcript (demo, DD-04): ≤ 2 MB, UTF-8, ≤ max_chars after decoding."""
+    """Plain-text transcript (TXT): ≤ 2 MB, UTF-8, ≤ max_chars after decoding."""
     if _ext(filename) != "txt" or (mime or "text/plain").split(";")[0] not in {
         "text/plain",
         "application/octet-stream",

@@ -7,10 +7,9 @@
 #   ./meetwise status    show services
 #   ./meetwise logs [service]
 #   ./meetwise verify    security checks (RLS, storage, auth, headers, CORS)
-#   ./meetwise seed <email> [YYYY-MM-DD]   add the processed demo meeting to an account
 #   ./meetwise test [test_files...]        run the unit test suite
 #   ./meetwise check-ai [--show-output]    test the configured AI provider and explain failures
-#   ./meetwise check-stt <audio-file>      test transcription of a recording (AssemblyAI or fake)
+#   ./meetwise check-stt <audio-file>      test transcription of a recording (Faster-Whisper, AssemblyAI, or fake)
 #   ./meetwise down      stop (keeps data)
 #   ./meetwise reset     stop and DELETE all local data (asks first)
 set -euo pipefail
@@ -60,9 +59,8 @@ MeetWise is running:
   API health     $WEB/api/health
   Emails (reset/confirm links)  http://127.0.0.1:54324
 
-AI providers: backend/.env (default: offline fake providers). For real transcription and notes set
-STT_PROVIDER=assemblyai, LLM_PROVIDER=gemini, ASSEMBLYAI_API_KEY, GEMINI_API_KEY (paid tier),
-then run ./meetwise up again.
+AI providers: configured in backend/.env (100% offline local AI via Ollama + Faster-Whisper).
+Run ./meetwise check-ai to verify the active LLM pipeline on your GPU.
 TXT
 }
 
@@ -107,10 +105,6 @@ case "${1:-help}" in
     python3 scripts/check_deploy.py --api http://localhost:5173 --web http://localhost:5173 --dev
     python3 scripts/check_deploy.py --api http://localhost:8000 --web http://localhost:5173 --dev
     ;;
-  seed)
-    [ $# -ge 2 ] || { echo "usage: ./meetwise seed <email> [YYYY-MM-DD]" >&2; exit 1; }
-    "${COMPOSE[@]}" exec -T api python -m scripts.seed_demo --email "$2" ${3:+--date "$3"}
-    ;;
   check-stt)
     # Streams a recording into the API container and transcribes it with the configured provider.
     [ $# -ge 2 ] && [ -f "$2" ] || { echo "usage: ./meetwise check-stt path/to/recording.m4a [--show-text]" >&2; exit 1; }
@@ -118,7 +112,7 @@ case "${1:-help}" in
     "${COMPOSE[@]}" exec -T api python -m scripts.check_stt "$@" < "$file"
     ;;
   check-ai)
-    # Runs the real AI pipeline on the bundled demo script and explains any failure.
+    # Runs the real AI pipeline on the bundled sample transcript and explains any failure.
     shift; "${COMPOSE[@]}" exec -T api python -m scripts.check_ai "$@"
     ;;
   test)

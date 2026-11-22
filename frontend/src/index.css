@@ -6,7 +6,7 @@
   outline-offset: 2px;
 }
 
-/* Print-to-PDF (demo, ADR-009): only the print-only notes are printed. */
+/* Print-to-PDF (ADR-009): only the print-only notes are printed. */
 @media print {
   @page {
     margin: 16mm;

@@ -21,7 +21,7 @@ from tests.integration.conftest import active_jobs, admin_session
 
 pytestmark = pytest.mark.asyncio
 MP3 = b"ID3\x04\x00\x00\x00\x00\x00\x00" + b"\x00" * 200
-DEMO = open("../fixtures/transcripts/demo-sprint-planning.txt").read()
+DEMO = open("app/samples/sprint-planning.txt").read()
 
 
 async def upload(api, headers, **extra) -> str:

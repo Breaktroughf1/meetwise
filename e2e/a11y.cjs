@@ -48,7 +48,7 @@ async function check(page, name) {
   await check(page, 'new meeting');
   await page.getByLabel('Title').fill('Accessibility check');
   await page.getByRole('radio', { name: 'Paste text' }).check({ force: true });
-  await page.getByLabel('Transcript text').fill(require('fs').readFileSync(path.join(__dirname, '..', 'fixtures/transcripts/demo-sprint-planning.txt'), 'utf8'));
+  await page.getByLabel('Transcript text').fill(require('fs').readFileSync(path.join(__dirname, '..', 'backend/app/samples/sprint-planning.txt'), 'utf8'));
   await page.getByLabel(/Everyone in this recording knows/).check();
   await page.getByRole('button', { name: 'Upload and process' }).click();
   await page.getByRole('heading', { name: 'Action items' }).waitFor({ timeout: 30000 });

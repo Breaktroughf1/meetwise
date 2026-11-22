@@ -1,4 +1,4 @@
-"""Background processing of a meeting (demo: FastAPI BackgroundTasks, DD-01).
+"""Background processing of a meeting via the durable worker queue.
 
 State machine (FSD §3): uploaded → transcribing (audio only) → analyzing → completed | failed.
 Runs with the service connection and is always scoped to one meeting_id. Logs carry IDs and

@@ -1,7 +1,7 @@
-// Full-feature browser test of the demo build (all D-01..D-15 features + security checks).
-// Needs: the Docker stack (./meetwise up, fake providers): the web container on :5173 serves the
+// Full-feature browser test (end-to-end flow + security checks).
+// Needs: the Docker stack (./meetwise up): the web container on :5173 serves the
 // production build with the real CSP and proxies /api and /auth/v1. Playwright (Apache-2.0).
-// Usage: node e2e/full-flow.cjs <out-dir> fixtures/transcripts/demo-sprint-planning.txt <file.mp3> "$PWD"
+// Usage: node e2e/full-flow.cjs <out-dir> backend/app/samples/sprint-planning.txt <file.mp3> "$PWD"
 const { chromium } = require('playwright');
 const { confirmSignup } = require('./mailpit.cjs');
 const fs = require('fs'); const path = require('path'); const { execSync } = require('child_process');

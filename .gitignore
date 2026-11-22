@@ -3,13 +3,14 @@
 .env.*
 !.env.example
 # media / data
-fixtures/audio/*
-!fixtures/audio/.gitkeep
 *.mp3
 *.wav
 *.m4a
 *.webm
 *.ogg
+*.mp4
+*.mov
+*.mkv
 eval/gold/audio/
 # python
 __pycache__/
