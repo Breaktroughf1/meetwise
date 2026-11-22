@@ -75,6 +75,37 @@ Run the relevant lint/type/test commands before saying a task is done.
 - TS: feature folders `src/features/<area>/`; API calls in `src/lib/api.ts`; server state via TanStack Query.
 - Env vars: see `backend/.env.example` and `frontend/.env.example`. Add new ones there with placeholders.
 
+## Design system (frontend UI)
+Reference: `docs/ui-overhaul/README.md`. Direction: "the receipt". A calm document; evidence quotes
+hang off a rule that turns dashed when an item needs review.
+- **One token source:** `frontend/src/styles/tokens.css`. Colours, type scale, radius, shadow,
+  springs, durations and z-layers live there only, with light and dark values and the
+  reduced-motion and more-contrast variants. Add a token there before using a new value.
+- **Use the semantic utilities.** Write `bg-canvas`, `bg-surface`, `bg-sunken`, `text-text`,
+  `text-muted`, `bg-accent`, `text-evidence`, the `success`, `warning` and `danger` pairs,
+  `text-caption`, `text-small`, `text-body`, `text-heading`, `text-title`, `text-display`,
+  `shadow-1` to `shadow-3`, `rounded-sm`, `rounded-md` and `rounded-lg`, and the
+  `ease-spring-*` easings. Never hard-code palette classes (`bg-slate-*`), hex colours, `[Npx]`
+  arbitrary values, Tailwind's default `text-xs` to `text-2xl` sizes, or emoji icons.
+  `src/design-system.test.ts` fails the build if you do.
+- **Primitives:** import from `src/components/ui.tsx` and don't hand-roll a copy. That covers
+  Button, IconButton, TextField, SelectField, TextArea, Checkbox, RadioGroup, SegmentedControl,
+  Chip, Receipt, Card, SectionHeader, Notice, Dialog (`variant="sheet"` for side and bottom
+  sheets), Menu, Toast, EmptyState, Skeleton, Progress, Page, PageHeader and Icon. Also use
+  ConfirmDialog, Tabs and badges. Extend a primitive rather than forking it.
+- **Icons:** Lucide only, through `<Icon>` (one stroke width). Icon-only buttons use `IconButton`
+  with a `label`.
+- **Rules:**
+  - At most one primary button per view.
+  - Every state has an icon or text as well as colour; Chip requires an icon.
+  - Targets are at least 44 px; no horizontal scroll at 320 px.
+  - Skeletons where the shape is known.
+  - Destructive actions use the danger variants plus a ConfirmDialog.
+- **Check UI changes:**
+  - `pnpm test` (includes the guard) and `node e2e/a11y.cjs` (0 axe violations).
+  - The dev gallery: `pnpm dev`, then `/primitives.html?theme=light|dark`.
+  - Screenshots at 1440 and 390 px, in light and dark.
+
 ## How to finish every task
 Reply with: (1) summary of changes, (2) how to test manually, (3) tests added/run and results,
 (4) demo debt or risks introduced, (5) open questions. Then append one line to `docs/devlog.md`.
