@@ -56,10 +56,12 @@ async function check(page, name) {
   await page.getByRole('button', { name: 'Edit key points' }).click();
   await check(page, 'key points editor');
   await page.getByRole('button', { name: 'Done' }).click();
-  await page.getByRole('tab', { name: 'Transcript' }).click();
+  const transcriptTab = page.getByRole('tab', { name: 'Transcript' });
+  if (await transcriptTab.count()) await transcriptTab.click();
   await page.getByRole('list', { name: 'Transcript' }).waitFor();
   await check(page, 'transcript');
-  await page.getByRole('tab', { name: 'Notes' }).click();
+  const notesTab = page.getByRole('tab', { name: 'Notes' });
+  if (await notesTab.count()) await notesTab.click();
   await page.getByRole('button', { name: /^.?\s*Export$/ }).click();
   await page.getByRole('dialog', { name: 'Export notes' }).waitFor();
   await check(page, 'export dialog');

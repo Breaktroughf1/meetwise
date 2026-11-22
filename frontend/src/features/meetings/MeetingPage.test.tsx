@@ -79,7 +79,7 @@ test('evidence link opens the transcript at that segment', async () => {
   api.getMeeting.mockResolvedValue(meetingFixture())
   const user = userEvent.setup()
   renderApp(<App />, '/meetings/m1')
-  await user.click(await screen.findByRole('button', { name: 'Go to transcript at 00:48' }))
+  await user.click(await screen.findByRole('button', { name: 'Show in transcript at 00:48' }))
   expect(screen.getByRole('tab', { name: 'Transcript' })).toHaveAttribute('aria-selected', 'true')
   const seg = await screen.findByText('Final answer: Supabase.')
   expect(seg.closest('li')).toHaveAttribute('data-highlighted', 'true')

@@ -30,14 +30,14 @@ export function Evidence({
         segmentIdx !== null && (
           <>
             {onSeek && startMs !== null && (
-              <ReceiptAction onClick={() => onSeek(startMs)} label={`Play recording at ${at}`}>
+              <ReceiptAction onClick={() => onSeek(startMs)}>
                 <span className="inline-flex items-center gap-1">
                   <Icon as={Play} size="sm" />
                   Play from {at}
                 </span>
               </ReceiptAction>
             )}
-            <ReceiptAction onClick={() => onOpen(segmentIdx)} label={`Go to transcript at ${at ?? 'this line'}`}>
+            <ReceiptAction onClick={() => onOpen(segmentIdx)} label={at ? `Show in transcript at ${at}` : undefined}>
               Show in transcript
             </ReceiptAction>
           </>

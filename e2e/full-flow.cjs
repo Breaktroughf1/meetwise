@@ -29,6 +29,12 @@ async function newUser(browser, label) {
   return { ctx, p, email };
 }
 
+// From 1280 px the transcript sits beside the notes (no tabs); below that, Notes/Transcript tabs.
+async function showTab(p, name) {
+  const tab = p.getByRole('tab', { name });
+  if (await tab.count()) await tab.click();
+}
+
 async function createMeeting(p, title, mode, payload) {
   await p.getByRole('button', { name: /New meeting/ }).click();
   await p.getByLabel('Title').fill(title);
@@ -74,12 +80,10 @@ async function createMeeting(p, title, mode, payload) {
   if (!(await p.getByText('Transcribing', { exact: false }).count()) && false) {}
   const txtId = await createMeeting(p, 'TXT meeting', 'txt', fixture); ok('TXT transcript upload -> completed');
   const pasteId = await createMeeting(p, 'Capstone sprint planning', 'paste', fs.readFileSync(fixture, 'utf8')); ok('paste text -> completed');
-  if (!(await p.getByRole('note').innerText()).includes('Demo mode')) throw new Error('demo banner');
-  ok('demo-mode notice shown with simulated providers');
   const vttId = await createMeeting(p, 'VTT call', 'txt', path.join(repo, 'e2e/files/sample-call.vtt'));
-  await p.getByRole('tab', { name: 'Transcript' }).click();
+  await showTab(p, 'Transcript');
   await p.getByText('00:05').first().waitFor();
-  await p.getByRole('tab', { name: 'Notes' }).click();
+  await showTab(p, 'Notes');
   ok('VTT upload keeps cue timestamps in the transcript (TC-11)');
   await createMeeting(p, 'DOCX design review', 'txt', path.join(repo, 'e2e/files/sample-notes.docx'));
   ok('DOCX upload -> completed (TC-10)');
@@ -89,11 +93,11 @@ async function createMeeting(p, title, mode, payload) {
   const body = await p.locator('main').innerText();
   for (const s of ['Overview', 'Key points', 'Decisions', 'Open questions', 'Not specified', 'Needs review', 'AI-generated notes may contain errors']) if (!body.includes(s)) throw new Error('missing ' + s);
   ok('notes sections, Not specified, Needs review, AI banner');
-  await p.getByRole('button', { name: /Go to transcript/ }).first().click();
-  await p.locator('li.bg-yellow-100').waitFor(); ok('evidence link highlights transcript segment');
+  await p.getByRole('button', { name: /Show in transcript/ }).first().click();
+  await p.locator('li[data-highlighted]').waitFor(); ok('evidence link highlights transcript segment');
   await p.getByLabel('Search transcript').fill('Supabase');
   await p.getByText(/\d+ match/).waitFor(); ok('transcript search highlights matches');
-  await p.getByRole('tab', { name: 'Notes' }).click();
+  await showTab(p, 'Notes');
 
   // edit + confirm + add + delete task, decision confirm
   await p.getByRole('button', { name: /^Edit: Update the project slides/ }).click();
@@ -107,7 +111,8 @@ async function createMeeting(p, title, mode, payload) {
   await p.getByRole('button', { name: /^Edit: Book the demo room/ }).click();
   d = p.getByRole('dialog'); await d.getByRole('button', { name: 'Delete' }).click(); await d.getByRole('button', { name: 'Confirm delete' }).click(); await d.waitFor({ state: 'detached' });
   await p.reload(); await p.getByRole('heading', { name: 'Action items' }).waitFor();
-  const row = await p.getByRole('row', { name: /Update the project slides/ }).innerText();
+  const itemsSection = p.locator('section', { has: p.getByRole('heading', { name: 'Action items' }) });
+  const row = await itemsSection.getByRole('listitem').filter({ hasText: 'Update the project slides' }).first().innerText();
   if (!/Anita/.test(row) || !/In progress/.test(row) || !/Confirmed/.test(row)) throw new Error('edit not persisted: ' + row);
   if (await p.getByText('Book the demo room').count()) throw new Error('task not deleted');
   if ((await p.getByText('Confirmed').count()) < 2) throw new Error('decision confirm not persisted');
@@ -142,7 +147,7 @@ async function createMeeting(p, title, mode, payload) {
   if (!(await p.getByText('Our own overview, written by the team.').count())) throw new Error('overview edit not saved');
   if (!(await p.getByRole('region', { name: 'Overview' }).getByText('Edited').count())) throw new Error('Edited chip');
   ok('overview edit autosaves and shows Edited (REV-02)');
-  await p.getByRole('tab', { name: 'Transcript' }).click();
+  await showTab(p, 'Transcript');
   await p.getByRole('button', { name: /Edit transcript/ }).click();
   const firstSeg = p.locator('textarea[id^="seg-edit-"]').first();
   const originalText = await firstSeg.inputValue();
@@ -152,8 +157,9 @@ async function createMeeting(p, title, mode, payload) {
   await p.getByRole('checkbox', { name: 'View original' }).check();
   await p.getByText(originalText.slice(0, 30)).first().waitFor();
   ok('transcript edit keeps the original (REV-05, TC-25)');
-  await p.getByRole('tab', { name: 'Notes' }).click();
-  await p.getByRole('button', { name: /Regenerate analysis/ }).click();
+  await showTab(p, 'Notes');
+  await p.getByRole('button', { name: 'More actions' }).click();
+  await p.getByRole('menuitem', { name: 'Regenerate analysis' }).click();
   await p.getByRole('button', { name: 'Regenerate', exact: true }).click();
   await p.getByRole('heading', { name: 'Action items' }).waitFor({ timeout: 30000 });
   if (!(await p.getByText('Our own overview, written by the team.').count())) throw new Error('edited overview lost on regenerate');

@@ -159,7 +159,7 @@ export function SegmentedControl<V extends string>({
                 checked={value === o.value}
                 disabled={o.disabled}
                 onChange={() => onChange(o.value)}
-                className="peer sr-only"
+                className="peer absolute inset-0 z-[1] size-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
               />
               <label
                 htmlFor={id}
