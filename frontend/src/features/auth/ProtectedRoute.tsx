@@ -1,5 +1,5 @@
 import { Navigate, Outlet, useLocation } from 'react-router'
-import { Spinner } from '../../components/Spinner'
+import { Spinner } from '../../components/ui'
 import { useAuth } from './authContext'
 
 export function ProtectedRoute() {

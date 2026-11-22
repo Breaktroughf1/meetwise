@@ -1,7 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
-import { Spinner } from '../../components/Spinner'
-import { Alert, Button, TextField } from '../../components/ui'
+import { Alert, Button, Spinner, TextField } from '../../components/ui'
 import { message } from '../../lib/messages'
 import { supabase } from '../../lib/supabase'
 import { AuthLayout } from './AuthLayout'

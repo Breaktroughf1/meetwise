@@ -115,6 +115,9 @@
 
 /* ── Utilities (Tailwind v4) ─────────────────────────────────────── */
 @theme inline {
+  /* Only MeetWise colours exist: Tailwind's default palette is switched off, so a raw class such
+     as bg-slate-50 produces no CSS (and a test fails on it). */
+  --color-*: initial;
   --color-canvas: var(--mw-canvas);
   --color-surface: var(--mw-surface);
   --color-sunken: var(--mw-sunken);
