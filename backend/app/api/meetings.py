@@ -29,6 +29,7 @@ from app.models import (
     WorkspaceMember,
 )
 from app.schemas.meetings import (
+    EMAIL_RE,
     ActionItemOut,
     AnalysisOut,
     DecisionOut,
@@ -52,7 +53,8 @@ from app.schemas.meetings import (
 from app.services import jobs
 from app.services.analytics import duration_bucket, track
 from app.services.document_parser import parse_transcript_file
-from app.services.email import enabled as email_enabled, send_email
+from app.services.email import enabled as email_enabled
+from app.services.email import send_email
 from app.services.evidence import verify_evidence
 from app.services.export_chat import render_chat
 from app.services.export_md import ExportDecision, ExportMeeting, ExportTask, render_markdown
@@ -67,6 +69,7 @@ from app.services.file_validation import (
     validate_text,
     validate_video,
 )
+from app.services.follow_up import build_follow_up
 from app.services.malware_scan import ScanUnavailable, scan_bytes
 from app.services.processing import RUNNING
 from app.services.storage import (
@@ -214,9 +217,13 @@ async def create_meeting(
             raise AppError("E-GEN-03", 422, fields=["file"])
         data = await _read_limited(file, settings.max_upload_mb * MB)
         if source_type == "video":
-            ext = validate_video(file.filename, file.content_type, data, max_mb=settings.max_upload_mb)
+            ext = validate_video(
+                file.filename, file.content_type, data, max_mb=settings.max_upload_mb
+            )
         else:
-            ext = validate_audio(file.filename, file.content_type, data, max_mb=settings.max_upload_mb)
+            ext = validate_audio(
+                file.filename, file.content_type, data, max_mb=settings.max_upload_mb
+            )
         seconds = check_audio_duration(data, ext, max_min=settings.max_audio_min)  # ING-05
         await check_audio_cap(  # OPS-02 / BR-18
             session,
@@ -1218,7 +1225,9 @@ async def export_meeting_tasks(
         ]
         if item.evidence:
             body_parts.append(f"- **Evidence Quote:** > {item.evidence}")
-        body_parts.append(f"\n*Source: MeetWise meeting [{detail.title}]({settings.frontend_origin}/meetings/{detail.id})*")
+        body_parts.append(
+            f"\n*Source: MeetWise meeting [{detail.title}]({settings.frontend_origin}/meetings/{detail.id})*"
+        )
 
         rendered_body = "\n".join(body_parts)
         export_items.append(
@@ -1242,7 +1251,11 @@ async def export_meeting_tasks(
     )
 
 
-@router.post("/{meeting_id}/follow-up", response_model=FollowUpEmailResponse)
+@router.post(
+    "/{meeting_id}/follow-up",
+    response_model=FollowUpEmailResponse,
+    dependencies=[Depends(rate_limit("follow_up", 30, 3600))],
+)
 async def generate_follow_up_email(
     meeting_id: uuid.UUID,
     body: FollowUpEmailRequest,
@@ -1250,94 +1263,40 @@ async def generate_follow_up_email(
     session: AsyncSession = Depends(get_user_session),
     settings: Settings = Depends(get_settings),
 ) -> FollowUpEmailResponse:
-    """Draft and optionally send an executive follow-up email to meeting participants."""
+    """Draft, and optionally send, a follow-up email. The app gets plain text only; the email's
+    HTML part escapes every meeting value. Only the meeting owner may send."""
     detail = await get_meeting(meeting_id, user=user, session=session, settings=settings)
     if detail.analysis is None:
         raise AppError("E-GEN-04", 409)
+    if body.send_email and not detail.is_owner:
+        raise AppError("E-GEN-04", 409)
 
-    subject = f"[Follow-up] {detail.title} - Key Decisions & Action Items"
-    recipients = body.recipients or [p for p in detail.participants if "@" in p]
-
-    text_lines = [
-        "Hi team,",
-        "",
-        f"Here is a summary of the key outcomes from our meeting '{detail.title}' on {detail.meeting_date}:",
-        "",
-        "--- OVERVIEW ---",
-        detail.analysis.overview,
-        "",
-        "--- KEY DECISIONS ---",
-    ]
-    if detail.decisions:
-        for d in detail.decisions:
-            text_lines.append(f"• {d.decision_text}")
-    else:
-        text_lines.append("• No formal decisions recorded.")
-
-    text_lines.append("")
-    text_lines.append("--- ACTION ITEMS ---")
-    if detail.action_items:
-        for a in detail.action_items:
-            owner = a.owner or "Unassigned"
-            due = a.due_date.isoformat() if a.due_date else (a.due_date_text or "No due date")
-            text_lines.append(f"• [ ] {a.task_text} (Owner: {owner}, Due: {due})")
-    else:
-        text_lines.append("• No pending action items.")
-
-    if detail.analysis.open_questions:
-        text_lines.append("")
-        text_lines.append("--- OPEN QUESTIONS ---")
-        for q in detail.analysis.open_questions:
-            text_lines.append(f"• {q}")
-
-    text_lines.extend([
-        "",
-        f"Full recording, notes, and evidence verification: {settings.frontend_origin}/meetings/{detail.id}",
-        "",
-        "Best regards,",
-        "MeetWise Assistant",
-    ])
-    body_text = "\n".join(text_lines)
-
-    decisions_html = "".join(f"<li>{d.decision_text}</li>" for d in detail.decisions) or "<li><em>No formal decisions recorded.</em></li>"
-    tasks_html = "".join(
-        f"<li><strong>{a.task_text}</strong> &mdash; <em>Owner:</em> {a.owner or 'Unassigned'}, <em>Due:</em> {a.due_date or a.due_date_text or 'None'}</li>"
-        for a in detail.action_items
-    ) or "<li><em>No pending action items.</em></li>"
-    questions_html = "".join(f"<li>{q}</li>" for q in detail.analysis.open_questions)
-
-    body_html = f"""<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; line-height: 1.6; color: #1e293b; max-width: 640px; margin: 0 auto;">
-  <h2 style="color: #4338ca; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px;">{detail.title}</h2>
-  <p style="color: #64748b; font-size: 14px;">Meeting Date: {detail.meeting_date}</p>
-  <div style="background-color: #f8fafc; border-left: 4px solid #6366f1; padding: 12px 16px; margin: 16px 0; border-radius: 4px;">
-    <h3 style="margin-top: 0; color: #1e1b4b; font-size: 16px;">Executive Overview</h3>
-    <p style="margin-bottom: 0;">{detail.analysis.overview}</p>
-  </div>
-  <h3 style="color: #1e1b4b; font-size: 16px; margin-top: 24px;">Key Decisions</h3>
-  <ul style="padding-left: 20px;">{decisions_html}</ul>
-  <h3 style="color: #1e1b4b; font-size: 16px; margin-top: 24px;">Action Items</h3>
-  <ul style="padding-left: 20px;">{tasks_html}</ul>
-  {f'<h3 style="color: #1e1b4b; font-size: 16px; margin-top: 24px;">Open Questions</h3><ul style="padding-left: 20px;">{questions_html}</ul>' if questions_html else ''}
-  <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 28px 0;" />
-  <p style="font-size: 13px; color: #64748b;">
-    View complete notes, audio playback, and verbatim transcript evidence: 
-    <a href="{settings.frontend_origin}/meetings/{detail.id}" style="color: #4f46e5; font-weight: 500;">Open in MeetWise</a>
-  </p>
-</div>"""
+    origins = settings.cors_origins
+    draft = build_follow_up(
+        title=detail.title,
+        meeting_date=detail.meeting_date,
+        overview=detail.analysis.overview,
+        decisions=detail.decisions,
+        tasks=detail.action_items,
+        open_questions=list(detail.analysis.open_questions),
+        link=f"{origins[0] if origins else ''}/meetings/{detail.id}",
+    )
+    recipients = body.recipients or [p for p in detail.participants if EMAIL_RE.match(p)]
 
     sent = False
     if body.send_email and recipients and email_enabled(settings):
         for to_addr in recipients:
             try:
-                await send_email(to_addr, subject, body_text, body_html, kind="follow_up")
+                await send_email(
+                    to_addr, draft.subject, draft.body_text, draft.body_html, kind="follow_up"
+                )
                 sent = True
-            except Exception as exc:
-                log.warning("failed to send follow up email", extra={"to": to_addr, "error": str(exc)})
+            except Exception as exc:  # never log addresses or content (CLAUDE.md rule 2)
+                log.warning(
+                    "follow-up email failed",
+                    extra={"meeting_id": str(detail.id), "error_type": type(exc).__name__},
+                )
 
     return FollowUpEmailResponse(
-        subject=subject,
-        body_text=body_text,
-        body_html=body_html,
-        recipients=recipients,
-        sent=sent,
+        subject=draft.subject, body_text=draft.body_text, recipients=recipients, sent=sent
     )

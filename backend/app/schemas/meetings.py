@@ -1,5 +1,6 @@
 """API response models for meetings."""
 
+import re
 import uuid
 from datetime import date, datetime
 from typing import Annotated, Literal
@@ -247,14 +248,20 @@ class TaskExportResponse(BaseModel):
     raw_markdown: str
 
 
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
 class FollowUpEmailRequest(BaseModel):
     send_email: bool = False
-    recipients: list[str] | None = None
+    recipients: list[Annotated[str, Field(max_length=254, pattern=EMAIL_RE.pattern)]] | None = (
+        Field(default=None, max_length=20)
+    )
 
 
 class FollowUpEmailResponse(BaseModel):
+    """Plain text only: the app renders it as text (CLAUDE.md rule 4)."""
+
     subject: str
     body_text: str
-    body_html: str
     recipients: list[str]
     sent: bool = False
