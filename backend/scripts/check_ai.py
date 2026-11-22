@@ -216,11 +216,21 @@ async def check(show_output: bool, meeting_date: date, model_override: str | Non
     settings = get_settings()
     if model_override:  # test exactly this model: no fallback for this run
         settings = settings.model_copy(
-            update={"llm_model": model_override, "llm_fallback_model": ""}
+            update={
+                "llm_model": model_override,
+                "ollama_model": model_override,
+                "llm_fallback_model": "",
+            }
         )
-    provider, model, tier = settings.llm_provider, settings.llm_model, settings.gemini_tier
-    fallback = settings.llm_fallback_model or "off"
-    print(f"LLM provider: {provider}  model: {model}  fallback: {fallback}  tier: {tier}")
+    if settings.llm_provider == "ollama":
+        print(
+            f"LLM provider: ollama  model: {settings.ollama_model}  "
+            f"base_url: {settings.ollama_base_url}  airgapped: {settings.airgapped}"
+        )
+    else:
+        provider, model, tier = settings.llm_provider, settings.llm_model, settings.gemini_tier
+        fallback = settings.llm_fallback_model or "off"
+        print(f"LLM provider: {provider}  model: {model}  fallback: {fallback}  tier: {tier}")
     if settings.llm_provider == "gemini" and not settings.gemini_api_key.get_secret_value():
         print("FAIL  GEMINI_API_KEY is empty in backend/.env (run ./meetwise up after setting it)")
         return 1
