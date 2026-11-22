@@ -124,10 +124,9 @@ export function FollowUpDialog({
                   Subject: <span className="font-normal text-slate-600">{draft.data.subject}</span>
                 </p>
               </div>
-              <div
-                className="rounded border border-slate-200 bg-white p-4 shadow-sm"
-                dangerouslySetInnerHTML={{ __html: draft.data.body_html }}
-              />
+              <p className="whitespace-pre-wrap rounded border border-slate-200 bg-white p-4 shadow-sm">
+                {draft.data.body_text}
+              </p>
             </div>
           )}
         </div>

@@ -279,7 +279,6 @@ export const exportMeetingTasks = (meetingId: string, platform: TaskExportPlatfo
 export type FollowUpEmailResponse = {
   subject: string
   body_text: string
-  body_html: string
   recipients: string[]
   sent: boolean
 }
