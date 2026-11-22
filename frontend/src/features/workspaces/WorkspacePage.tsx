@@ -1,9 +1,9 @@
+import { FileText, ShieldCheck, UserRound } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
-import { Spinner } from '../../components/Spinner'
-import { Alert, Button, TextField } from '../../components/ui'
+import { Alert, Button, Chip, Icon, LoadingRegion, Page, PageHeader, Skeleton, TextField } from '../../components/ui'
 import { ApiError, createInvite, getWorkspace, removeMember, revokeInvite } from '../../lib/api'
 import { formatDate } from '../../lib/dates'
 import type { WorkspaceMember } from '../../lib/types'
@@ -48,7 +48,18 @@ export function WorkspacePage() {
     onError: () => setRemoving(null),
   })
 
-  if (ws.isLoading) return <Spinner label="Loading workspace" />
+  if (ws.isLoading)
+    return (
+      <LoadingRegion label="Loading workspace" className="mx-auto max-w-3xl space-y-6">
+        <Skeleton className="h-4 w-28" />
+        <Skeleton className="h-9 w-1/2" />
+        <div className="space-y-3 rounded-lg bg-surface p-6 shadow-1">
+          <Skeleton className="h-5 w-32" />
+          <Skeleton className="h-4 w-2/3" />
+          <Skeleton className="h-4 w-1/2" />
+        </div>
+      </LoadingRegion>
+    )
   if (ws.error) {
     if (ws.error instanceof ApiError && ws.error.status === 404) return <NotFoundPage />
     return <Alert kind="error">{(ws.error as Error).message}</Alert>
@@ -58,35 +69,41 @@ export function WorkspacePage() {
   const error = invite.error ?? revoke.error ?? remove.error
 
   return (
-    <section aria-labelledby="ws-name" className="max-w-2xl space-y-5">
-      <div>
-        <Link to="/workspaces" className="text-small text-accent underline">
-          All workspaces
-        </Link>
-        <h1 id="ws-name" className="mt-1 text-title font-semibold break-words">
-          {w.name}
-        </h1>
-        <p className="text-small text-muted">
-          You are {admin ? 'an admin' : 'a member'}.{' '}
-          <Link to={`/meetings?space=${w.id}`} className="text-accent underline">
-            Meetings in this workspace
-          </Link>
-        </p>
-      </div>
+    <Page width="reading" labelledBy="ws-name" className="space-y-6">
+      <PageHeader
+        id="ws-name"
+        title={w.name}
+        back={{ to: '/workspaces', label: 'All workspaces' }}
+        meta={
+          <>
+            <span>You are {admin ? 'an admin' : 'a member'}.</span>
+            <Link to={`/meetings?space=${w.id}`} className="inline-flex min-h-11 items-center gap-1 font-medium text-accent hover:underline">
+              <Icon as={FileText} size="sm" />
+              Meetings in this workspace
+            </Link>
+          </>
+        }
+      />
 
-      <section aria-labelledby="members-title" className="rounded-lg border border-border bg-surface p-5">
+      <section aria-labelledby="members-title" className="rounded-lg bg-surface p-5 shadow-1 sm:p-6">
         <h2 id="members-title" className="text-heading font-semibold">
           Members ({w.members.length})
         </h2>
         <ul className="mt-3 divide-y divide-border">
           {w.members.map((m) => (
-            <li key={m.user_id} className="flex items-center justify-between gap-3 py-2 text-small">
-              <span className="break-all">
-                {m.label}
-                {m.is_you && ' (you)'} · {m.role === 'admin' ? 'Admin' : 'Member'}
+            <li key={m.user_id} className="flex items-center justify-between gap-3 py-2.5 text-small">
+              <span className="inline-flex min-w-0 items-center gap-2">
+                <Icon as={UserRound} size="sm" className="text-muted" />
+                <span className="[overflow-wrap:anywhere]">
+                  {m.label}
+                  {m.is_you && ' (you)'}
+                </span>
+                <Chip tone={m.role === 'admin' ? 'accent' : 'neutral'} icon={m.role === 'admin' ? ShieldCheck : UserRound}>
+                  {m.role === 'admin' ? 'Admin' : 'Member'}
+                </Chip>
               </span>
               {(m.is_you || admin) && (
-                <Button variant="ghost" className="px-2 py-1" onClick={() => setRemoving(m)}>
+                <Button variant="danger-quiet" size="sm" onClick={() => setRemoving(m)}>
                   {m.is_you ? 'Leave' : 'Remove'}
                 </Button>
               )}
@@ -96,7 +113,7 @@ export function WorkspacePage() {
       </section>
 
       {admin && (
-        <section aria-labelledby="invite-title" className="rounded-lg border border-border bg-surface p-5">
+        <section aria-labelledby="invite-title" className="rounded-lg bg-surface p-5 shadow-1 sm:p-6">
           <h2 id="invite-title" className="text-heading font-semibold">
             Invite people
           </h2>
@@ -173,6 +190,6 @@ export function WorkspacePage() {
           onCancel={() => setRemoving(null)}
         />
       )}
-    </section>
+    </Page>
   )
 }
