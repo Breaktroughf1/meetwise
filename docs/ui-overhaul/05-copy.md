@@ -23,7 +23,8 @@ Checked with no findings:
 
 1. **S-08 name.** FSD calls the screen "My Tasks". Every other label is in sentence case, so
    propose renaming it to "My tasks" in FSD §1, S-08 and the TEAM-04 hint. The UI keeps "My Tasks"
-   until the spec changes.
+   until the spec changes. The phone tab bar shortens it to "Tasks", just as Dashboard is "Home"
+   there, because "My Tasks" does not fit at 320 px.
 2. **New strings added by the overhaul.** Add these to FSD §5 (or to the screen that owns them):
    - Shell and errors:
      - "Something went wrong." with the body "This page couldn’t be shown. Reload it, or go back to your

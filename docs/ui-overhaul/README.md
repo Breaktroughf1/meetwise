@@ -123,7 +123,62 @@ by the conditional time column; 15 by the 6-step scale.
 
 ## Review results
 
-<!-- PHASE6 -->
+Phase 6 gate:
+- No HIGH findings from `/better-interface`.
+- No 🔴 from `/design-review`.
+- Tests, typecheck and lint pass.
+- `/apple-hig` is for desktop or native builds only, and MeetWise is a web app, so it was not run (N/A).
+
+### `/better-interface` (whole app, `frontend/src`, every screen in `after/`)
+
+Its six domain skills (`better-accessibility`, `-layout`, `-writing`, `-typography`, `-colors`,
+`-ui`) are not installed, so each domain is **Not reviewed** and their rules were not recreated.
+The trigger list was checked against the project's own checks and the screenshots:
+
+| Trigger | Evidence | Result |
+| --- | --- | --- |
+| Controls without names, contrast failures | `node e2e/a11y.cjs`: axe WCAG 2 A/AA, 2.1 AA, 2.2 AA and best practice on sign in, register, dashboard, new meeting, notes, key-points editor, transcript, export dialog, meetings, tasks, settings and pricing | 0 violations (one `label-content-name-mismatch` on the evidence buttons was found and fixed) |
+| Keyboard reachability and visible focus | `e2e/full-flow.cjs` "keyboard focus visible"; Menu, Dialog and Tabs keyboard unit tests | pass |
+| Clipped or unreachable content at 320 px | capture script measures `scrollWidth` on every screen at 320, 390 and 1440, light and dark; visual review | no horizontal overflow. Clipping found and fixed: the action-items toolbar covered its heading at 390 px; phone tab labels were cut off at 320 px |
+| Truncated content with no way to reach it | visual review | My Tasks meeting titles were cut off: fixed, they now wrap. The sidebar email stays truncated with a tooltip and is shown in full in Settings |
+| Colour-only state | `Chip` requires an icon; Receipt needs-review is dashed and has a chip | pass |
+| Reduced motion | tokens switch springs to 150 ms fades; skeleton pulse only with `motion-safe` | pass (`tokens.css`) |
+| Destructive actions | Delete meeting, Delete account, Remove or Leave workspace, Turn off link all use the danger variant plus ConfirmDialog | pass |
+| Errors that name no recovery | ErrorBoundary offers Reload and Dashboard; FSD §5 messages | pass |
+
+**Verdict: Approve.** No HIGH findings remain. Accessibility, layout, writing, typography, colours and
+UI are **Not reviewed** by their own skills, which are not installed.
+
+### `/design-review` (screenshots in `after/`, standard review; no telemetry ping and no Pro mode, per the owner)
+
+- 🔴 Blocking:
+  - Fixed: "Confirm all (4)" covered the "Action items" heading at 390 px (`ActionItemsSection.tsx`).
+  - Fixed: phone tab labels were 14 px and "Meetings" was cut off at 320 px (`AppShell.tsx`).
+  - **None remain.**
+- 🟠 Important:
+  - Fixed: My Tasks cut off long meeting titles.
+- 🟡 Polish: see [Remaining polish](#remaining-polish-not-blocking).
+- **Strengths:**
+  - The receipt rule makes evidence the visual anchor of every decision and task.
+  - One quiet notice style keeps the AI disclaimer readable without alarm.
+  - Dark mode keeps the same hierarchy and passes contrast.
+  - Phones get a proper 5-tab bar and sheets instead of squeezed desktop UI.
+
+### Tests and checks (final run)
+
+| Check | Result |
+| --- | --- |
+| `pnpm test` | 135 pass, 1 fail. The failure (`PrivacyPage.test.tsx`, "paid tier" copy) is **already on `develop`** and was not touched |
+| Coverage (CI minimums 75/65/70/75) | statements 77.8, branches 72.6, functions 71.6, lines 80.2 |
+| `pnpm typecheck`, `pnpm lint` | pass |
+| `src/design-system.test.ts` (token guard) | pass |
+| `e2e/full-flow.cjs` (whole product, Docker stack) | all steps pass, no console or CSP errors |
+| `e2e/a11y.cjs` | 0 violations |
+| `/apple-hig` | N/A (web app) |
+| `/better-writing`, `/state-machine` and the `better-*` domain skills | Not reviewed (not installed) |
+
+Pre-existing on `develop` and outside the UI layer: backend `ruff` errors, 4 long-meeting integration
+tests, and the PrivacyPage test above.
 
 ## Remaining polish (not blocking)
 
