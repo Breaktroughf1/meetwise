@@ -1,8 +1,8 @@
+import { FileText, Plus, Search, X } from 'lucide-react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { Spinner } from '../components/Spinner'
-import { Alert, Button, Checkbox } from '../components/ui'
+import { Alert, Button, buttonClasses, Checkbox, EmptyState, Icon, LoadingRegion, Page, PageHeader, Skeleton, TextField } from '../components/ui'
 import { MeetingsList } from '../features/meetings/MeetingsList'
 import { listMeetings } from '../lib/api'
 import { useDebounced } from '../lib/useDebounced'
@@ -53,64 +53,62 @@ export function MeetingsPage() {
   })
 
   return (
-    <section aria-labelledby="meetings-title" className="space-y-4">
-      <h1 id="meetings-title" className="text-title font-semibold">
-        Meetings
-      </h1>
-      <form role="search" onSubmit={(e) => e.preventDefault()} className="flex flex-wrap items-end gap-3">
-        <div className="min-w-48 flex-1">
-          <label htmlFor="meeting-search" className="block text-small font-medium">
-            {inside ? 'Search inside meetings' : 'Search by title'}
-          </label>
-          <input
+    <Page labelledBy="meetings-title">
+      <PageHeader id="meetings-title" title="Meetings" />
+      <form role="search" onSubmit={(e) => e.preventDefault()} className="space-y-3">
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10.5rem_10.5rem] sm:items-end">
+          <TextField
             id="meeting-search"
             type="search"
+            label={inside ? 'Search inside meetings' : 'Search by title'}
             value={q}
             maxLength={100}
             onChange={(e) => setQ(e.target.value)}
-            className="mt-1 block w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-small"
           />
+          <TextField id="date-from" type="date" label="From" value={from} max={to || undefined} onChange={(e) => setDate('from', e.target.value)} />
+          <TextField id="date-to" type="date" label="To" value={to} min={from || undefined} onChange={(e) => setDate('to', e.target.value)} />
         </div>
-        <div>
-          <label htmlFor="date-from" className="block text-small font-medium">
-            From
-          </label>
-          <input id="date-from" type="date" value={from} max={to || undefined} onChange={(e) => setDate('from', e.target.value)} className="mt-1 rounded-md border border-border-strong bg-surface px-3 py-2 text-small" />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Checkbox
+            label="Search inside meetings (transcripts and notes)"
+            checked={inside}
+            onChange={(e) =>
+              setParams(
+                (prev) => {
+                  const next = new URLSearchParams(prev)
+                  if (e.target.checked) next.set('content', 'true')
+                  else next.delete('content')
+                  return next
+                },
+                { replace: true },
+              )
+            }
+          />
+          {filtered && (
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={X}
+              onClick={() => {
+                setQ('')
+                setParams({}, { replace: true })
+              }}
+            >
+              Clear filters
+            </Button>
+          )}
         </div>
-        <div>
-          <label htmlFor="date-to" className="block text-small font-medium">
-            To
-          </label>
-          <input id="date-to" type="date" value={to} min={from || undefined} onChange={(e) => setDate('to', e.target.value)} className="mt-1 rounded-md border border-border-strong bg-surface px-3 py-2 text-small" />
-        </div>
-        <Checkbox
-          label="Search inside meetings (transcripts and notes)"
-          checked={inside}
-          onChange={(e) =>
-            setParams(
-              (prev) => {
-                const next = new URLSearchParams(prev)
-                if (e.target.checked) next.set('content', 'true')
-                else next.delete('content')
-                return next
-              },
-              { replace: true },
-            )
-          }
-        />
-        {filtered && (
-          <Button
-            variant="ghost"
-            onClick={() => {
-              setQ('')
-              setParams({}, { replace: true })
-            }}
-          >
-            Clear filters
-          </Button>
-        )}
       </form>
-      {isLoading && <Spinner label="Loading meetings" />}
+      {isLoading && (
+        <LoadingRegion label="Loading meetings" className="space-y-px overflow-hidden rounded-lg bg-surface shadow-1">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="p-4">
+              <Skeleton className="h-4 w-2/3" />
+              <Skeleton className="mt-2 h-3 w-1/3" />
+            </div>
+          ))}
+        </LoadingRegion>
+      )}
       {error && <Alert kind="error">{(error as Error).message}</Alert>}
       {data && (
         <p className="text-small text-muted" role="status" aria-live="polite" aria-busy={isFetching}>
@@ -120,18 +118,26 @@ export function MeetingsPage() {
       {data &&
         (data.items.length === 0 ? (
           filtered ? (
-            <p className="text-muted">No meetings match these filters.</p>
+            <EmptyState icon={Search} title="No meetings match these filters.">
+              Try other words or dates, or clear the filters.
+            </EmptyState>
           ) : (
-            <p className="text-muted">
-              No meetings yet.{' '}
-              <Link to="/meetings/new" className="text-accent underline">
-                Upload your first meeting
-              </Link>
-            </p>
+            <EmptyState
+              icon={FileText}
+              title="No meetings yet."
+              action={
+                <Link to="/meetings/new" className={buttonClasses('primary')}>
+                  <Icon as={Plus} />
+                  Upload your first meeting
+                </Link>
+              }
+            >
+              Upload a recording or transcript, paste text, or record in the browser.
+            </EmptyState>
           )
         ) : (
           <MeetingsList meetings={data.items} />
         ))}
-    </section>
+    </Page>
   )
 }
