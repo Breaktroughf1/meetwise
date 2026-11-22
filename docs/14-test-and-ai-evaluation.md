@@ -20,8 +20,8 @@ Testing runs on two tracks. Conventional software tests (unit to end-to-end) run
 
 ## 2. Test data
 
-- **Synthetic fixtures:** short scripted transcripts in `fixtures/transcripts/` (no real people). `demo-sprint-planning.txt` contains the expected reference output at the bottom.
-- **Audio samples:** short clips recorded by you and volunteers with signed consent; stored locally in `fixtures/audio/` (git-ignored) or a private bucket.
+- **Synthetic fixtures:** bundled sample transcript at `backend/app/samples/sprint-planning.txt` (no real people) and gold reference set in `eval/gold/`.
+- **Audio/video samples:** short clips recorded with signed consent; kept locally (git-ignored) or in a private bucket.
 - **Gold set:** see section 4.2. Never used in prompt few-shot examples (keeps evaluation independent).
 
 ## 3. Key test cases
@@ -60,7 +60,7 @@ Testing runs on two tracks. Conventional software tests (unit to end-to-end) run
 | TC-30 | Config | Production starts with `GEMINI_TIER` not `paid` | Startup fails with a clear log | PRV-05 |
 | TC-31 | A11y | Complete upload → review → export by keyboard only | Possible; focus always visible | NFR-06 |
 | TC-32 | Mobile | Same flow at 360 px width | No horizontal scroll; all actions reachable | NFR-07 |
-| TC-33 | Demo | Run `fixtures/transcripts/demo-sprint-planning.txt` (meeting date = demo day) | Output matches the reference notes at the bottom of the file | Demo DoD |
+| TC-33 | Sample | Run `backend/app/samples/sprint-planning.txt` | Output matches reference notes in `eval/gold/sprint-planning/notes.json` | DoD |
 
 ## 4. AI evaluation method
 

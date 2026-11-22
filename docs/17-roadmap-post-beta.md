@@ -7,9 +7,12 @@ milestone (label `roadmap`), with sub-issues created when the milestone starts.
 
 ## 1. Where we are
 
-`v0.1.0-beta.1` (tag on `main`, 14 Nov) runs fully locally in Docker and is ahead of the original
-schedule in several areas: password reset, account deletion, durable job worker, Sentry, two-step
-verification, malware scanning, single-origin web entry point, CI with ZAP. What is still open:
+`v0.1.0-beta.1` (tag on `main`, 14 Nov) shipped the initial local MVP. On `develop`, **Milestones M1–M8** AND the **Post-M8 Air-Gapped & Next-Level Core** are now implemented:
+- **100% Offline & Air-Gapped AI Engine:** `OllamaProvider` (`qwen2.5:7b-instruct-q4_K_M`), `FasterWhisperProvider` (`large-v3-turbo` on CUDA), `OllamaEmbeddingProvider` (`nomic-embed-text`), and Docker host bridge.
+- **Multimedia & Verification:** MP4/WebM/MOV/MKV video uploads, HTTP 206 media streaming, sticky click-to-seek `MediaPlayer`, karaoke transcript highlighting, and playback speed controls.
+- **Workflow & Intelligence:** GitHub/Linear/Jira task exports, personalized follow-up email drafter, domain templates (`sprint_planning`, `sales_bant`, `one_on_one`, `executive_brief`), and recurring series context.
+
+Historical M1–M8 breakdown (all built on `develop`; cloud provisioning, pilot, and milestone tags remain with the owner):
 
 | Area | Open items (PRD IDs) | Release |
 | --- | --- | --- |

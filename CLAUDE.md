@@ -1,19 +1,17 @@
 # MeetWise: project rules for Claude Code
 
 ## Current focus (read first)
-**PLAN: `docs/17-roadmap-post-beta.md`.** Milestones M1–M8 after `v0.1.0-beta.1` (the 14 Nov 2026
-demo build tagged on `main`) are built on `develop` (15 Nov 2026). What remains is the owner's:
-cloud provisioning (#25), the pilot, legal review and the milestone tags.
-- New work needs a GitHub issue naming its PRD ID (e.g. ING-07, AI-08), or pilot feedback the owner
-  has accepted. Anything else: stop and ask.
+**PLAN: `docs/17-roadmap-post-beta.md`.** Milestones M1–M8 plus the **100% offline air-gapped local AI
+engine** (Ollama + Faster-Whisper + `nomic-embed-text`), video uploads, interactive click-to-seek media
+playback, GitHub/Linear/Jira task exports, follow-up email drafter, and meeting domain templates are
+built on `develop`.
 - All work lands on `develop` (feature branches merged with `--no-ff`); `main` only moves at a
   milestone tag, merged and signed by the owner.
-- Open demo debt is listed in `docs/decisions.md` → "Demo debt" and scheduled in the roadmap.
 - These shortcuts are NOT allowed: skipping RLS, logging transcript content,
   committing secrets, letting code invent owners or dates, or using the Gemini free tier with real recordings
-  without saying so. (Owner decision AI-03: the free tier is allowed for the MVP and college use only when
-  set explicitly with `GEMINI_TIER=free`; the UI then tells users Google may use the content. Production
-  requires the paid tier.)
+  without saying so. (Owner decision AI-03: the free tier is allowed only when set explicitly with
+  `GEMINI_TIER=free`; the UI then tells users Google may use the content. Production requires either
+  100% offline local providers or paid cloud tiers.)
 
 ## What this is
 MeetWise turns meeting recordings/transcripts into evidence-backed notes: overview, key points,
@@ -37,18 +35,17 @@ Read the relevant spec sections BEFORE writing code. If specs are unclear or con
   `python -m app.worker`). Browser roles have no direct table access.
   The service-role key is used only for storage admin.
 - `supabase/migrations/`: all schema changes as SQL migrations. Never change schema any other way.
-- Providers: speech-to-text (AssemblyAI) and LLM (Gemini 3.5 Flash, paid tier, fallback 3.1 Flash-Lite; decision AI-01) ONLY via
-  `backend/app/services/providers/`. `FakeProvider` for tests and offline demos.
+- Providers: local offline GPU speech-to-text (`FasterWhisperProvider` — `large-v3-turbo`), local LLM (`OllamaProvider` — `qwen2.5:7b-instruct-q4_K_M`), and local embeddings (`OllamaEmbeddingProvider` — `nomic-embed-text`), plus optional cloud providers (AssemblyAI, Gemini 3.5 Flash) ONLY via `backend/app/services/providers/`. `FakeProvider` for automated tests only.
 - Prompts: `backend/app/prompts/` with a version header; any change bumps the version.
 
 ## Commands
-- Backend: `cd backend && uv run uvicorn app.main:app --reload` · `uv run pytest` ·
+- Backend: `cd backend && uv run uvicorn app.main:app --reload` · `./meetwise test` · `uv run pytest` ·
   `uv run ruff check . && uv run ruff format --check .`
 - Frontend: `cd frontend && pnpm dev` · `pnpm test` · `pnpm lint` · `pnpm typecheck` · `pnpm build`
-- Whole app locally (Docker, see `docker/README.md`): `./meetwise up` · `./meetwise verify` ·
-  `./meetwise logs api` · `./meetwise down` / `reset` · browser tests: `e2e/full-flow.cjs`, `e2e/auth-flows.cjs` ·
+- Whole app locally (Docker, see `docker/README.md`): `./meetwise up` · `./meetwise test` ·
+  `./meetwise verify` · `./meetwise check-ai` · `./meetwise logs api` · `./meetwise down` / `reset` ·
+  browser tests: `e2e/full-flow.cjs`, `e2e/auth-flows.cjs` ·
   cloud later: `supabase db push` + `docs/security/cloud-deploy-checklist.md`
-- Smoke test of providers: `cd spike && uv run smoke.py ../fixtures/transcripts/demo-sprint-planning.txt`
 Run the relevant lint/type/test commands before saying a task is done.
 
 ## Non-negotiable rules

@@ -1,6 +1,6 @@
 # 07 · Functional Specification Document (FSD)
 
-> Snapshot of the planning pack, 10 Nov 2026. For the 14 Nov demo, implement the "demo subset" noted in `docs/demo/00-mvp-demo-plan.md`.
+> Updated 22 Nov 2026 to include video uploads (MP4/WebM/MOV/MKV), interactive click-to-seek media playback with karaoke transcript sync, GitHub/Linear/Jira task exports, personalized follow-up email drafts, and meeting domain templates.
 
 The FSD specifies how each of MeetWise's 10 screens, the processing state machine, 20 business rules and the error catalogue behave. Build and test against this document. Requirement IDs refer to the PRD (`docs/06-prd.md`).
 
@@ -216,7 +216,7 @@ stateDiagram-v2
 | E-AUTH-07 | Tab session idle for 30 minutes (signed out in the browser, RR-7) | "You were signed out after 30 minutes without activity." | Sign in |
 | E-AUTH-08 | Wrong or expired two-step verification code | "That code didn't work. Check your authenticator app and try again." | Try again |
 | E-AUTH-09 | Google sign-in (AUTH-06) before the 18+ and privacy-notice confirmation (API 403) | "Confirm your age and accept the Privacy Notice to finish setting up your account." | Welcome step (`/welcome`) |
-| E-UPL-01 | Unsupported type | "This file type isn't supported. Use MP3, WAV or M4A audio, or a TXT, DOCX, VTT or SRT transcript." | Choose another file |
+| E-UPL-01 | Unsupported type | "This file type isn't supported. Use MP3, WAV or M4A audio, MP4, WebM, MOV or MKV video, or a TXT, DOCX, VTT or SRT transcript." | Choose another file |
 | E-UPL-02 | Too large | "This file is larger than 50 MB." (use the configured limit) | Compress or trim; upload a transcript |
 | E-UPL-03 | Too long | "Recordings can be up to 60 minutes." (use the configured limit) | Trim the recording |
 | E-UPL-04 | File content doesn't match its type, or is corrupted | "We couldn't read this file. It may be damaged." | Re-export the file |
@@ -241,7 +241,7 @@ stateDiagram-v2
 | Sign-up confirmation | "Confirm your MeetWise account" | Heading "Confirm your email". "Click the button below to confirm your email address and start using MeetWise." Button "Confirm my email". "Or paste this link into your browser:" + link. "This link expires in 1 hour. If you didn't create a MeetWise account, you can ignore this email." Footer "MeetWise · evidence-backed meeting notes". |
 | Password reset (AUTH-03) | "Reset your MeetWise password" | Heading "Reset your password". "Someone asked to reset the password for your MeetWise account. Click the button below to choose a new one." Button "Choose a new password". "Or paste this link into your browser:" + link. "This link expires in 1 hour and works once. If you didn't ask for this, ignore this email; your password stays the same." Same footer. |
 
-**MVP informational messages** (not errors; shown as notices): sign-up pending verification "Check your inbox to verify your email."; password-reset request "If an account exists for that email, we've sent a link to reset your password. It expires in 1 hour."; invalid reset link "This reset link is invalid or has expired. Request a new one."; after a reset "Your password has been changed. Sign in with your new password."; after account deletion "Your account and all its meetings, notes and files have been deleted."; demo mode "Demo mode: transcription and notes are simulated with sample data. Add AssemblyAI and Gemini keys in backend/.env for real results."
+**Informational messages** (not errors; shown as notices): sign-up pending verification "Check your inbox to verify your email."; password-reset request "If an account exists for that email, we've sent a link to reset your password. It expires in 1 hour."; invalid reset link "This reset link is invalid or has expired. Request a new one."; after a reset "Your password has been changed. Sign in with your new password."; after account deletion "Your account and all its meetings, notes and files have been deleted."
 
 ## 6. Export format (PDF and Markdown)
 

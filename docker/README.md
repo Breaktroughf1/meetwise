@@ -6,15 +6,15 @@ them later by changing `.env` values only.
 
 | Service | Image | Purpose | Host port |
 | --- | --- | --- | --- |
-| `db` | `postgres:16-alpine` | Postgres with Supabase roles (`anon`, `authenticated`, `service_role`, …) | `127.0.0.1:54322` |
-| `auth` | `supabase/gotrue` | Supabase Auth (email/password; email confirmation **off**, DD-06) | via gateway |
-| `storage` | `supabase/storage-api` | File storage (Docker volume). Not public: only the API reaches it | `127.0.0.1:54323` (dev) |
-| `gateway` | `kong:2.8.1` | Auth only (`/auth/v1`), rate-limited per client IP, admin API blocked. The browser reaches it through `web` | `127.0.0.1:54321` (tooling) |
+| `db` | `pgvector/pgvector:0.8.1-pg16` | Postgres + pgvector with Supabase roles (`anon`, `authenticated`, `service_role`, …) | `127.0.0.1:54322` |
+| `auth` | `supabase/gotrue:v2.197.0` | Supabase Auth (email/password; email confirmation **on**) | via gateway |
+| `storage` | `supabase/storage-api:v1.95.0` | File storage (Docker volume). Not public: only the API reaches it | `127.0.0.1:54323` (dev) |
+| `gateway` | `kong:3.9.4` | Auth only (`/auth/v1`), rate-limited per client IP, admin API blocked. The browser reaches it through `web` | `127.0.0.1:54321` (tooling) |
 | `api` | `meetwise-api:local` (built) | FastAPI, non-root, read-only filesystem, no capabilities. The browser reaches it through `web` | `127.0.0.1:8000` (tooling) |
 | `worker` | `meetwise-api:local` | Durable job worker (`python -m app.worker`): transcription and analysis from the `jobs` queue; restarts never lose work | — |
 | `web` | `meetwise-web:local` (built) | **The app's single origin:** production build on unprivileged nginx (CSP + Trusted Types) that proxies `/api/` and `/auth/v1/` | `127.0.0.1:5173` (+ `5443` with `--https`) |
 | `migrate` | `postgres:16-alpine` | Applies `supabase/migrations/*.sql` once each, then exits | — |
-| `mailpit` | `axllent/mailpit` (MIT) | Catches confirmation and password-reset emails | `127.0.0.1:54324` |
+| `mailpit` | `axllent/mailpit:v1.33` (MIT) | Catches confirmation and password-reset emails | `127.0.0.1:54324` |
 
 ## First run
 
@@ -95,7 +95,7 @@ Remove the line and run `./meetwise up` again to switch it back on.
 ## Moving to a real Supabase project
 
 1. Apply the migrations: `supabase link --project-ref <ref>` then `supabase db push`, or paste them in the SQL editor.
-2. In the dashboard: Auth → turn off "Confirm email" for the demo; check the `meeting-audio` bucket is private.
+2. In the dashboard: Auth → keep "Confirm email" on with custom SMTP; check the `meeting-audio` bucket is private.
 3. Put the project URL, anon key, service-role key, JWT secret and pooled `DATABASE_URL` in `backend/.env`
    and the URL + anon key in `frontend/.env`.
 

@@ -3,7 +3,7 @@
 Format: `YYYY-MM-DD · ID · Decision · Why · Who`. Architecture decisions also get an ADR in `docs/adr/` (list in docs/08 §9).
 
 - 2026-11-10 · D-01..D-09 · Baseline decisions of the planning pack (see docs/00-overview.md) · Planning · Project owner
-- 2026-11-10 · CR-001 · MVP demo moved to **14 Nov 2026**; 4-day demo sprint (docs/demo/00-mvp-demo-plan.md) overrides Sprint 1 until the demo · Supervisor/demo request · Project owner
+- 2026-11-10 · CR-001 · MVP demo moved to **14 Nov 2026**; 4-day demo sprint overrode Sprint 1 until the beta release (demo docs archived/removed post-beta) · Supervisor/demo request · Project owner
 - 2026-11-09 · D-02 · Local development uses a Docker stack in `docker/` (Postgres + GoTrue + Storage API + Kong) instead of the Supabase CLI; a real Supabase project is used for production testing · Project owner request; same Auth/Storage APIs and migrations · Project owner
 - 2026-11-10 · R-6 · Prompt bumped to `analysis-v1.1`: user-entered title and participant names move from the system prompt to the user message (`<meeting_details>`); rules and schema unchanged; v1.0 kept for comparison. Eval scores to be recorded at the first real-key run · Security audit follow-up · Project owner
 - 2026-11-10 · T-07 · DD-04 paid: DOCX/VTT/SRT parsers (own VTT/SRT parser; python-docx with zip-bomb pre-check, XXE off). DD-05 paid: server-side duration check at upload with `tinytag` (pure Python, MIT) instead of ffprobe, so the API image needs no ffmpeg/subprocess on untrusted files · Owner request for a complete local MVP · Project owner
@@ -29,6 +29,8 @@ Format: `YYYY-MM-DD · ID · Decision · Why · Who`. Architecture decisions als
 - 2026-11-15 · ENG-05 · Pricing page shows MRD §5 as written; the waitlist is for signed-in users only (no anonymous email collection), one plan per user, no payment details; the privacy notice moves to v0.3 (waitlist plan, data download) · M8 · Proposed by Claude, to confirm
 - 2026-11-15 · M8-ANL · Analytics dashboard access by an `ADMIN_USER_IDS` allowlist in the API configuration (no admin role in the database); aggregates only, 404 for everyone else · M8 · Proposed by Claude, to confirm
 - 2026-11-15 · NFR-02 · Load test runs on demand (`LOAD_TEST=1`) against the local stack with fake providers, measuring our queue and pipeline; availability monitoring is a scheduled GitHub Actions check of `/api/health` that starts once `HEALTH_URL` is set · M7 · Proposed by Claude, to confirm
+- 2026-11-22 · AIR-01 · 100% offline & air-gapped local AI engine (`AIRGAPPED=true`): `OllamaProvider` (`qwen2.5:7b-instruct-q4_K_M`, 16k context, Pydantic JSON schema), `FasterWhisperProvider` (`large-v3-turbo` on CUDA in `int8_float16`), and `OllamaEmbeddingProvider` (`nomic-embed-text`, 768 dims). Linux Docker containers reach host Ollama via `docker/scripts/ollama_forwarder.py`. Zero outbound data egress · Owner request · Project owner
+- 2026-11-22 · FEAT-01 · Next-level capabilities implemented on `develop`: video meeting uploads (MP4/WebM/MOV/MKV, migration `0019`), HTTP 206 byte-range media streaming (`GET /api/meetings/{id}/media`) with sticky click-to-seek `MediaPlayer` and karaoke transcript sync, GitHub/Linear/Jira task export (`POST /api/meetings/{id}/export-tasks`), personalized follow-up email drafter (`POST /api/meetings/{id}/follow-up`), and meeting domain templates + recurring series (`template_type`, `series_id`, migration `0020`) · Owner request · Project owner
 
 ## Demo debt (shortcuts taken for 14 Nov; pay down in Sprint 1, 16–29 Nov)
 

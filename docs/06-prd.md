@@ -1,6 +1,6 @@
 # 06 · Product Requirements Document (PRD)
 
-> Snapshot of the planning pack, 10 Nov 2026. **For the 14 Nov demo, build only what `docs/demo/00-mvp-demo-plan.md` lists as IN.**
+> Planning pack baseline (10 Nov 2026); extended post-M8 with offline air-gapped local AI, video uploads, interactive media playback, task exports, follow-up drafter, and meeting domain templates (see `docs/08-technical-design.md` and `docs/decisions.md`).
 
 The PRD defines 13 epics and 73 functional requirements (plus 12 non-functional), each with an ID, acceptance criteria, a MoSCoW priority and a target release. R0 (MVP, 13 Dec 2026) needs every *Must* tagged R0. The IDs here are used by the FSD, the technical design, the tests and the Claude Code backlog.
 

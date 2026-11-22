@@ -3,10 +3,19 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
 ## [Unreleased]
-Milestones M1–M8 of the post-beta roadmap, built on `develop` (15 Nov 2026); to be released at the
-owner's milestone tags (`v0.1.0` … `v0.4.0`).
+Milestones M1–M8 of the post-beta roadmap plus the offline air-gapped local AI engine and next-level
+multimedia/workflow features, built on `develop`.
 
 ### Added
+- **100% Offline & Air-Gapped Local AI Engine:**
+  - `OllamaProvider` (`qwen2.5:7b-instruct-q4_K_M`, 16k context window, strict Pydantic JSON schema enforcement, automatic retries).
+  - `FasterWhisperProvider` (`large-v3-turbo` on CUDA in `int8_float16` for local GPU speech-to-text).
+  - `OllamaEmbeddingProvider` (`nomic-embed-text`, 768-dim local embeddings for semantic search & Ask AI).
+  - `AIRGAPPED=true` configuration mode, Linux Docker-to-host Ollama TCP bridge (`docker/scripts/ollama_forwarder.py`), and `./meetwise test` unit test runner.
+- **Video Meeting Upload:** support for MP4, WebM, MOV, and MKV video uploads with magic-byte sniffing, container duration validation, and dedicated Video upload tab in `NewMeetingPage` (`20261122000019_add_video_source_type.sql`).
+- **Interactive Multimedia Playback & Karaoke Sync:** `GET /api/meetings/{id}/media` with HTTP 206 Partial Content byte-range streaming, sticky `MediaPlayer` (audio/video, 0.75x–2x speed, ±10s skip, volume), real-time karaoke transcript highlighting, and click-to-seek evidence/action-item timestamps.
+- **Workflow Task Exports & Follow-Up Email Drafter:** `POST /api/meetings/{id}/export-tasks` (GitHub Issues, Linear, Jira Markdown with evidence blockquotes), `POST /api/meetings/{id}/follow-up`, and `FollowUpDialog` with one-click copy and `mailto:` launcher.
+- **Meeting Domain Templates & Series Continuity:** `template_type` (`general`, `sprint_planning`, `sales_bant`, `one_on_one`, `executive_brief`) and `series_id` (`20261122000020_add_meeting_templates_and_series.sql`) with persona-specific prompt guidance.
 - **M1 Foundation:** Render, Vercel and Supabase deploy configuration with automated checks; direct
   signed uploads to storage; email confirmation on by default with branded templates; names and terms
   as transcription hints; coverage floors in CI.
@@ -26,6 +35,10 @@ owner's milestone tags (`v0.1.0` … `v0.4.0`).
   uptime monitoring.
 - **M8 Pilot tools:** download my data (JSON); first-run guide and sample meeting; pricing page with
   a waitlist (no payments); admin metrics dashboard (aggregates only).
+
+### Changed & Removed
+- Removed legacy demo artifacts (`docs/demo/`, `spike/`, `fixtures/`, `backend/scripts/seed_demo.py`, `./meetwise seed`, demo-mode UI banner, and superseded `analysis-v1.1.md` prompt).
+- Updated Docker stack images (`supabase/storage-api:v1.95.0`, `kong:3.9.4`).
 
 ### Security
 - Audits v3 (M1–M3) and v4 (M5–M8): no high or medium findings; all low findings fixed.

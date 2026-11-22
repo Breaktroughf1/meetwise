@@ -4,17 +4,17 @@ The real AssemblyAI and Gemini paths are covered by contract tests with mocked t
 (`backend/tests/unit/test_assemblyai.py`, `backend/tests/unit/test_gemini_provider.py`) but have not
 been run against the live APIs. Do this once with real keys before the demo, and record results here.
 
-## 1. Smoke test (owner, ~10 minutes)
+## 1. Smoke test (owner, ~5 minutes)
+
+Use the built-in CLI diagnostics against the configured provider (local Ollama + Faster-Whisper, or cloud AssemblyAI + Gemini):
 
 ```bash
-cp spike/.env.example spike/.env   # add ASSEMBLYAI_API_KEY and a PAID-tier GEMINI_API_KEY
-cd spike && uv run smoke.py ../fixtures/transcripts/demo-sprint-planning.txt --date 2026-11-14
-cd spike && uv run smoke.py ../fixtures/audio/demo-sprint-planning.m4a --date 2026-11-14
+./meetwise check-ai --show-output
+./meetwise check-stt path/to/recording.m4a --show-text
 ```
 
-Pass criteria: valid JSON; "by Friday" left as words (the app resolves it to 2026-11-20); slides task
+Pass criteria: valid JSON; "by Friday" left as words (the app resolves it from meeting date); slides task
 has no owner; Firebase is not a decision; no task completed; owner never "MeetWise".
-Then set `STT_PROVIDER=assemblyai`, `LLM_PROVIDER=gemini` in `backend/.env` and run the demo once.
 
 ## 2. Record provider data handling (docs/15 §1)
 

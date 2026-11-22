@@ -1,6 +1,6 @@
 # 16 · Claude Code Development Kickoff
 
-> Snapshot of the planning pack, 10 Nov 2026. **This week, follow `docs/demo/00-mvp-demo-plan.md` (tasks D-01…D-15).** The T-01…T-24 backlog below resumes on 16 Nov, starting with the demo-debt items in `docs/decisions.md`.
+> Snapshot of the planning pack, 10 Nov 2026. Current execution status and roadmap live in `docs/17-roadmap-post-beta.md` and `CLAUDE.md`.
 
 Claude Code writes the code; you write the specs, read every diff and merge. Rules for Claude Code live in `CLAUDE.md` at the repo root; it is loaded automatically.
 

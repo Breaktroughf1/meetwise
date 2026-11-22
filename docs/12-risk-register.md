@@ -1,6 +1,6 @@
 # 12 · Risk Management Plan & Risk Register
 
-> Snapshot of the planning pack, 10 Nov 2026. Demo-week risks are in `docs/demo/00-mvp-demo-plan.md` §6 (R-20 below).
+> Snapshot of the planning pack, 10 Nov 2026.
 
 Twenty risks are logged. Three score **high** (15 or more): hallucinated tasks, solo capacity and — since CR-001 — the 4-day demo deadline. Five more score 12, led by a crowded market. Provider deprecation has already happened once: OpenAI's whisper-1 shuts down 26 Feb 2027, which is why transcription sits behind an interface. Review this register every Friday; review the top five at every gate.
 
