@@ -65,6 +65,31 @@ def _fill(template: str, values: dict[str, str]) -> str:
     return _PLACEHOLDER.sub(lambda m: values.get(m[1], m[0]), template)
 
 
+TEMPLATE_INSTRUCTIONS: dict[str, str] = {
+    "sprint_planning": (
+        "\n\nTemplate Focus (Sprint Planning):\n"
+        "- Emphasize sprint goals, committed user stories, estimations, technical dependencies, and blockers.\n"
+        "- Group key points under: Sprint Goals, Committed Scope, Architecture/Dependencies, and Risks/Blockers.\n"
+        "- Ensure all committed story tasks have clear owners and deadlines."
+    ),
+    "sales_bant": (
+        "\n\nTemplate Focus (Sales Discovery & Demo - BANT):\n"
+        "- Specifically extract and highlight: Budget (pricing discussed), Authority (key stakeholders & buyers), Need (pains & requirements), and Timeline (go-live dates).\n"
+        "- Record competitor mentions, customer objections, and commitments for follow-up demos or contracts."
+    ),
+    "one_on_one": (
+        "\n\nTemplate Focus (1-on-1 Check-in):\n"
+        "- Focus on employee feedback, performance, personal well-being/morale, career growth goals, and managerial support needed.\n"
+        "- Capture mutual action items between manager and direct report."
+    ),
+    "executive_brief": (
+        "\n\nTemplate Focus (Executive Briefing):\n"
+        "- Keep overview concise, strategic, and metrics-oriented (business impact, ROI, headcount, deadlines).\n"
+        "- Highlight high-stakes decisions and strategic risks."
+    ),
+}
+
+
 def build_messages(
     template: PromptTemplate,
     *,
@@ -73,6 +98,7 @@ def build_messages(
     participants: list[str],
     segments: list[PromptSegment],
     part_note: str = "",
+    template_type: str = "general",
 ) -> tuple[str, str]:
     """System prompt: rules + the validated meeting date only. Everything user-supplied (title,
     participant names, transcript) goes in the user message inside delimiters (CLAUDE.md rule 4,
@@ -81,7 +107,7 @@ def build_messages(
         f"[{s.idx}] [{_mmss(s.start_ms)}] {_defang(s.speaker or 'Unknown')}: {_defang(s.text)}"
         for s in segments
     )
-    return _build(template, title, meeting_date, participants, lines, part_note)
+    return _build(template, title, meeting_date, participants, lines, part_note, template_type)
 
 
 def build_combine_messages(
@@ -91,10 +117,11 @@ def build_combine_messages(
     meeting_date: date,
     participants: list[str],
     partial_notes: str,
+    template_type: str = "general",
 ) -> tuple[str, str]:
     """AI-08 combine step: the per-part notes (AI output derived from the transcript, so still
     untrusted) go in the user message inside <partial_notes>."""
-    return _build(template, title, meeting_date, participants, _defang(partial_notes), "")
+    return _build(template, title, meeting_date, participants, _defang(partial_notes), "", template_type)
 
 
 def _build(
@@ -104,6 +131,7 @@ def _build(
     participants: list[str],
     lines: str,
     part_note: str,
+    template_type: str = "general",
 ) -> tuple[str, str]:
     user_values = {
         "title": _defang(" ".join(title.split())),
@@ -116,6 +144,8 @@ def _build(
         template.system,
         {"meeting_date": meeting_date.isoformat(), "meeting_weekday": meeting_date.strftime("%A")},
     )
+    if template_type in TEMPLATE_INSTRUCTIONS:
+        system += TEMPLATE_INSTRUCTIONS[template_type]
     if any("{" + k + "}" in system for k in user_values):  # older prompt versions
         system = _fill(system, user_values)
     return system, _fill(template.user, user_values)

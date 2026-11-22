@@ -19,7 +19,7 @@ MEETING_STATUS = ENUM(
     name="meeting_status",
     create_type=False,
 )
-SOURCE_TYPE = ENUM("audio", "transcript_file", "pasted_text", name="source_type", create_type=False)
+SOURCE_TYPE = ENUM("audio", "video", "transcript_file", "pasted_text", name="source_type", create_type=False)
 TASK_STATUS = ENUM("pending", "in_progress", "completed", name="task_status", create_type=False)
 CONFIDENCE = ENUM("high", "medium", "low", name="confidence", create_type=False)
 
@@ -39,6 +39,8 @@ class Meeting(Base):
     participants: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list)
     vocabulary: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list)  # STT-05 terms
     workspace_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("workspaces.id"))  # TEAM-03
+    template: Mapped[str] = mapped_column(default="general")
+    series_id: Mapped[uuid.UUID | None] = mapped_column(default=None)
     is_sample: Mapped[bool] = mapped_column(default=False)  # ENG-04
     source_type: Mapped[str] = mapped_column(SOURCE_TYPE)
     file_path: Mapped[str | None]

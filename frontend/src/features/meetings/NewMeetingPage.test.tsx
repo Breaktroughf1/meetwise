@@ -24,6 +24,7 @@ vi.mock('../../lib/api', async (orig) => {
 vi.mock('./fileChecks', async (orig) => ({
   ...(await orig<typeof import('./fileChecks')>()),
   readAudioDuration: () => Promise.resolve(60), // jsdom cannot decode audio
+  readVideoDuration: () => Promise.resolve(60),
 }))
 
 beforeEach(() => {
@@ -137,4 +138,23 @@ test('transcript tab accepts DOCX, VTT and SRT', async () => {
   const input = document.querySelector('input[type=file]') as HTMLInputElement
   await user.upload(input, new File(['WEBVTT'], 'call.vtt', { type: 'text/vtt' }))
   expect(await screen.findByText('Selected: call.vtt')).toBeInTheDocument()
+})
+
+test('video tab accepts MP4, WebM, MOV, MKV and submits with sourceType=video', async () => {
+  createMeeting.mockResolvedValue({ id: 'm-vid', status: 'uploaded' })
+  const user = await open()
+  await user.click(screen.getByRole('radio', { name: 'Video file' }))
+  expect(screen.getByText('MP4, WebM, MOV, MKV up to 50 MB and 60 minutes')).toBeInTheDocument()
+  await user.type(screen.getByLabelText('Title'), 'Video Standup')
+  const input = document.querySelector('input[type=file]') as HTMLInputElement
+  await user.upload(input, new File(['\x00\x00\x00\x18ftypmp42'], 'standup.mp4', { type: 'video/mp4' }))
+  expect(await screen.findByText('Selected: standup.mp4')).toBeInTheDocument()
+  await user.click(screen.getByLabelText(/Everyone in this recording knows/))
+  await user.click(screen.getByRole('button', { name: 'Upload and process' }))
+  await waitFor(() => expect(createMeeting).toHaveBeenCalled())
+  expect(createMeeting.mock.calls[0]![0]).toMatchObject({
+    title: 'Video Standup',
+    sourceType: 'video',
+    consent: true,
+  })
 })

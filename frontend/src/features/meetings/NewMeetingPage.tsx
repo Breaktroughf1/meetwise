@@ -20,17 +20,28 @@ import {
   checkAudioFile,
   checkDuration,
   checkTranscriptFile,
+  checkVideoFile,
   readAudioDuration,
+  readVideoDuration,
 } from './fileChecks'
 import { ParticipantsInput } from './ParticipantsInput'
 import { Recorder } from './Recorder'
 
-type Source = 'audio' | 'transcript_file' | 'pasted_text'
+type Source = 'audio' | 'video' | 'transcript_file' | 'pasted_text'
 
 const SOURCES: { value: Source; label: string }[] = [
   { value: 'audio', label: 'Audio file' },
+  { value: 'video', label: 'Video file' },
   { value: 'transcript_file', label: 'Transcript file' },
   { value: 'pasted_text', label: 'Paste text' },
+]
+
+export const TEMPLATES: { value: string; label: string; desc: string }[] = [
+  { value: 'general', label: 'General Meeting', desc: 'Standard executive summary, decisions, and action items.' },
+  { value: 'sprint_planning', label: 'Sprint Planning & Agile Review', desc: 'Sprint goals, user story commitments, dependencies, and blockers.' },
+  { value: 'sales_bant', label: 'Sales Discovery & Demo (BANT)', desc: 'Budget, Authority, Need, Timeline, competitor notes, and follow-ups.' },
+  { value: 'one_on_one', label: '1-on-1 Career & Check-in', desc: 'Performance feedback, morale, growth goals, and mutual commitments.' },
+  { value: 'executive_brief', label: 'Executive & Board Briefing', desc: 'Strategic governance, ROI metrics, headcount, and business risks.' },
 ]
 
 const schema = z.object({
@@ -58,6 +69,7 @@ export function NewMeetingPage() {
   const [dragging, setDragging] = useState(false)
   const [progress, setProgress] = useState<number | null>(null)
   const [space, setSpace] = useState('') // TEAM-03: '' = Personal
+  const [template, setTemplate] = useState('general')
   const workspaces = useQuery({ queryKey: ['workspaces'], queryFn: listWorkspaces })
 
   const {
@@ -86,6 +98,7 @@ export function NewMeetingPage() {
           file,
           text: values.text,
           workspaceId: space || null,
+          template,
         },
         setProgress,
       ),
@@ -100,7 +113,12 @@ export function NewMeetingPage() {
     setFile(null)
     setFileError(null)
     if (!next) return
-    const error = source === 'audio' ? checkAudioFile(next) : checkTranscriptFile(next)
+    const error =
+      source === 'audio'
+        ? checkAudioFile(next)
+        : source === 'video'
+        ? checkVideoFile(next)
+        : checkTranscriptFile(next)
     if (error) {
       setFileError(error)
       return
@@ -111,13 +129,19 @@ export function NewMeetingPage() {
         setFileError(tooLong)
         return
       }
+    } else if (source === 'video') {
+      const tooLong = checkDuration(await readVideoDuration(next))
+      if (tooLong) {
+        setFileError(tooLong)
+        return
+      }
     }
     setFile(next)
   }
 
   function switchSource(next: Source) {
     setSource(next)
-    if (next !== 'audio') setValue('terms', '', { shouldValidate: true }) // audio only (FSD S-04)
+    if (next !== 'audio' && next !== 'video') setValue('terms', '', { shouldValidate: true }) // audio & video (FSD S-04)
     setFile(null)
     setFileError(null)
     if (fileInput.current) fileInput.current.value = ''
@@ -134,10 +158,14 @@ export function NewMeetingPage() {
   const accept =
     source === 'audio'
       ? '.mp3,.wav,.m4a,audio/mpeg,audio/wav,audio/mp4'
+      : source === 'video'
+      ? '.mp4,.webm,.mov,.mkv,video/mp4,video/webm,video/quicktime,video/x-matroska'
       : '.txt,.docx,.vtt,.srt,text/plain,text/vtt,application/vnd.openxmlformats-officedocument.wordprocessingml.document'
   const limitsText =
     source === 'audio'
       ? `MP3, WAV, M4A up to ${LIMITS.audioMb} MB and ${LIMITS.audioMin} minutes`
+      : source === 'video'
+      ? `MP4, WebM, MOV, MKV up to ${LIMITS.audioMb} MB and ${LIMITS.audioMin} minutes`
       : `TXT, DOCX, VTT, SRT up to ${LIMITS.transcriptMb} MB`
   const serverError = upload.error instanceof ApiError ? upload.error.message : upload.error ? String(upload.error) : null
 
@@ -186,6 +214,28 @@ export function NewMeetingPage() {
             </p>
           </div>
         )}
+        <div>
+          <label htmlFor="meeting-template" className="block text-sm font-medium text-slate-800">
+            Meeting Template
+          </label>
+          <select
+            id="meeting-template"
+            value={template}
+            onChange={(e) => setTemplate(e.target.value)}
+            aria-describedby="meeting-template-hint"
+            className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+          >
+            {TEMPLATES.map((t) => (
+              <option key={t.value} value={t.value}>
+                {t.label}
+              </option>
+            ))}
+          </select>
+          <p id="meeting-template-hint" className="mt-1 text-xs text-slate-500">
+            {TEMPLATES.find((t) => t.value === template)?.desc}
+          </p>
+        </div>
+
         <Controller
           control={control}
           name="participants"
@@ -284,7 +334,7 @@ export function NewMeetingPage() {
           </div>
         )}
 
-        {source === 'audio' && (
+        {(source === 'audio' || source === 'video') && (
           <div>
             <label htmlFor="terms" className="block text-sm font-medium text-slate-800">
               Names and terms (optional)

@@ -82,3 +82,50 @@ class GeminiEmbeddingProvider:
                 raise ProviderError("E-AI-01", "embedding response had the wrong shape")
             out.extend(normalise(v) for v in vectors)
         return out
+
+
+class OllamaEmbeddingProvider:
+    """Local nomic-embed-text via Ollama at 768 dimensions (100% offline)."""
+
+    name = "ollama"
+    BATCH = 32
+
+    def __init__(
+        self,
+        base_url: str = "http://localhost:11434",
+        model: str = "nomic-embed-text",
+        *,
+        client=None,
+    ) -> None:
+        import httpx
+
+        self.base_url = base_url.rstrip("/")
+        self.model = model
+        self._client = client or httpx.AsyncClient(timeout=60.0)
+
+    async def embed(self, texts: list[str], *, task: Task) -> list[list[float]]:
+        out: list[list[float]] = []
+        for i in range(0, len(texts), self.BATCH):
+            batch = texts[i : i + self.BATCH]
+            # nomic-embed-text supports search_document / search_query prefixes
+            prefix = "search_query: " if task == "query" else "search_document: "
+            inputs = [f"{prefix}{t}" for t in batch]
+
+            try:
+                res = await self._client.post(
+                    f"{self.base_url}/api/embed",
+                    json={"model": self.model, "input": inputs},
+                )
+                if res.status_code != 200:
+                    raise ProviderError("E-AI-02", f"Ollama embedding failed with HTTP {res.status_code}")
+                data = res.json()
+            except ProviderError:
+                raise
+            except Exception as exc:
+                raise ProviderError("E-AI-02", f"Ollama embedding connection error: {type(exc).__name__}") from exc
+
+            vectors = data.get("embeddings") or []
+            if len(vectors) != len(batch) or any(len(v) != DIMENSIONS for v in vectors):
+                raise ProviderError("E-AI-01", f"Ollama embedding returned unexpected shape (expected {DIMENSIONS} dims)")
+            out.extend(normalise(v) for v in vectors)
+        return out

@@ -33,7 +33,9 @@ export function ProcessingView({
   retrying: boolean
 }) {
   const elapsed = useElapsed(createdAt)
-  const steps = STEPS.filter((s) => sourceType === 'audio' || s.key !== 'transcribing')
+  const steps = STEPS.filter(
+    (s) => sourceType === 'audio' || sourceType === 'video' || s.key !== 'transcribing',
+  )
   const current = status.status === 'failed' ? status.stage ?? 'analyzing' : status.status
   const currentIdx = Math.max(
     0,

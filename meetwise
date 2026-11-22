@@ -8,6 +8,7 @@
 #   ./meetwise logs [service]
 #   ./meetwise verify    security checks (RLS, storage, auth, headers, CORS)
 #   ./meetwise seed <email> [YYYY-MM-DD]   add the processed demo meeting to an account
+#   ./meetwise test [test_files...]        run the unit test suite
 #   ./meetwise check-ai [--show-output]    test the configured AI provider and explain failures
 #   ./meetwise check-stt <audio-file>      test transcription of a recording (AssemblyAI or fake)
 #   ./meetwise down      stop (keeps data)
@@ -70,6 +71,10 @@ case "${1:-help}" in
     need docker; need python3
     docker compose version >/dev/null 2>&1 || { echo "Docker Compose v2 is required" >&2; exit 1; }
     python3 docker/gen_env.py
+    # Ensure TCP bridge to local Ollama on host for Linux containers
+    if ! pgrep -f "ollama_forwarder.py" >/dev/null 2>&1; then
+      python3 docker/scripts/ollama_forwarder.py >/dev/null 2>&1 &
+    fi
     if [ -f "$HTTPS_FLAG" ] && [ ! -s docker/certs/localhost.crt ]; then make_cert; fi
     if ! "${COMPOSE[@]}" up -d --build --wait --remove-orphans; then
       echo >&2
@@ -87,7 +92,10 @@ case "${1:-help}" in
     urls
     ;;
   cert) make_cert ;;
-  down) "${COMPOSE[@]}" down ;;
+  down)
+    pkill -f "ollama_forwarder.py" >/dev/null 2>&1 || true
+    "${COMPOSE[@]}" down
+    ;;
   status) "${COMPOSE[@]}" ps ;;
   logs) shift; "${COMPOSE[@]}" logs -f --tail 100 "$@" ;;
   verify)
@@ -112,6 +120,10 @@ case "${1:-help}" in
   check-ai)
     # Runs the real AI pipeline on the bundled demo script and explains any failure.
     shift; "${COMPOSE[@]}" exec -T api python -m scripts.check_ai "$@"
+    ;;
+  test)
+    shift
+    docker run --rm -v "$(pwd)/backend/app:/app/app" -v "$(pwd)/backend/tests:/app/tests" meetwise-api:local python -m tests.run_unit_tests "$@"
     ;;
   reset)
     read -r -p "This deletes ALL local users, meetings and files. Type RESET to continue: " answer

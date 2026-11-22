@@ -149,6 +149,7 @@ async def analyze(meeting_id: uuid.UUID, *, llm: LLMProvider | None = None) -> N
             meeting.meeting_date,
             meeting.participants,
         )
+        template_type = getattr(meeting, "template", "general") or "general"
     await _set(meeting_id, status="analyzing", error_code=None, error_stage=None)
 
     if sum(len(seg.text.split()) for seg in segments) < MIN_WORDS_ANALYSIS:
@@ -161,6 +162,7 @@ async def analyze(meeting_id: uuid.UUID, *, llm: LLMProvider | None = None) -> N
                 meeting_date=meeting_date,
                 participants=list(participants),
                 segments=segments,
+                template_type=template_type,
             ),
             timeout=LLM_TIMEOUT_S * planned_calls(segments),
         )
@@ -321,7 +323,7 @@ async def process_meeting(
             if meeting is None:
                 return
             # Retry sets status back to "uploaded" (redo transcription) or "analyzing".
-            needs_stt = meeting.source_type == "audio" and meeting.status in (
+            needs_stt = meeting.source_type in ("audio", "video") and meeting.status in (
                 "uploaded",
                 "transcribing",
             )

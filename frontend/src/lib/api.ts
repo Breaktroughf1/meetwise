@@ -123,11 +123,13 @@ export type NewMeetingInput = {
   meetingDate: string
   participants: string[]
   terms?: string[]
-  sourceType: 'audio' | 'transcript_file' | 'pasted_text'
+  sourceType: 'audio' | 'video' | 'transcript_file' | 'pasted_text'
   consent: boolean
   file?: File | null
   text?: string
   workspaceId?: string | null // TEAM-03: null/undefined = personal
+  template?: string
+  seriesId?: string | null
 }
 
 type XhrResult = { status: number; body: unknown }
@@ -193,6 +195,9 @@ async function uploadAudioDirect(
       content_type: file.type || null,
       size_bytes: file.size,
       workspace_id: input.workspaceId || null,
+      source_type: input.sourceType,
+      template: input.template || 'general',
+      series_id: input.seriesId || null,
     }),
   })
   const target = new URL(ticket.upload_url, window.location.origin)
@@ -212,7 +217,8 @@ export async function createMeeting(
   input: NewMeetingInput,
   onProgress?: (percent: number) => void,
 ): Promise<MeetingCreated> {
-  if (input.sourceType === 'audio' && input.file) return uploadAudioDirect(input, input.file, onProgress)
+  if ((input.sourceType === 'audio' || input.sourceType === 'video') && input.file)
+    return uploadAudioDirect(input, input.file, onProgress)
 
   const form = new FormData()
   form.set('title', input.title)
@@ -220,6 +226,8 @@ export async function createMeeting(
   form.set('source_type', input.sourceType)
   form.set('consent', String(input.consent))
   if (input.workspaceId) form.set('workspace_id', input.workspaceId)
+  if (input.template) form.set('template', input.template)
+  if (input.seriesId) form.set('series_id', input.seriesId)
   for (const p of input.participants) form.append('participants', p)
   if (input.sourceType === 'pasted_text') form.set('text', input.text ?? '')
   else if (input.file) form.set('file', input.file)
@@ -248,6 +256,40 @@ export const updateMeeting = (
   patch: { title?: string; speaker_names?: Record<string, string>; workspace_id?: string },
 ) =>
   apiFetch<MeetingDetail>(`/api/meetings/${id}`, { method: 'PATCH', body: JSON.stringify(patch) })
+export type TaskExportPlatform = 'github' | 'linear' | 'jira' | 'markdown'
+
+export type TaskExportResponse = {
+  platform: string
+  items: Array<{
+    title: string
+    body: string
+    labels: string[]
+    assignee: string | null
+    due_date: string | null
+  }>
+  raw_markdown: string
+}
+
+export const exportMeetingTasks = (meetingId: string, platform: TaskExportPlatform, taskIds?: string[]) =>
+  apiFetch<TaskExportResponse>(`/api/meetings/${meetingId}/export-tasks`, {
+    method: 'POST',
+    body: JSON.stringify({ platform, task_ids: taskIds }),
+  })
+
+export type FollowUpEmailResponse = {
+  subject: string
+  body_text: string
+  body_html: string
+  recipients: string[]
+  sent: boolean
+}
+
+export const generateFollowUpEmail = (meetingId: string, sendEmail = false, recipients?: string[]) =>
+  apiFetch<FollowUpEmailResponse>(`/api/meetings/${meetingId}/follow-up`, {
+    method: 'POST',
+    body: JSON.stringify({ send_email: sendEmail, recipients }),
+  })
+
 export const retryMeeting = (id: string) =>
   apiFetch<MeetingStatus>(`/api/meetings/${id}/retry`, { method: 'POST' })
 /** AI-11: re-run the analysis; unconfirmed, unedited AI items are replaced (BR-14). */

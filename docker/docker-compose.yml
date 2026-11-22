@@ -20,6 +20,7 @@ x-app-env: &app-env
   EMAIL_PROVIDER: smtp
   SMTP_HOST: mailpit
   SMTP_PORT: "1025"
+  OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
 
 services:
   db:
@@ -214,6 +215,10 @@ services:
       <<: *app-env
       WORKER_ENABLED: "false"   # jobs run in the dedicated worker service
     ports: ["127.0.0.1:8000:8000"]
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ../backend/app:/app/app:ro
     read_only: true
     tmpfs: ["/tmp"]
     security_opt: ["no-new-privileges:true"]
@@ -226,6 +231,10 @@ services:
     command: ["python", "-m", "app.worker"]
     depends_on:
       api: { condition: service_healthy }   # same image, built by the api service
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ../backend/app:/app/app:ro
     env_file:
       - path: ../backend/.env
         required: false

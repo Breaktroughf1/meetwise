@@ -13,7 +13,7 @@ class MeetingCreated(BaseModel):
 
 
 class UploadRequest(BaseModel):
-    """DD-02: details of an audio meeting; the file itself goes straight to storage."""
+    """DD-02: details of an audio or video meeting; the file itself goes straight to storage."""
 
     title: str = Field(min_length=1, max_length=120)
     meeting_date: date
@@ -24,6 +24,9 @@ class UploadRequest(BaseModel):
     content_type: str | None = Field(default=None, max_length=100)
     size_bytes: int = Field(ge=0)
     workspace_id: uuid.UUID | None = None  # TEAM-03
+    source_type: Literal["audio", "video"] = "audio"
+    template: str = "general"
+    series_id: uuid.UUID | None = None
 
 
 class UploadTicket(BaseModel):
@@ -120,6 +123,8 @@ class MeetingDetail(BaseModel):
     is_owner: bool = True  # members of the workspace see the meeting read-only
     can_delete: bool = True
     is_sample: bool = False  # ENG-04
+    template: str = "general"
+    series_id: uuid.UUID | None = None
 
 
 class MeetingStatus(BaseModel):
@@ -221,3 +226,35 @@ class TaskOut(ActionItemOut):
 
 class TaskList(BaseModel):
     items: list[TaskOut]
+
+
+class TaskExportRequest(BaseModel):
+    platform: Literal["github", "linear", "jira", "markdown"] = "markdown"
+    task_ids: list[uuid.UUID] | None = None
+
+
+class TaskExportItem(BaseModel):
+    title: str
+    body: str
+    labels: list[str] = []
+    assignee: str | None = None
+    due_date: str | None = None
+
+
+class TaskExportResponse(BaseModel):
+    platform: str
+    items: list[TaskExportItem]
+    raw_markdown: str
+
+
+class FollowUpEmailRequest(BaseModel):
+    send_email: bool = False
+    recipients: list[str] | None = None
+
+
+class FollowUpEmailResponse(BaseModel):
+    subject: str
+    body_text: str
+    body_html: str
+    recipients: list[str]
+    sent: bool = False

@@ -32,11 +32,18 @@ class Settings(BaseSettings):
     # Interactive API docs (/docs). Default: on only in development; the Docker stack turns it off.
     api_docs: bool | None = None
 
-    stt_provider: Literal["assemblyai", "fake"] = "fake"
+    stt_provider: Literal["assemblyai", "faster-whisper", "whisper", "fake"] = "fake"
     assemblyai_api_key: SecretStr = SecretStr("")
-    llm_provider: Literal["gemini", "fake"] = "fake"
+    faster_whisper_model: str = "large-v3-turbo"
+    faster_whisper_device: str = "cuda"
+    faster_whisper_compute_type: str = "int8_float16"
+
+    llm_provider: Literal["gemini", "ollama", "fake"] = "fake"
     gemini_api_key: SecretStr = SecretStr("")
     gemini_tier: Literal["paid", "free"] = "paid"
+    ollama_base_url: str = "http://localhost:11434"
+    ollama_model: str = "qwen2.5:7b-instruct-q4_K_M"
+    airgapped: bool = False
     # gemini-2.5-flash is retired for new API keys (decision AI-01, 12 Nov 2026).
     llm_model: str = "gemini-3.5-flash"
     embedding_model: str = "gemini-embedding-001"  # SRCH-01 (768 dimensions)

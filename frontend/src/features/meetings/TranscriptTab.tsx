@@ -104,11 +104,15 @@ export function TranscriptTab({
   focus,
   speakerNames = {},
   readOnly = false,
+  currentTimeMs,
+  onSeek,
 }: {
   meetingId: string
   focus: TranscriptFocus
   speakerNames?: Record<string, string>
   readOnly?: boolean
+  currentTimeMs?: number
+  onSeek?: (ms: number) => void
 }) {
   const { data, isLoading, error } = useQuery({
     queryKey: ['transcript', meetingId],
@@ -227,19 +231,43 @@ export function TranscriptTab({
       {emptyEdit && editing && <Alert kind="error">A segment can't be empty.</Alert>}
       {save.error && <Alert kind="error">{(save.error as Error).message}</Alert>}
       <ol className="mt-4 space-y-2" aria-label="Transcript">
-        {data?.segments.map((s) => (
-          <li
-            key={s.idx}
-            id={`segment-${s.idx}`}
-            ref={(el) => {
-              if (el) refs.current.set(s.idx, el)
-            }}
-            tabIndex={-1}
-            className={`grid grid-cols-[4rem_1fr] gap-2 rounded-md p-2 text-sm transition-colors ${
-              flash === s.idx ? 'bg-yellow-100 ring-2 ring-yellow-400' : ''
-            }`}
-          >
-            <span className="font-mono text-xs text-slate-500">{mmss(s.start_ms)}</span>
+        {data?.segments.map((s) => {
+          const isPlayingThis =
+            currentTimeMs !== undefined &&
+            s.start_ms !== null &&
+            s.start_ms !== undefined &&
+            currentTimeMs >= s.start_ms &&
+            (s.end_ms ? currentTimeMs <= s.end_ms : currentTimeMs < s.start_ms + 5000)
+
+          return (
+            <li
+              key={s.idx}
+              id={`segment-${s.idx}`}
+              ref={(el) => {
+                if (el) refs.current.set(s.idx, el)
+              }}
+              tabIndex={-1}
+              className={`grid grid-cols-[5rem_1fr] gap-2 rounded-md p-2 text-sm transition-all ${
+                flash === s.idx
+                  ? 'bg-yellow-100 ring-2 ring-yellow-400'
+                  : isPlayingThis
+                  ? 'bg-indigo-50 border-l-4 border-indigo-600 pl-3 shadow-sm'
+                  : 'hover:bg-slate-50'
+              }`}
+            >
+              {onSeek && s.start_ms !== null && s.start_ms !== undefined ? (
+                <button
+                  type="button"
+                  onClick={() => onSeek(s.start_ms!)}
+                  title="Play from this timestamp"
+                  aria-label={`Play from ${mmss(s.start_ms)}`}
+                  className="font-mono text-xs font-semibold text-indigo-600 hover:text-indigo-800 hover:underline text-left"
+                >
+                  ▶ {mmss(s.start_ms)}
+                </button>
+              ) : (
+                <span className="font-mono text-xs text-slate-500">{mmss(s.start_ms)}</span>
+              )}
             {editing ? (
               <div>
                 <label htmlFor={`seg-edit-${s.idx}`} className="text-xs font-semibold text-slate-700">
@@ -266,7 +294,8 @@ export function TranscriptTab({
               </p>
             )}
           </li>
-        ))}
+        )
+      })}
       </ol>
     </div>
   )

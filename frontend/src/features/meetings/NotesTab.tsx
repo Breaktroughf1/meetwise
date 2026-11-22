@@ -30,6 +30,7 @@ export function Empty({ children }: { children: ReactNode }) {
 export function NotesTab({
   meeting,
   onOpenEvidence,
+  onSeekMedia,
   decisionActions,
   actionItems,
   editable = false,
@@ -37,6 +38,7 @@ export function NotesTab({
   meeting: MeetingDetail
   editable?: boolean
   onOpenEvidence: (idx: number) => void
+  onSeekMedia?: (ms: number) => void
   decisionActions?: (decisionId: string) => ReactNode
   actionItems?: ReactNode
 }) {
@@ -92,7 +94,13 @@ export function NotesTab({
               <li key={d.id} className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                 <div>
                   <p className="text-sm font-medium">{d.decision_text}</p>
-                  <Evidence quote={d.evidence} segmentIdx={d.segment_idx} startMs={d.start_ms} onOpen={onOpenEvidence} />
+                  <Evidence
+                    quote={d.evidence}
+                    segmentIdx={d.segment_idx}
+                    startMs={d.start_ms}
+                    onOpen={onOpenEvidence}
+                    onSeek={onSeekMedia}
+                  />
                   {d.needs_review && !d.confirmed && (
                     <div className="mt-1">
                       <NeedsReviewChip />

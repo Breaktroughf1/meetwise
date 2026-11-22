@@ -28,7 +28,7 @@ async def audio_seconds_used(session: AsyncSession, user_id: uuid.UUID, since: d
     used = await session.scalar(
         select(func.coalesce(func.sum(Meeting.duration_seconds), 0)).where(
             Meeting.user_id == user_id,
-            Meeting.source_type == "audio",
+            Meeting.source_type.in_(("audio", "video")),
             Meeting.status != "draft",
             Meeting.created_at >= since,
         )

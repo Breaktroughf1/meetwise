@@ -7,7 +7,7 @@ export type MeetingStatusValue =
   | 'completed'
   | 'failed'
 
-export type SourceType = 'audio' | 'transcript_file' | 'pasted_text'
+export type SourceType = 'audio' | 'video' | 'transcript_file' | 'pasted_text'
 export type TaskStatus = 'pending' | 'in_progress' | 'completed'
 
 export type MeetingCreated = { id: string; status: MeetingStatusValue }
@@ -93,6 +93,8 @@ export type MeetingDetail = {
   is_owner: boolean
   can_delete: boolean
   is_sample?: boolean
+  template?: string
+  series_id?: string | null
 }
 
 export type MeetingStatus = {

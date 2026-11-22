@@ -213,6 +213,7 @@ async def run_analysis(
     meeting_date: date,
     participants: list[str],
     segments: list[PromptSegment],
+    template_type: str = "general",
     max_repairs: int = MAX_REPAIRS,
 ) -> AnalysisOutcome:
     """Single call for most meetings; chunk + combine + code merge for long ones (AI-08)."""
@@ -225,7 +226,9 @@ async def run_analysis(
     model = llm.model
     for i, chunk in enumerate(chunks, 1):
         note = _part_note(i, len(chunks), chunk) if len(chunks) > 1 else ""
-        system, user = build_messages(template, segments=chunk, part_note=note, **details)
+        system, user = build_messages(
+            template, segments=chunk, part_note=note, template_type=template_type, **details
+        )
         part, model = await _generate_valid(
             llm,
             system,
@@ -243,7 +246,7 @@ async def run_analysis(
     else:
         combine = load_prompt(COMBINE_PROMPT)
         system, user = build_combine_messages(
-            combine, partial_notes=_partial_notes_text(parts), **details
+            combine, partial_notes=_partial_notes_text(parts), template_type=template_type, **details
         )
         combined, model = await _generate_valid(
             llm,

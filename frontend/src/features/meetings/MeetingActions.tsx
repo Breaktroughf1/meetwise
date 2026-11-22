@@ -7,6 +7,7 @@ import { listWorkspaces, regenerateMeeting, updateMeeting } from '../../lib/api'
 import type { MeetingDetail } from '../../lib/types'
 import { DELETE_BODY, useDeleteMeeting } from './useDeleteMeeting'
 import { ExportDialog } from './ExportDialog'
+import { FollowUpDialog } from './FollowUpDialog'
 import { ShareDialog } from '../sharing/ShareDialog'
 
 export const REGENERATE_TITLE = 'Regenerate the notes?'
@@ -22,6 +23,7 @@ export function MeetingActions({ meeting }: { meeting: MeetingDetail }) {
   const [confirming, setConfirming] = useState(false)
   const [regenerating, setRegenerating] = useState(false)
   const [exporting, setExporting] = useState(false)
+  const [draftingFollowUp, setDraftingFollowUp] = useState(false)
   const [moving, setMoving] = useState(false)
   const [sharing, setSharing] = useState(false)
   const [target, setTarget] = useState('')
@@ -55,6 +57,11 @@ export function MeetingActions({ meeting }: { meeting: MeetingDetail }) {
         {completed && (
           <Button variant="secondary" onClick={() => setExporting(true)}>
             <span aria-hidden="true">⬇</span> Export
+          </Button>
+        )}
+        {completed && meeting.is_owner && (
+          <Button variant="secondary" onClick={() => setDraftingFollowUp(true)}>
+            <span aria-hidden="true">✉</span> Draft Follow-up
           </Button>
         )}
         {completed && meeting.is_owner && (
@@ -132,6 +139,7 @@ export function MeetingActions({ meeting }: { meeting: MeetingDetail }) {
       )}
       {sharing && <ShareDialog meetingId={meeting.id} onClose={() => setSharing(false)} />}
       {exporting && <ExportDialog meeting={meeting} onClose={() => setExporting(false)} />}
+      {draftingFollowUp && <FollowUpDialog meeting={meeting} onClose={() => setDraftingFollowUp(false)} />}
       {regenerating && (
         <ConfirmDialog
           title={REGENERATE_TITLE}

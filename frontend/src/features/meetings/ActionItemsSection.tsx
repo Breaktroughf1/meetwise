@@ -10,7 +10,7 @@ import {
   updateActionItem,
   type ActionItemPatch,
 } from '../../lib/api'
-import { formatDate, isoDate } from '../../lib/dates'
+import { formatDate, isoDate, mmss } from '../../lib/dates'
 import type { ActionItem, MeetingDetail } from '../../lib/types'
 import { ActionItemDrawer, type DrawerValues } from './ActionItemDrawer'
 
@@ -46,9 +46,11 @@ export function DueCell({ item }: { item: ActionItem }) {
 export function ActionItemsSection({
   meeting,
   onOpenEvidence,
+  onSeekMedia,
 }: {
   meeting: MeetingDetail
   onOpenEvidence: (idx: number) => void
+  onSeekMedia?: (ms: number) => void
 }) {
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState<ActionItem | 'new' | null>(null)
@@ -152,13 +154,26 @@ export function ActionItemsSection({
                       </button>
                     )}
                     {item.evidence && item.segment_idx !== null && (
-                      <button
-                        type="button"
-                        onClick={() => onOpenEvidence(item.segment_idx!)}
-                        className="mt-1 block text-left text-xs italic text-slate-500 hover:underline"
-                      >
-                        “{item.evidence}”
-                      </button>
+                      <div className="mt-1 flex items-center gap-1.5">
+                        {onSeekMedia && item.start_ms !== null && item.start_ms !== undefined && (
+                          <button
+                            type="button"
+                            onClick={() => onSeekMedia(item.start_ms!)}
+                            className="rounded bg-indigo-50 px-1 py-0.5 font-mono text-[10px] font-semibold text-indigo-700 hover:bg-indigo-100"
+                            title="Play recording at timestamp"
+                            aria-label={`Play recording at ${mmss(item.start_ms)}`}
+                          >
+                            ▶ {mmss(item.start_ms)}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => onOpenEvidence(item.segment_idx!)}
+                          className="block text-left text-xs italic text-slate-500 hover:underline"
+                        >
+                          “{item.evidence}”
+                        </button>
+                      </div>
                     )}
                   </td>
                   <td className="py-2 pr-3">{item.owner ?? <NotSpecified />}</td>

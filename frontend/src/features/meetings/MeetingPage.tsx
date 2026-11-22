@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useParams } from 'react-router'
 import { StatusBadge } from '../../components/badges'
 import { Spinner } from '../../components/Spinner'
@@ -10,6 +10,7 @@ import { duration, formatDate } from '../../lib/dates'
 import type { MeetingDetail } from '../../lib/types'
 import { NotFoundPage } from '../../pages/NotFoundPage'
 import { ActionItemsSection, DecisionConfirm } from './ActionItemsSection'
+import { MediaPlayer, type MediaPlayerHandle } from './MediaPlayer'
 import { MeetingActions } from './MeetingActions'
 import { NotesTab } from './NotesTab'
 import { FeedbackWidget } from '../sharing/FeedbackWidget'
@@ -38,6 +39,9 @@ export function MeetingPage({ slots = {} }: { slots?: MeetingPageSlots }) {
   const queryClient = useQueryClient()
   const [tab, setTab] = useState('notes')
   const [focus, setFocus] = useState<TranscriptFocus>(null)
+  const [currentTimeMs, setCurrentMs] = useState(0)
+  const playerRef = useRef<MediaPlayerHandle>(null)
+
   useEffect(() => {
     if (!focus) return
     const t = setTimeout(() => setFocus(null), 3000) // highlight for 3 s (REV-06)
@@ -90,6 +94,12 @@ export function MeetingPage({ slots = {} }: { slots?: MeetingPageSlots }) {
     setFocus((prev) => ({ idx, nonce: (prev?.nonce ?? 0) + 1 }))
   }
 
+  function handleSeekMedia(ms: number) {
+    playerRef.current?.seekTo(ms, true)
+  }
+
+  const hasMedia = m.source_type === 'audio' || m.source_type === 'video'
+
   return (
     <article aria-labelledby="meeting-title" className="space-y-5">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -102,6 +112,11 @@ export function MeetingPage({ slots = {} }: { slots?: MeetingPageSlots }) {
             <span>Duration {duration(m.duration_seconds)}</span>
             {m.original_filename && <span className="break-all">{m.original_filename}</span>}
             <StatusBadge status={completed ? 'completed' : current.status} />
+            {m.template && m.template !== 'general' && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700 capitalize">
+                ⚡ {m.template.replace(/_/g, ' ')}
+              </span>
+            )}
             {m.workspace_name && (
               <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
                 <span aria-hidden="true">◇</span>
@@ -134,6 +149,18 @@ export function MeetingPage({ slots = {} }: { slots?: MeetingPageSlots }) {
       {completed && (
         <>
           {needsAttention(m) && <Alert kind="info">{AI_BANNER}</Alert>}
+
+          {hasMedia && (
+            <MediaPlayer
+              ref={playerRef}
+              meetingId={m.id}
+              sourceType={m.source_type}
+              durationSeconds={m.duration_seconds}
+              currentTimeMs={currentTimeMs}
+              onTimeUpdate={setCurrentMs}
+            />
+          )}
+
           <Tabs
             label="Meeting views"
             tabs={[
@@ -148,15 +175,29 @@ export function MeetingPage({ slots = {} }: { slots?: MeetingPageSlots }) {
                 meeting={m}
                 editable={m.is_owner}
                 onOpenEvidence={openEvidence}
+                onSeekMedia={handleSeekMedia}
                 decisionActions={(did) => {
                   if (!m.is_owner) return null
                   const d = m.decisions.find((x) => x.id === did)
                   return d ? <DecisionConfirm meetingId={m.id} decision={d} /> : null
                 }}
-                actionItems={<ActionItemsSection meeting={m} onOpenEvidence={openEvidence} />}
+                actionItems={
+                  <ActionItemsSection
+                    meeting={m}
+                    onOpenEvidence={openEvidence}
+                    onSeekMedia={handleSeekMedia}
+                  />
+                }
               />
             ) : (
-              <TranscriptTab meetingId={m.id} focus={focus} speakerNames={m.speaker_names} readOnly={!m.is_owner} />
+              <TranscriptTab
+                meetingId={m.id}
+                focus={focus}
+                speakerNames={m.speaker_names}
+                readOnly={!m.is_owner}
+                currentTimeMs={currentTimeMs}
+                onSeek={handleSeekMedia}
+              />
             )}
           </Tabs>
           {tab === 'notes' && <FeedbackWidget meetingId={m.id} />}

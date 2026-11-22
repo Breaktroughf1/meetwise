@@ -3,7 +3,14 @@
 import pytest
 
 from app.core.errors import AppError
-from app.services.file_validation import validate_audio, validate_text, validate_transcript_file
+from app.services.file_validation import (
+    check_audio_upload,
+    check_video_upload,
+    validate_audio,
+    validate_text,
+    validate_transcript_file,
+    validate_video,
+)
 
 MB = 1024 * 1024
 MP3_ID3 = b"ID3\x04\x00\x00\x00\x00\x00\x00" + b"\x00" * 100
@@ -11,6 +18,10 @@ MP3_SYNC = b"\xff\xfb\x90\x64" + b"\x00" * 100
 WAV = b"RIFF\x24\x08\x00\x00WAVEfmt " + b"\x00" * 100
 M4A = b"\x00\x00\x00\x20ftypM4A \x00\x00\x02\x00" + b"\x00" * 100
 PDF = b"%PDF-1.7\n" + b"\x00" * 100
+MP4 = b"\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00isommp42" + b"\x00" * 100
+WEBM_VID = b"\x1a\x45\xdf\xa3\x9f\x42\x86\x81\x01\x42\x82\x84webm" + b"\x00" * 100
+MOV = b"\x00\x00\x00\x14ftypqt  \x00\x00\x00\x00qt  " + b"\x00" * 100
+MKV = b"\x1a\x45\xdf\xa3\x9f\x42\x86\x81\x01\x42\x82\x88matroska" + b"\x00" * 100
 
 
 def code_of(exc: pytest.ExceptionInfo[AppError]) -> str:
@@ -186,3 +197,33 @@ def test_full_validation_still_checks_the_stored_bytes() -> None:
     with pytest.raises(AppError) as exc:  # declared mp3, actually a PDF
         validate_audio("demo.mp3", "audio/mpeg", b"%PDF-1.7 fake", max_mb=25)
     assert exc.value.code == "E-UPL-04"
+
+
+@pytest.mark.parametrize(
+    ("name", "mime", "data", "ext"),
+    [
+        ("meeting.mp4", "video/mp4", MP4, "mp4"),
+        ("meeting.webm", "video/webm", WEBM_VID, "webm"),
+        ("meeting.mov", "video/quicktime", MOV, "mov"),
+        ("meeting.mkv", "video/x-matroska", MKV, "mkv"),
+    ],
+)
+def test_valid_video_is_accepted(name: str, mime: str, data: bytes, ext: str) -> None:
+    assert validate_video(name, mime, data, max_mb=50) == ext
+    assert check_video_upload(name, mime, len(data), max_mb=50) == ext
+
+
+def test_video_rejects_audio_or_pdf() -> None:
+    with pytest.raises(AppError) as exc:
+        validate_video("meeting.mp4", "video/mp4", PDF, max_mb=50)
+    assert exc.value.code == "E-UPL-04"
+
+    with pytest.raises(AppError) as exc:
+        validate_video("meeting.mp3", "audio/mpeg", MP3_ID3, max_mb=50)
+    assert exc.value.code == "E-UPL-01"
+
+
+def test_video_rejects_oversized_file() -> None:
+    with pytest.raises(AppError) as exc:
+        check_video_upload("meeting.mp4", "video/mp4", 51 * MB, max_mb=50)
+    assert exc.value.code == "E-UPL-02"

@@ -7,7 +7,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile
 from sqlalchemy import delete, func, insert, or_, select, update
 from sqlalchemy import text as sql_text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -32,6 +32,8 @@ from app.schemas.meetings import (
     ActionItemOut,
     AnalysisOut,
     DecisionOut,
+    FollowUpEmailRequest,
+    FollowUpEmailResponse,
     MeetingCreated,
     MeetingDetail,
     MeetingList,
@@ -39,6 +41,9 @@ from app.schemas.meetings import (
     MeetingStatus,
     MeetingSummary,
     SegmentOut,
+    TaskExportItem,
+    TaskExportRequest,
+    TaskExportResponse,
     Transcript,
     TranscriptPatch,
     UploadRequest,
@@ -47,6 +52,7 @@ from app.schemas.meetings import (
 from app.services import jobs
 from app.services.analytics import duration_bucket, track
 from app.services.document_parser import parse_transcript_file
+from app.services.email import enabled as email_enabled, send_email
 from app.services.evidence import verify_evidence
 from app.services.export_chat import render_chat
 from app.services.export_md import ExportDecision, ExportMeeting, ExportTask, render_markdown
@@ -56,8 +62,10 @@ from app.services.file_validation import (
     TRANSCRIPT_MAX_MB,
     check_audio_duration,
     check_audio_upload,
+    check_video_upload,
     validate_audio,
     validate_text,
+    validate_video,
 )
 from app.services.malware_scan import ScanUnavailable, scan_bytes
 from app.services.processing import RUNNING
@@ -75,7 +83,16 @@ from app.services.usage import check_audio_cap
 router = APIRouter(prefix="/meetings", tags=["meetings"])
 log = logging.getLogger("meetwise.api.meetings")
 IST = ZoneInfo("Asia/Kolkata")
-AUDIO_CONTENT_TYPE = {"mp3": "audio/mpeg", "wav": "audio/wav", "m4a": "audio/mp4"}
+MEDIA_CONTENT_TYPE = {
+    "mp3": "audio/mpeg",
+    "wav": "audio/wav",
+    "m4a": "audio/mp4",
+    "webm": "video/webm",
+    "mp4": "video/mp4",
+    "mov": "video/quicktime",
+    "mkv": "video/x-matroska",
+}
+AUDIO_CONTENT_TYPE = MEDIA_CONTENT_TYPE
 
 
 def today_ist() -> date:
@@ -154,13 +171,15 @@ async def _malware_scan(data: bytes, settings: Settings) -> None:
 async def create_meeting(
     title: Annotated[str, Form(min_length=1, max_length=120)],
     meeting_date: Annotated[date, Form()],
-    source_type: Annotated[Literal["audio", "transcript_file", "pasted_text"], Form()],
+    source_type: Annotated[Literal["audio", "video", "transcript_file", "pasted_text"], Form()],
     consent: Annotated[bool, Form()] = False,
     participants: Annotated[list[str] | None, Form()] = None,
     terms: Annotated[list[str] | None, Form()] = None,
     text: Annotated[str | None, Form()] = None,
     file: Annotated[UploadFile | None, File()] = None,
     workspace_id: Annotated[uuid.UUID | None, Form()] = None,
+    template: Annotated[str, Form()] = "general",
+    series_id: Annotated[uuid.UUID | None, Form()] = None,
     user: CurrentUser = Depends(get_current_user),
     session: AsyncSession = Depends(get_user_session),
     storage: Storage = Depends(get_storage),
@@ -168,8 +187,8 @@ async def create_meeting(
 ) -> MeetingCreated:
     title, names = _check_details(title, meeting_date, consent, participants or [])
     await check_workspace(session, user, workspace_id)  # TEAM-03
-    # STT-05 names and terms: audio only (FSD S-04); checked before reading any upload.
-    vocabulary = _clean_terms(terms or []) if source_type == "audio" else []
+    # STT-05 names and terms: audio/video only (FSD S-04); checked before reading any upload.
+    vocabulary = _clean_terms(terms or []) if source_type in ("audio", "video") else []
 
     meeting_id = uuid.uuid4()
     row: dict[str, object] = {
@@ -179,6 +198,8 @@ async def create_meeting(
         "meeting_date": meeting_date,
         "participants": names,
         "source_type": source_type,
+        "template": template,
+        "series_id": series_id,
         "consent_confirmed_at": datetime.now(UTC),
         "workspace_id": workspace_id,
     }
@@ -186,13 +207,16 @@ async def create_meeting(
     transcript: str | None = None
     parsed: list | None = None
 
-    if source_type == "audio":
+    if source_type in ("audio", "video"):
         if not settings.audio_upload_via_api:  # hosted: signed direct uploads only (DD-02)
             raise AppError("E-GEN-03", 422, fields=["file"])
         if file is None or not file.filename:
             raise AppError("E-GEN-03", 422, fields=["file"])
         data = await _read_limited(file, settings.max_upload_mb * MB)
-        ext = validate_audio(file.filename, file.content_type, data, max_mb=settings.max_upload_mb)
+        if source_type == "video":
+            ext = validate_video(file.filename, file.content_type, data, max_mb=settings.max_upload_mb)
+        else:
+            ext = validate_audio(file.filename, file.content_type, data, max_mb=settings.max_upload_mb)
         seconds = check_audio_duration(data, ext, max_min=settings.max_audio_min)  # ING-05
         await check_audio_cap(  # OPS-02 / BR-18
             session,
@@ -211,7 +235,7 @@ async def create_meeting(
             "status": "draft",
         }
         row["vocabulary"] = vocabulary
-        audio = (path, data, AUDIO_CONTENT_TYPE[ext])
+        audio = (path, data, MEDIA_CONTENT_TYPE.get(ext, "application/octet-stream"))
     elif source_type == "transcript_file":
         if file is None or not file.filename:
             raise AppError("E-GEN-03", 422, fields=["file"])
@@ -281,9 +305,14 @@ async def request_upload(
     one-time signed URL; the browser uploads the audio straight to storage (no audio body here)."""
     title, names = _check_details(body.title, body.meeting_date, body.consent, body.participants)
     vocabulary = _clean_terms(body.terms)
-    ext = check_audio_upload(
-        body.filename, body.content_type, body.size_bytes, max_mb=settings.max_upload_mb
-    )
+    if body.source_type == "video":
+        ext = check_video_upload(
+            body.filename, body.content_type, body.size_bytes, max_mb=settings.max_upload_mb
+        )
+    else:
+        ext = check_audio_upload(
+            body.filename, body.content_type, body.size_bytes, max_mb=settings.max_upload_mb
+        )
     await check_workspace(session, user, body.workspace_id)  # TEAM-03
     await check_audio_cap(  # OPS-02: refuse early when this month's minutes are used up
         session, user.id, cap_minutes=settings.monthly_audio_minutes, today=today_ist()
@@ -299,7 +328,9 @@ async def request_upload(
             meeting_date=body.meeting_date,
             participants=names,
             vocabulary=vocabulary,
-            source_type="audio",
+            template=body.template,
+            series_id=body.series_id,
+            source_type=body.source_type,
             consent_confirmed_at=datetime.now(UTC),
             file_path=path,
             original_filename=body.filename[:255],
@@ -335,7 +366,7 @@ async def finalize_upload(
     """Step 3: check the stored object exactly like an upload through the API (type, magic
     bytes, size, duration, optional malware scan), then queue transcription."""
     meeting = await get_owned_meeting(session, user, meeting_id)
-    if meeting.source_type != "audio" or meeting.status != "draft":
+    if meeting.source_type not in ("audio", "video") or meeting.status != "draft":
         raise AppError("E-GEN-04", 409)
     try:
         path = owned_path(user.id, meeting.id, meeting.file_path)
@@ -344,12 +375,21 @@ async def finalize_upload(
         raise AppError("E-GEN-04", 409) from exc  # not uploaded (yet)
     ext_of_name = meeting.file_path.rsplit(".", 1)[-1]
     try:
-        validate_audio(
-            f"upload.{ext_of_name}",
-            AUDIO_CONTENT_TYPE[ext_of_name],
-            data,
-            max_mb=settings.max_upload_mb,
-        )
+        content_type = MEDIA_CONTENT_TYPE.get(ext_of_name, "application/octet-stream")
+        if meeting.source_type == "video":
+            validate_video(
+                f"upload.{ext_of_name}",
+                content_type,
+                data,
+                max_mb=settings.max_upload_mb,
+            )
+        else:
+            validate_audio(
+                f"upload.{ext_of_name}",
+                content_type,
+                data,
+                max_mb=settings.max_upload_mb,
+            )
         seconds = check_audio_duration(data, ext_of_name, max_min=settings.max_audio_min)
         await check_audio_cap(  # OPS-02 / BR-18; the draft itself is not counted
             session,
@@ -714,6 +754,8 @@ async def get_meeting(
         is_owner=m.user_id == user.id,
         can_delete=m.user_id == user.id
         or await is_workspace_admin(session, m.workspace_id, user.id),
+        template=getattr(m, "template", "general") or "general",
+        series_id=getattr(m, "series_id", None),
     )
 
 
@@ -798,6 +840,62 @@ async def get_transcript(
         )
     ).scalars()
     return Transcript(segments=[segment_out(r, m.speaker_names) for r in rows])
+
+
+@router.get("/{meeting_id}/media")
+async def get_meeting_media(
+    meeting_id: uuid.UUID,
+    request: Request,
+    user: CurrentUser = Depends(get_current_user),
+    session: AsyncSession = Depends(get_user_session),
+    storage: Storage = Depends(get_storage),
+) -> Response:
+    """Stream audio or video recording for the meeting with HTTP Range scrubbing support."""
+    m = await get_visible_meeting(session, user, meeting_id)
+    if not m.file_path or m.source_type not in ("audio", "video"):
+        raise not_found()
+    path = owned_path(m.user_id, m.id, m.file_path)
+    if not path:
+        raise not_found()
+    try:
+        data = await storage.download(path)
+    except StorageError as exc:
+        raise not_found() from exc
+
+    ext = m.file_path.rsplit(".", 1)[-1].lower()
+    media_type = MEDIA_CONTENT_TYPE.get(ext, "application/octet-stream")
+    file_size = len(data)
+
+    range_header = request.headers.get("range")
+    if range_header:
+        try:
+            unit, _, spec = range_header.partition("=")
+            if unit.strip().lower() == "bytes":
+                start_str, _, end_str = spec.partition("-")
+                start = int(start_str.strip()) if start_str.strip() else 0
+                end = int(end_str.strip()) if end_str.strip() else file_size - 1
+                if 0 <= start < file_size and end >= start:
+                    end = min(end, file_size - 1)
+                    content_length = end - start + 1
+                    headers = {
+                        "Content-Range": f"bytes {start}-{end}/{file_size}",
+                        "Accept-Ranges": "bytes",
+                        "Content-Length": str(content_length),
+                    }
+                    return Response(
+                        content=data[start : end + 1],
+                        status_code=206,
+                        headers=headers,
+                        media_type=media_type,
+                    )
+        except Exception:
+            pass
+
+    headers = {
+        "Accept-Ranges": "bytes",
+        "Content-Length": str(file_size),
+    }
+    return Response(content=data, status_code=200, headers=headers, media_type=media_type)
 
 
 def segment_out(r: TranscriptSegment, names: dict[str, str] | None = None) -> SegmentOut:
@@ -1081,4 +1179,165 @@ async def export_meeting(
         md,
         media_type="text/markdown; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.post("/{meeting_id}/export-tasks", response_model=TaskExportResponse)
+async def export_meeting_tasks(
+    meeting_id: uuid.UUID,
+    body: TaskExportRequest,
+    user: CurrentUser = Depends(get_current_user),
+    session: AsyncSession = Depends(get_user_session),
+    settings: Settings = Depends(get_settings),
+) -> TaskExportResponse:
+    """Format confirmed action items for external issue trackers (GitHub, Linear, Jira, Markdown)."""
+    detail = await get_meeting(meeting_id, user=user, session=session, settings=settings)
+    items = detail.action_items
+    if body.task_ids:
+        target_ids = set(body.task_ids)
+        items = [i for i in items if i.id in target_ids]
+
+    export_items: list[TaskExportItem] = []
+    lines: list[str] = [f"# Action Items: {detail.title} ({detail.meeting_date})", ""]
+
+    for item in items:
+        title = item.task_text
+        labels = ["meetwise", f"priority:{item.confidence}"]
+        if item.status == "completed":
+            labels.append("status:done")
+        elif item.status == "in_progress":
+            labels.append("status:in-progress")
+        else:
+            labels.append("status:todo")
+
+        body_parts = [
+            f"**Action Item:** {item.task_text}",
+            f"- **Assignee:** {item.owner or 'Unassigned'}",
+            f"- **Due Date:** {item.due_date.isoformat() if item.due_date else (item.due_date_text or 'None')}",
+            f"- **Confidence:** {item.confidence}",
+        ]
+        if item.evidence:
+            body_parts.append(f"- **Evidence Quote:** > {item.evidence}")
+        body_parts.append(f"\n*Source: MeetWise meeting [{detail.title}]({settings.frontend_origin}/meetings/{detail.id})*")
+
+        rendered_body = "\n".join(body_parts)
+        export_items.append(
+            TaskExportItem(
+                title=title,
+                body=rendered_body,
+                labels=labels,
+                assignee=item.owner,
+                due_date=item.due_date.isoformat() if item.due_date else item.due_date_text,
+            )
+        )
+
+        lines.append(f"## [ ] {title}")
+        lines.append(rendered_body)
+        lines.append("")
+
+    return TaskExportResponse(
+        platform=body.platform,
+        items=export_items,
+        raw_markdown="\n".join(lines).strip(),
+    )
+
+
+@router.post("/{meeting_id}/follow-up", response_model=FollowUpEmailResponse)
+async def generate_follow_up_email(
+    meeting_id: uuid.UUID,
+    body: FollowUpEmailRequest,
+    user: CurrentUser = Depends(get_current_user),
+    session: AsyncSession = Depends(get_user_session),
+    settings: Settings = Depends(get_settings),
+) -> FollowUpEmailResponse:
+    """Draft and optionally send an executive follow-up email to meeting participants."""
+    detail = await get_meeting(meeting_id, user=user, session=session, settings=settings)
+    if detail.analysis is None:
+        raise AppError("E-GEN-04", 409)
+
+    subject = f"[Follow-up] {detail.title} - Key Decisions & Action Items"
+    recipients = body.recipients or [p for p in detail.participants if "@" in p]
+
+    text_lines = [
+        "Hi team,",
+        "",
+        f"Here is a summary of the key outcomes from our meeting '{detail.title}' on {detail.meeting_date}:",
+        "",
+        "--- OVERVIEW ---",
+        detail.analysis.overview,
+        "",
+        "--- KEY DECISIONS ---",
+    ]
+    if detail.decisions:
+        for d in detail.decisions:
+            text_lines.append(f"• {d.decision_text}")
+    else:
+        text_lines.append("• No formal decisions recorded.")
+
+    text_lines.append("")
+    text_lines.append("--- ACTION ITEMS ---")
+    if detail.action_items:
+        for a in detail.action_items:
+            owner = a.owner or "Unassigned"
+            due = a.due_date.isoformat() if a.due_date else (a.due_date_text or "No due date")
+            text_lines.append(f"• [ ] {a.task_text} (Owner: {owner}, Due: {due})")
+    else:
+        text_lines.append("• No pending action items.")
+
+    if detail.analysis.open_questions:
+        text_lines.append("")
+        text_lines.append("--- OPEN QUESTIONS ---")
+        for q in detail.analysis.open_questions:
+            text_lines.append(f"• {q}")
+
+    text_lines.extend([
+        "",
+        f"Full recording, notes, and evidence verification: {settings.frontend_origin}/meetings/{detail.id}",
+        "",
+        "Best regards,",
+        "MeetWise Assistant",
+    ])
+    body_text = "\n".join(text_lines)
+
+    decisions_html = "".join(f"<li>{d.decision_text}</li>" for d in detail.decisions) or "<li><em>No formal decisions recorded.</em></li>"
+    tasks_html = "".join(
+        f"<li><strong>{a.task_text}</strong> &mdash; <em>Owner:</em> {a.owner or 'Unassigned'}, <em>Due:</em> {a.due_date or a.due_date_text or 'None'}</li>"
+        for a in detail.action_items
+    ) or "<li><em>No pending action items.</em></li>"
+    questions_html = "".join(f"<li>{q}</li>" for q in detail.analysis.open_questions)
+
+    body_html = f"""<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; line-height: 1.6; color: #1e293b; max-width: 640px; margin: 0 auto;">
+  <h2 style="color: #4338ca; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px;">{detail.title}</h2>
+  <p style="color: #64748b; font-size: 14px;">Meeting Date: {detail.meeting_date}</p>
+  <div style="background-color: #f8fafc; border-left: 4px solid #6366f1; padding: 12px 16px; margin: 16px 0; border-radius: 4px;">
+    <h3 style="margin-top: 0; color: #1e1b4b; font-size: 16px;">Executive Overview</h3>
+    <p style="margin-bottom: 0;">{detail.analysis.overview}</p>
+  </div>
+  <h3 style="color: #1e1b4b; font-size: 16px; margin-top: 24px;">Key Decisions</h3>
+  <ul style="padding-left: 20px;">{decisions_html}</ul>
+  <h3 style="color: #1e1b4b; font-size: 16px; margin-top: 24px;">Action Items</h3>
+  <ul style="padding-left: 20px;">{tasks_html}</ul>
+  {f'<h3 style="color: #1e1b4b; font-size: 16px; margin-top: 24px;">Open Questions</h3><ul style="padding-left: 20px;">{questions_html}</ul>' if questions_html else ''}
+  <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 28px 0;" />
+  <p style="font-size: 13px; color: #64748b;">
+    View complete notes, audio playback, and verbatim transcript evidence: 
+    <a href="{settings.frontend_origin}/meetings/{detail.id}" style="color: #4f46e5; font-weight: 500;">Open in MeetWise</a>
+  </p>
+</div>"""
+
+    sent = False
+    if body.send_email and recipients and email_enabled(settings):
+        for to_addr in recipients:
+            try:
+                await send_email(to_addr, subject, body_text, body_html, kind="follow_up")
+                sent = True
+            except Exception as exc:
+                log.warning("failed to send follow up email", extra={"to": to_addr, "error": str(exc)})
+
+    return FollowUpEmailResponse(
+        subject=subject,
+        body_text=body_text,
+        body_html=body_html,
+        recipients=recipients,
+        sent=sent,
     )

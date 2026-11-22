@@ -11,6 +11,7 @@ from tests.integration.conftest import active_jobs
 pytestmark = pytest.mark.asyncio
 
 MP3 = b"ID3\x04\x00\x00\x00\x00\x00\x00" + b"\x00" * 200
+MP4 = b"\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00isommp42" + b"\x00" * 200
 TRANSCRIPT = "[00:01] Priya: Let's start.\nRavi: I'll send the API spec by Friday.\n"
 
 
@@ -72,6 +73,24 @@ async def test_audio_is_stored_under_user_prefix(api, storage, two_users, auth_h
     assert row.original_filename == "demo.mp3"
     assert row.status == "uploaded"
     assert list(storage.objects) == [row.file_path]
+    assert await active_jobs(mid) == [("transcribe", "queued")]
+
+
+async def test_video_file_upload(api, storage, two_users, auth_header) -> None:
+    a, _ = two_users
+    res = await api.post(
+        "/api/meetings",
+        data=form(source_type="video", text=None),
+        files={"file": ("demo.mp4", MP4, "video/mp4")},
+        headers=auth_header(a),
+    )
+    assert res.status_code == 201, res.text
+    mid = res.json()["id"]
+    row = await fetch_meeting(mid)
+    assert row.file_path.startswith(f"{a}/{mid}/") and row.file_path.endswith(".mp4")
+    assert row.source_type == "video"
+    assert row.original_filename == "demo.mp4"
+    assert row.status == "uploaded"
     assert await active_jobs(mid) == [("transcribe", "queued")]
 
 

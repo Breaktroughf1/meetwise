@@ -18,7 +18,25 @@ AUDIO_MIME: dict[str, set[str]] = {
     "m4a": {"audio/mp4", "audio/x-m4a", "audio/m4a", "audio/aac"},
     "webm": {"audio/webm", "video/webm"},  # ING-08: MediaRecorder output (Chrome, Firefox)
 }
+VIDEO_MIME: dict[str, set[str]] = {
+    "mp4": {"video/mp4", "video/x-m4v", "application/mp4"},
+    "webm": {"video/webm"},
+    "mov": {"video/quicktime", "video/x-quicktime"},
+    "mkv": {"video/x-matroska", "video/mkv"},
+}
 M4A_BRANDS = {b"M4A ", b"M4B ", b"mp41", b"mp42", b"isom", b"iso2", b"iso5", b"dash", b"3gp4"}
+MP4_BRANDS = {
+    b"isom",
+    b"iso2",
+    b"iso5",
+    b"iso6",
+    b"mp41",
+    b"mp42",
+    b"M4V ",
+    b"avc1",
+    b"dash",
+    b"3gp4",
+}
 
 
 def _ext(filename: str) -> str:
@@ -63,6 +81,54 @@ def validate_audio(filename: str, mime: str | None, data: bytes, *, max_mb: int)
     return ext
 
 
+def sniff_video(data: bytes) -> str | None:
+    """Return the video type the file signature indicates, or None."""
+    if len(data) >= 12 and data[4:8] == b"ftyp":
+        brand = data[8:12]
+        if brand == b"qt  ":
+            return "mov"
+        return "mp4"
+    if len(data) >= 8 and data[4:8] in (b"moov", b"mdat", b"wide", b"free", b"skip"):
+        return "mov"
+    if data.startswith(b"\x1a\x45\xdf\xa3"):
+        if b"matroska" in data[:64]:
+            return "mkv"
+        return "webm"
+    return None
+
+
+def check_video_upload(filename: str, mime: str | None, size: int, *, max_mb: int) -> str:
+    """Checks possible before video bytes exist (name, type, declared size)."""
+    ext = _ext(filename)
+    if ext not in VIDEO_MIME:
+        raise AppError("E-UPL-01", 415)
+    normalized_mime = (mime or "").split(";")[0].strip().lower()
+    if (
+        normalized_mime
+        and normalized_mime not in VIDEO_MIME[ext]
+        and normalized_mime != "application/octet-stream"
+    ):
+        raise AppError("E-UPL-01", 415)
+    if size <= 0:
+        raise AppError("E-UPL-04", 400)
+    if size > max_mb * MB:
+        raise AppError("E-UPL-02", 413, limit=max_mb)
+    return ext
+
+
+def validate_video(filename: str, mime: str | None, data: bytes, *, max_mb: int) -> str:
+    """Validate a video upload and return its normalised extension."""
+    ext = check_video_upload(filename, mime, len(data), max_mb=max_mb)
+    sniffed = sniff_video(data[:64])
+    if sniffed != ext:
+        if ext in ("webm", "mkv") and data.startswith(b"\x1a\x45\xdf\xa3"):
+            return ext
+        if ext in ("mp4", "mov") and len(data) >= 12 and data[4:8] == b"ftyp":
+            return ext
+        raise AppError("E-UPL-04", 400)
+    return ext
+
+
 def validate_text(text: str, *, max_chars: int) -> str:
     """Pasted text: non-empty and within the character limit (BR-02)."""
     cleaned = text.strip()
@@ -92,8 +158,8 @@ def validate_transcript_file(filename: str, mime: str | None, data: bytes, max_c
 
 def audio_duration_seconds(data: bytes, ext: str) -> float | None:
     """Duration from the file's own headers (pure Python, no subprocess). None if unknown."""
-    if ext == "webm":
-        return None  # MediaRecorder WebM has no duration header; the provider's is checked (DD-05)
+    if ext in ("webm", "mkv"):
+        return None  # MediaRecorder WebM / MKV has no duration header; the provider's is checked (DD-05)
     import io
 
     from tinytag import TinyTag, TinyTagException
@@ -101,6 +167,8 @@ def audio_duration_seconds(data: bytes, ext: str) -> float | None:
     try:
         tag = TinyTag.get(file_obj=io.BytesIO(data), filename=f"upload.{ext}", tags=False)
     except (TinyTagException, ValueError, OSError, EOFError) as exc:
+        if ext in ("mp4", "mov"):
+            return None  # Fall back to provider duration check for complex video containers
         raise AppError("E-UPL-04", 400) from exc
     return float(tag.duration) if tag.duration else None
 

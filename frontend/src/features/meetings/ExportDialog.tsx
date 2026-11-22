@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Alert, Button, Checkbox } from '../../components/ui'
-import { exportChatText, exportMarkdown, exportMeeting } from '../../lib/api'
+import { exportChatText, exportMarkdown, exportMeeting, exportMeetingTasks } from '../../lib/api'
 import { saveFile } from '../../lib/download'
 import type { MeetingDetail } from '../../lib/types'
 import { NotesTab } from './NotesTab'
@@ -44,7 +44,21 @@ export function ExportDialog({ meeting, onClose }: { meeting: MeetingDetail; onC
     mutationFn: async () => navigator.clipboard.writeText(await exportChatText(meeting.id, includeUnconfirmed)),
     onSuccess: () => flash('Chat text copied to the clipboard'),
   })
-  const error = pdf.error ?? md.error ?? copyMd.error ?? copyChat.error
+  const copyGithub = useMutation({
+    mutationFn: async () => {
+      const resp = await exportMeetingTasks(meeting.id, 'github')
+      await navigator.clipboard.writeText(resp.raw_markdown)
+    },
+    onSuccess: () => flash('GitHub issue markdown copied to clipboard'),
+  })
+  const copyLinear = useMutation({
+    mutationFn: async () => {
+      const resp = await exportMeetingTasks(meeting.id, 'linear')
+      await navigator.clipboard.writeText(resp.raw_markdown)
+    },
+    onSuccess: () => flash('Linear issue markdown copied to clipboard'),
+  })
+  const error = pdf.error ?? md.error ?? copyMd.error ?? copyChat.error ?? copyGithub.error ?? copyLinear.error
   const preview: MeetingDetail = includeUnconfirmed
     ? meeting
     : {
@@ -88,6 +102,12 @@ export function ExportDialog({ meeting, onClose }: { meeting: MeetingDetail; onC
             </Button>
             <Button variant="secondary" onClick={() => copyChat.mutate()} disabled={copyChat.isPending}>
               <span aria-hidden="true">⧉</span> Copy for chat
+            </Button>
+            <Button variant="secondary" onClick={() => copyGithub.mutate()} disabled={copyGithub.isPending}>
+              <span aria-hidden="true">🐙</span> Copy GitHub Issues
+            </Button>
+            <Button variant="secondary" onClick={() => copyLinear.mutate()} disabled={copyLinear.isPending}>
+              <span aria-hidden="true">▲</span> Copy Linear Issues
             </Button>
           </div>
           <span role="status" aria-live="polite" className="text-sm text-slate-700">
