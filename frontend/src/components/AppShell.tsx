@@ -14,7 +14,7 @@ type Item = { to: string; label: string; short?: string; icon: LucideIcon; end?:
 const NAV: Item[] = [
   { to: '/', label: 'Dashboard', short: 'Home', icon: LayoutDashboard, end: true, mobile: true },
   { to: '/meetings', label: 'Meetings', icon: FileText, mobile: true },
-  { to: '/tasks', label: 'My Tasks', icon: ListChecks, mobile: true },
+  { to: '/tasks', label: 'My Tasks', short: 'Tasks', icon: ListChecks, mobile: true },
   { to: '/ask', label: 'Ask', icon: MessageCircleQuestionMark, mobile: true },
   { to: '/workspaces', label: 'Workspaces', icon: Users, mobile: false },
 ]
@@ -25,7 +25,7 @@ const MORE: { to: string; label: string; icon: LucideIcon }[] = [
 ]
 
 const itemBase =
-  'flex items-center rounded-md text-small font-medium transition-colors duration-(--mw-duration-fade) aria-[current=page]:text-text'
+  'flex items-center rounded-md font-medium transition-colors duration-(--mw-duration-fade) aria-[current=page]:text-text'
 
 export function AppShell() {
   const { session, signOut } = useAuth()
@@ -92,7 +92,7 @@ export function AppShell() {
             className={cx(
               itemBase,
               !item.mobile && 'hidden md:flex',
-              'min-h-14 flex-col justify-center gap-0.5 px-1 text-caption text-muted aria-[current=page]:text-accent',
+              'min-h-14 flex-col justify-center gap-0.5 px-0.5 text-caption tracking-normal text-muted aria-[current=page]:text-accent',
               'md:min-h-11 md:flex-row md:justify-start md:gap-3 md:px-3 md:text-small md:hover:bg-sunken md:aria-[current=page]:bg-surface md:aria-[current=page]:text-text md:aria-[current=page]:shadow-1',
             )}
           >
@@ -126,7 +126,7 @@ export function AppShell() {
           to="/settings"
           className={cx(
             itemBase,
-            'hidden min-h-11 gap-3 px-3 text-muted hover:bg-sunken md:flex md:aria-[current=page]:bg-surface md:aria-[current=page]:shadow-1',
+            'hidden min-h-11 gap-3 px-3 text-small text-muted hover:bg-sunken md:flex md:aria-[current=page]:bg-surface md:aria-[current=page]:shadow-1',
           )}
         >
           <Icon as={Settings} />
