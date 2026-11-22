@@ -4,7 +4,26 @@ import { useRef, useState, type DragEvent } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { Link, useNavigate } from 'react-router'
 import { z } from 'zod'
-import { Alert, Button, Checkbox, TextField } from '../../components/ui'
+import { CircleAlert, CircleCheck, FileText, Upload } from 'lucide-react'
+import {
+  Alert,
+  Button,
+  buttonClasses,
+  Card,
+  Checkbox,
+  cx,
+  Icon,
+  Notice,
+  Page,
+  PageHeader,
+  Progress,
+  RequirementHint,
+  SectionHeader,
+  SegmentedControl,
+  SelectField,
+  TextArea,
+  TextField,
+} from '../../components/ui'
 import { ApiError, createMeeting, getHealth, listWorkspaces } from '../../lib/api'
 import { addDays, isoDate } from '../../lib/dates'
 import {
@@ -84,6 +103,7 @@ export function NewMeetingPage() {
     defaultValues: { title: '', meetingDate: isoDate(new Date()), participants: [], terms: '', text: '' },
   })
   const text = useWatch({ control, name: 'text' }) ?? ''
+  const [titleValue, consentValue] = useWatch({ control, name: ['title', 'consent'] })
 
   const upload = useMutation({
     mutationFn: (values: FormValues) =>
@@ -169,38 +189,48 @@ export function NewMeetingPage() {
       : `TXT, DOCX, VTT, SRT up to ${LIMITS.transcriptMb} MB`
   const serverError = upload.error instanceof ApiError ? upload.error.message : upload.error ? String(upload.error) : null
 
+  const missing = [
+    ...(!titleValue?.trim() ? ['add a title'] : []),
+    ...(!hasInput ? [source === 'pasted_text' ? 'paste the transcript' : 'choose a file or record'] : []),
+    ...(!consentValue ? ['confirm that everyone agreed to be recorded'] : []),
+  ]
+
   return (
-    <section aria-labelledby="new-title" className="max-w-2xl">
-      <h1 id="new-title" className="text-title font-semibold">
-        New meeting
-      </h1>
-      <form onSubmit={handleSubmit((v) => upload.mutate(v))} noValidate className="mt-6 space-y-5">
+    <Page width="reading" labelledBy="new-title">
+      <PageHeader
+        id="new-title"
+        title="New meeting"
+        back={{ to: '/meetings', label: 'Meetings' }}
+        description="Upload a recording or a transcript, paste text, or record in the browser."
+      />
+      <form onSubmit={handleSubmit((v) => upload.mutate(v))} noValidate className="space-y-6">
         {serverError && <Alert kind="error">{serverError}</Alert>}
-        <TextField
-          label="Title"
-          placeholder="Sprint planning – week 3"
-          maxLength={120}
-          error={errors.title?.message}
-          {...register('title')}
-        />
-        <TextField
-          label="Meeting date"
-          type="date"
-          max={isoDate(addDays(new Date(), 1))}
-          error={errors.meetingDate?.message}
-          {...register('meetingDate')}
-        />
-        {(workspaces.data?.length ?? 0) > 0 && (
-          <div>
-            <label htmlFor="meeting-space" className="block text-small font-medium text-text">
-              Space
-            </label>
-            <select
+
+        <Card as="section" aria-labelledby="details-title" className="space-y-5">
+          <SectionHeader id="details-title" title="Details" size="heading" />
+          <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_12rem]">
+            <TextField
+              label="Title"
+              placeholder="Sprint planning – week 3"
+              maxLength={120}
+              error={errors.title?.message}
+              {...register('title')}
+            />
+            <TextField
+              label="Meeting date"
+              type="date"
+              max={isoDate(addDays(new Date(), 1))}
+              error={errors.meetingDate?.message}
+              {...register('meetingDate')}
+            />
+          </div>
+          {(workspaces.data?.length ?? 0) > 0 && (
+            <SelectField
               id="meeting-space"
+              label="Space"
               value={space}
               onChange={(e) => setSpace(e.target.value)}
-              aria-describedby="meeting-space-hint"
-              className="mt-1 block w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-small"
+              hint="Workspace members can read the meeting; only you can edit it."
             >
               <option value="">Personal (only you)</option>
               {workspaces.data!.map((w) => (
@@ -208,178 +238,144 @@ export function NewMeetingPage() {
                   {w.name} (workspace)
                 </option>
               ))}
-            </select>
-            <p id="meeting-space-hint" className="mt-1 text-caption text-muted">
-              Workspace members can read the meeting; only you can edit it.
-            </p>
-          </div>
-        )}
-        <div>
-          <label htmlFor="meeting-template" className="block text-small font-medium text-text">
-            Meeting Template
-          </label>
-          <select
+            </SelectField>
+          )}
+          <SelectField
             id="meeting-template"
+            label="Meeting template"
             value={template}
             onChange={(e) => setTemplate(e.target.value)}
-            aria-describedby="meeting-template-hint"
-            className="mt-1 block w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-small"
+            hint={TEMPLATES.find((t) => t.value === template)?.desc}
           >
             {TEMPLATES.map((t) => (
               <option key={t.value} value={t.value}>
                 {t.label}
               </option>
             ))}
-          </select>
-          <p id="meeting-template-hint" className="mt-1 text-caption text-muted">
-            {TEMPLATES.find((t) => t.value === template)?.desc}
-          </p>
-        </div>
+          </SelectField>
+          <Controller
+            control={control}
+            name="participants"
+            render={({ field }) => <ParticipantsInput value={field.value} onChange={field.onChange} />}
+          />
+        </Card>
 
-        <Controller
-          control={control}
-          name="participants"
-          render={({ field }) => <ParticipantsInput value={field.value} onChange={field.onChange} />}
-        />
+        <Card as="section" aria-labelledby="source-title" className="space-y-5">
+          <SectionHeader id="source-title" title="Recording or transcript" size="heading" />
+          <SegmentedControl
+            legend="Input type"
+            name="source"
+            value={source}
+            onChange={(v) => switchSource(v)}
+            options={SOURCES.map((x) => ({ value: x.value, label: x.label }))}
+          />
 
-        <fieldset>
-          <legend className="text-small font-medium text-text">Input type</legend>
-          <div className="mt-1 inline-flex rounded-md border border-border-strong bg-surface p-1" role="radiogroup">
-            {SOURCES.map((s) => (
-              <label
-                key={s.value}
-                className={`cursor-pointer rounded-sm px-3 py-1.5 text-small has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent ${
-                  source === s.value ? 'bg-accent text-on-accent' : 'text-text hover:bg-sunken'
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="source"
-                  value={s.value}
-                  checked={source === s.value}
-                  onChange={() => switchSource(s.value)}
-                  className="sr-only"
-                />
-                {s.label}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-
-        {source === 'pasted_text' ? (
-          <div>
-            <label htmlFor="paste" className="block text-small font-medium text-text">
-              Transcript text
-            </label>
-            <textarea
-              id="paste"
+          {source === 'pasted_text' ? (
+            <TextArea
+              label="Transcript text"
               rows={10}
-              aria-describedby="paste-hint"
-              aria-invalid={errors.text ? true : undefined}
+              className="[&_textarea]:font-mono [&_textarea]:text-small"
               placeholder={'Priya: Let’s start.\nRavi: I’ll send the API spec by Friday.'}
-              className="mt-1 block w-full rounded-md border border-border-strong bg-surface px-3 py-2 font-mono text-small"
+              hint={`One line per speaker turn, optionally starting with “Name:”. Up to ${LIMITS.transcriptChars.toLocaleString('en-IN')} characters.`}
+              error={errors.text?.message}
               {...register('text')}
             />
-            <p id="paste-hint" className="mt-1 text-caption text-muted">
-              One line per speaker turn, optionally starting with “Name:”. Up to{' '}
-              {LIMITS.transcriptChars.toLocaleString('en-IN')} characters.
-            </p>
-            {errors.text && <p className="mt-1 text-small text-danger">⚠ {errors.text.message}</p>}
-          </div>
-        ) : (
-          <div>
-            <div
-              onDragOver={(e) => {
-                e.preventDefault()
-                setDragging(true)
-              }}
-              onDragLeave={() => setDragging(false)}
-              onDrop={onDrop}
-              className={`rounded-lg border-2 border-dashed p-6 text-center ${
-                dragging ? 'border-accent bg-accent/10' : 'border-border-strong bg-surface'
-              }`}
-            >
-              <p className="text-small text-text">Drag and drop a file here, or</p>
-              <label className="mt-2 inline-block cursor-pointer rounded-md border border-border-strong bg-surface px-4 py-2 text-small font-medium hover:bg-sunken has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent">
-                Browse files
-                <input
-                  ref={fileInput}
-                  type="file"
-                  accept={accept}
-                  className="sr-only"
-                  aria-describedby="file-limits"
-                  onChange={(e) => void chooseFile(e.target.files?.[0] ?? null)}
-                />
-              </label>
-              <p id="file-limits" className="mt-2 text-caption text-muted">
-                {limitsText}
-              </p>
-              {file && (
-                <p className="mt-3 text-small text-text" role="status">
-                  <span aria-hidden="true">✓ </span>Selected: {file.name}
+          ) : (
+            <div className="space-y-3">
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault()
+                  setDragging(true)
+                }}
+                onDragLeave={() => setDragging(false)}
+                onDrop={onDrop}
+                className={cx(
+                  'rounded-lg border-2 border-dashed px-4 py-8 text-center transition-colors duration-(--mw-duration-fade)',
+                  dragging ? 'border-accent bg-accent/10' : 'border-border-strong',
+                )}
+              >
+                <span className="mx-auto flex size-11 items-center justify-center rounded-full bg-sunken text-muted">
+                  <Icon as={source === 'transcript_file' ? FileText : Upload} />
+                </span>
+                <p className="mt-3 text-small text-text">Drag and drop a file here, or</p>
+                <label className={buttonClasses('secondary', 'md', 'mt-2 cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent')}>
+                  Browse files
+                  <input
+                    ref={fileInput}
+                    type="file"
+                    accept={accept}
+                    className="sr-only"
+                    aria-describedby="file-limits"
+                    onChange={(e) => void chooseFile(e.target.files?.[0] ?? null)}
+                  />
+                </label>
+                <p id="file-limits" className="mt-2 text-caption text-muted">
+                  {limitsText}
+                </p>
+                {file && (
+                  <p className="mt-3 inline-flex max-w-full items-center gap-1.5 text-small font-medium text-success" role="status">
+                    <Icon as={CircleCheck} size="sm" />
+                    <span className="[overflow-wrap:anywhere]">Selected: {file.name}</span>
+                  </p>
+                )}
+              </div>
+              {fileError && (
+                <p className="flex items-start gap-1.5 text-small text-danger" role="alert">
+                  <Icon as={CircleAlert} size="sm" className="mt-0.5" />
+                  <span>{fileError}</span>
                 </p>
               )}
+              {source === 'audio' && <Recorder onRecorded={(f) => void chooseFile(f)} />}
             </div>
-            {fileError && (
-              <p className="mt-2 text-small text-danger" role="alert">
-                <span aria-hidden="true">⚠ </span>
-                {fileError}
-              </p>
-            )}
-            {source === 'audio' && (
-              <div className="mt-3">
-                <Recorder onRecorded={(f) => void chooseFile(f)} />
-              </div>
-            )}
-          </div>
-        )}
+          )}
 
-        {(source === 'audio' || source === 'video') && (
-          <div>
-            <label htmlFor="terms" className="block text-small font-medium text-text">
-              Names and terms (optional)
-            </label>
-            <textarea
+          {(source === 'audio' || source === 'video') && (
+            <TextArea
               id="terms"
+              label="Names and terms"
+              labelSuffix="(optional)"
               rows={3}
-              aria-describedby="terms-hint"
-              aria-invalid={errors.terms ? true : undefined}
               placeholder={'Supabase, FastAPI\nAnita Menon'}
-              className="mt-1 block w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-small"
+              hint={`${TERMS_HELP} One per line or separated by commas.`}
+              error={errors.terms?.message}
               {...register('terms')}
             />
-            <p id="terms-hint" className="mt-1 text-caption text-muted">
-              {TERMS_HELP} One per line or separated by commas.
-            </p>
-            {errors.terms && <p className="mt-1 text-small text-danger">⚠ {errors.terms.message}</p>}
-          </div>
-        )}
+          )}
+        </Card>
 
-        <Alert kind="info">
-          {health.data?.llm_tier === 'free' ? PROVIDER_NOTICE_FREE : PROVIDER_NOTICE}{' '}
-          <Link to="/privacy" target="_blank" rel="noopener noreferrer" className="underline">
-            Privacy Notice
-          </Link>
-        </Alert>
+        <section aria-label="Consent" className="space-y-2">
+          <Notice quiet>
+            {health.data?.llm_tier === 'free' ? PROVIDER_NOTICE_FREE : PROVIDER_NOTICE}{' '}
+            <Link to="/privacy" target="_blank" rel="noopener noreferrer" className="font-medium text-accent underline underline-offset-2">
+              Privacy Notice
+            </Link>
+          </Notice>
+          <Checkbox label={CONSENT_LABEL} error={errors.consent?.message} {...register('consent')} />
+        </section>
 
-        <Checkbox label={CONSENT_LABEL} error={errors.consent?.message} {...register('consent')} />
-
-        {progress !== null && (
-          <div>
-            <div className="flex justify-between text-small text-text">
-              <span>Uploading…</span>
-              <span>{progress}%</span>
+        <div className="space-y-3 border-t border-border pt-5">
+          {progress !== null && (
+            <div>
+              <div className="mb-1.5 flex justify-between text-small text-text">
+                <span>Uploading…</span>
+                <span className="tabular-nums">{progress}%</span>
+              </div>
+              <Progress value={progress} label="Upload progress" />
             </div>
-            <progress className="mt-1 h-2 w-full accent-accent" value={progress} max={100} aria-label="Upload progress">
-              {progress}%
-            </progress>
-          </div>
-        )}
-
-        <Button type="submit" disabled={!canSubmit}>
-          {upload.isPending ? 'Uploading…' : 'Upload and process'}
-        </Button>
+          )}
+          <Button
+            type="submit"
+            icon={upload.isPending ? undefined : Upload}
+            loading={upload.isPending}
+            disabled={!canSubmit}
+            aria-describedby={!canSubmit && !upload.isPending ? 'new-missing' : undefined}
+            className="w-full sm:w-auto"
+          >
+            {upload.isPending ? 'Uploading…' : 'Upload and process'}
+          </Button>
+          {!upload.isPending && <RequirementHint id="new-missing" missing={missing} className="mt-0" />}
+        </div>
       </form>
-    </section>
+    </Page>
   )
 }

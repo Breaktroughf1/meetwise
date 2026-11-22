@@ -1,3 +1,4 @@
+import { Mic, Square } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Alert, Button } from '../../components/ui'
 import { LIMITS } from '../../lib/messages'
@@ -65,20 +66,21 @@ export function Recorder({ onRecorded }: { onRecorded: (file: File) => void }) {
   }
 
   return (
-    <div className="rounded-md border border-border bg-sunken p-3">
+    <div className="rounded-md bg-sunken p-3">
       {state === 'recording' ? (
         <div className="flex flex-wrap items-center gap-3">
           <span role="status" aria-live="polite" className="inline-flex items-center gap-2 text-small font-medium text-danger">
-            <span aria-hidden="true">●</span> Recording {mmss(elapsed * 1000)}
+            <span aria-hidden="true" className="size-2.5 rounded-full bg-danger motion-safe:animate-pulse" />
+            Recording <span className="tabular-nums">{mmss(elapsed * 1000)}</span>
           </span>
-          <Button variant="secondary" onClick={() => recorder.current?.stop()}>
+          <Button variant="secondary" icon={Square} onClick={() => recorder.current?.stop()}>
             Stop recording
           </Button>
         </div>
       ) : (
         <div className="flex flex-wrap items-center gap-3">
-          <Button variant="secondary" onClick={() => void start()}>
-            <span aria-hidden="true">🎙</span> Record in the browser
+          <Button variant="secondary" icon={Mic} onClick={() => void start()}>
+            Record in the browser
           </Button>
           <span className="text-caption text-muted">{RECORDING_HINT}</span>
         </div>
