@@ -56,11 +56,11 @@ const SOURCES: { value: Source; label: string }[] = [
 ]
 
 export const TEMPLATES: { value: string; label: string; desc: string }[] = [
-  { value: 'general', label: 'General Meeting', desc: 'Standard executive summary, decisions, and action items.' },
-  { value: 'sprint_planning', label: 'Sprint Planning & Agile Review', desc: 'Sprint goals, user story commitments, dependencies, and blockers.' },
-  { value: 'sales_bant', label: 'Sales Discovery & Demo (BANT)', desc: 'Budget, Authority, Need, Timeline, competitor notes, and follow-ups.' },
-  { value: 'one_on_one', label: '1-on-1 Career & Check-in', desc: 'Performance feedback, morale, growth goals, and mutual commitments.' },
-  { value: 'executive_brief', label: 'Executive & Board Briefing', desc: 'Strategic governance, ROI metrics, headcount, and business risks.' },
+  { value: 'general', label: 'General meeting', desc: 'Summary, decisions and action items.' },
+  { value: 'sprint_planning', label: 'Sprint planning or review', desc: 'Sprint goals, committed stories, dependencies and blockers.' },
+  { value: 'sales_bant', label: 'Sales discovery or demo', desc: 'Budget, authority, need, timeline, competitors and follow-ups.' },
+  { value: 'one_on_one', label: 'One-to-one', desc: 'Feedback, morale, growth goals and commitments on both sides.' },
+  { value: 'executive_brief', label: 'Executive or board briefing', desc: 'Strategy, governance, ROI, headcount and business risks.' },
 ]
 
 const schema = z.object({
