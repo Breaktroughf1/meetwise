@@ -1,48 +1,62 @@
+import { CalendarDays, Clock, ListChecks, Trash } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { StatusBadge } from '../../components/badges'
-import { Alert, Button } from '../../components/ui'
+import { Alert, Icon, IconButton } from '../../components/ui'
 import { duration, formatDate } from '../../lib/dates'
 import type { MeetingSummary } from '../../lib/types'
 import { DELETE_BODY, useDeleteMeeting } from './useDeleteMeeting'
 
 /** HIS-03 snippet: hits arrive wrapped in ⟦ ⟧ and are shown as <mark>; all text stays plain. */
 export function Snippet({ text }: { text: string }) {
-  const parts = text.split(/(\u27e6[^\u27e7]*\u27e7)/)
+  const parts = text.split(/(⟦[^⟧]*⟧)/)
   return (
-    <p className="mt-1 text-small text-text">
+    <p className="mt-2 border-l-2 border-evidence pl-3 text-small text-text">
       <span className="sr-only">Match: </span>
       {parts.map((part, i) =>
-        part.startsWith('\u27e6') && part.endsWith('\u27e7') ? (
-          <mark key={i} className="rounded-sm bg-warning-bg px-0.5">
+        part.startsWith('⟦') && part.endsWith('⟧') ? (
+          <mark key={i} className="rounded-sm bg-evidence/15 px-0.5 font-medium text-text">
             {part.slice(1, -1)}
           </mark>
         ) : (
-          <span key={i}>{part.replace(/[\u27e6\u27e7]/g, '')}</span>
+          <span key={i}>{part.replace(/[⟦⟧]/g, '')}</span>
         ),
       )}
     </p>
   )
 }
 
+/** Meeting rows: the title is the link (whole row is a generous target); delete is a separate control. */
 export function MeetingsList({ meetings, allowDelete = true }: { meetings: MeetingSummary[]; allowDelete?: boolean }) {
   const [pending, setPending] = useState<MeetingSummary | null>(null)
   const remove = useDeleteMeeting(() => setPending(null))
   return (
     <>
       {remove.error && <Alert kind="error">{(remove.error as Error).message}</Alert>}
-      <ul className="divide-y divide-border rounded-lg border border-border bg-surface">
+      <ul className="divide-y divide-border overflow-hidden rounded-lg bg-surface shadow-1">
         {meetings.map((m) => (
-          <li key={m.id} className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
-              <Link to={`/meetings/${m.id}`} className="font-medium text-text hover:underline">
+          <li key={m.id} className="relative flex items-start gap-3 px-4 py-3.5 transition-colors hover:bg-sunken/60 sm:px-5">
+            <div className="min-w-0 flex-1">
+              <Link
+                to={`/meetings/${m.id}`}
+                className="font-medium text-text [overflow-wrap:anywhere] after:absolute after:inset-0 after:content-[''] hover:underline"
+              >
                 {m.title}
               </Link>
               <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-muted">
-                <span>{formatDate(m.meeting_date)}</span>
-                <span>Duration {duration(m.duration_seconds)}</span>
-                <span>
+                <span className="inline-flex items-center gap-1 tabular-nums">
+                  <Icon as={CalendarDays} size="sm" />
+                  {formatDate(m.meeting_date)}
+                </span>
+                {m.duration_seconds ? (
+                  <span className="inline-flex items-center gap-1 tabular-nums">
+                    <Icon as={Clock} size="sm" />
+                    {duration(m.duration_seconds)}
+                  </span>
+                ) : null}
+                <span className="inline-flex items-center gap-1">
+                  <Icon as={ListChecks} size="sm" />
                   {m.open_tasks} open {m.open_tasks === 1 ? 'task' : 'tasks'}
                 </span>
                 <StatusBadge status={m.status} />
@@ -50,9 +64,13 @@ export function MeetingsList({ meetings, allowDelete = true }: { meetings: Meeti
               {m.snippet && <Snippet text={m.snippet} />}
             </div>
             {allowDelete && (
-              <Button variant="ghost" onClick={() => setPending(m)} aria-label={`Delete ${m.title}`}>
-                Delete
-              </Button>
+              <IconButton
+                label={`Delete ${m.title}`}
+                icon={Trash}
+                variant="ghost"
+                onClick={() => setPending(m)}
+                className="relative z-[1] -my-1.5 -mr-2 text-muted hover:text-danger"
+              />
             )}
           </li>
         ))}
