@@ -1,3 +1,4 @@
+import { PublicLayout } from '../components/ui'
 import { useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
@@ -35,8 +36,9 @@ export function PrivacyPage() {
   const health = useQuery({ queryKey: ['health'], queryFn: getHealth, staleTime: 5 * 60_000 })
   const notice = health.data?.llm_tier === 'free' ? PROVIDER_NOTICE_FREE : PROVIDER_NOTICE
   return (
-    <main className="mx-auto max-w-2xl p-6">
-      <h1 className="text-title font-semibold">Privacy Notice</h1>
+    <PublicLayout>
+      <article className="max-w-[68ch]">
+      <h1 className="text-display font-semibold">Privacy Notice</h1>
       <p className="mt-1 text-small text-muted">Version {PRIVACY_NOTICE_VERSION} (draft, to be reviewed before launch)</p>
       <div className="mt-2 text-small leading-6 text-text">
         <Part title="What we collect">
@@ -105,6 +107,7 @@ export function PrivacyPage() {
           .
         </p>
       </div>
-    </main>
+      </article>
+    </PublicLayout>
   )
 }

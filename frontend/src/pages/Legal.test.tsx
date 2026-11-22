@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
 import App from '../App'
 import { renderApp } from '../test/render'
@@ -23,7 +23,8 @@ test('privacy notice covers the DPDP duties and links to the terms (PRV-04)', as
     expect(screen.getByRole('heading', { name: h })).toBeInTheDocument()
   }
   expect(screen.getByText(/will be published here before launch/)).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'Terms of use' })).toHaveAttribute('href', '/terms')
+  const article = screen.getByRole('article')
+  expect(within(article).getByRole('link', { name: 'Terms of use' })).toHaveAttribute('href', '/terms')
 })
 
 test('terms of use page', async () => {

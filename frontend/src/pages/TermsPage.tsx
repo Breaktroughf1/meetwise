@@ -1,11 +1,13 @@
+import { PublicLayout } from '../components/ui'
 import { Link } from 'react-router'
 import { GrievanceContact } from './PrivacyPage'
 
 /** PRV-04: terms of use (draft; the owner's legal review and governing details are needed). */
 export function TermsPage() {
   return (
-    <main className="mx-auto max-w-2xl p-6">
-      <h1 className="text-title font-semibold">Terms of use</h1>
+    <PublicLayout>
+      <article className="max-w-[68ch]">
+      <h1 className="text-display font-semibold">Terms of use</h1>
       <p className="mt-1 text-small text-muted">Draft, to be reviewed before launch</p>
       <div className="mt-4 space-y-4 text-small leading-6 text-text">
         <p>
@@ -45,6 +47,7 @@ export function TermsPage() {
         <h2 className="text-heading font-semibold text-text">Contact</h2>
         <GrievanceContact />
       </div>
-    </main>
+      </article>
+    </PublicLayout>
   )
 }

@@ -20,6 +20,7 @@ export function Notice({
   children,
   action,
   quiet = false,
+  role,
   className,
 }: {
   tone?: NoticeTone
@@ -28,12 +29,14 @@ export function Notice({
   action?: ReactNode
   /** Quiet: no box, just icon and muted text (for persistent hints like the AI note). */
   quiet?: boolean
+  /** Override the live-region role, e.g. "note" for a static disclaimer. */
+  role?: 'note' | 'status' | 'alert'
   className?: string
 }) {
   const t = TONE[tone]
   return (
     <div
-      role={tone === 'danger' ? 'alert' : 'status'}
+      role={role ?? (tone === 'danger' ? 'alert' : 'status')}
       className={cx(
         'flex items-start gap-2.5 text-small',
         quiet ? 'text-muted' : cx('rounded-md px-3.5 py-3', t.box),
