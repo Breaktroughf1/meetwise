@@ -1,6 +1,7 @@
+import { CircleCheck, ShieldCheck } from 'lucide-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
-import { Alert, Button, TextField } from '../../components/ui'
+import { Alert, Button, Icon, TextField } from '../../components/ui'
 import { message } from '../../lib/messages'
 import { supabase } from '../../lib/supabase'
 
@@ -83,7 +84,7 @@ export function TwoStepSection() {
   }
 
   return (
-    <section aria-labelledby="mfa-title" className="rounded-lg border border-border bg-surface p-5">
+    <section aria-labelledby="mfa-title" className="rounded-lg bg-surface p-5 shadow-1 sm:p-6">
       <h2 id="mfa-title" className="text-heading font-semibold">
         Two-step verification
       </h2>
@@ -99,7 +100,7 @@ export function TwoStepSection() {
         ) : verified ? (
           <>
             <p className="text-small">
-              <span aria-hidden="true">✓ </span>Status: <strong>On</strong>
+              <Icon as={CircleCheck} size="sm" className="mr-1 inline align-[-3px] text-success" />Status: <strong>On</strong>
             </p>
             <Button variant="secondary" disabled={busy} onClick={() => void turnOff()}>
               Turn off two-step verification
@@ -133,7 +134,7 @@ export function TwoStepSection() {
         ) : (
           <>
             <p className="text-small">Status: Off</p>
-            <Button disabled={busy} onClick={() => void start()}>
+            <Button variant="secondary" icon={ShieldCheck} loading={busy} onClick={() => void start()}>
               Set up two-step verification
             </Button>
           </>

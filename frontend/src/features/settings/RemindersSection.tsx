@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Alert, Checkbox } from '../../components/ui'
+import { Alert, Checkbox, SuccessText } from '../../components/ui'
 import { updateReminders, type Profile } from '../../lib/api'
 
 /** ENG-01: daily email at 08:00 IST listing tasks due today or overdue. */
@@ -15,7 +15,7 @@ export function RemindersSection({ profile }: { profile: Profile }) {
     },
   })
   return (
-    <section aria-labelledby="reminders-title" className="rounded-lg border border-border bg-surface p-5">
+    <section aria-labelledby="reminders-title" className="rounded-lg bg-surface p-5 shadow-1 sm:p-6">
       <h2 id="reminders-title" className="text-heading font-semibold">
         Email reminders
       </h2>
@@ -31,9 +31,7 @@ export function RemindersSection({ profile }: { profile: Profile }) {
         />
       </div>
       {saved && (
-        <p role="status" className="mt-2 text-small text-success">
-          <span aria-hidden="true">✓ </span>Saved
-        </p>
+        <SuccessText className="mt-3">Saved</SuccessText>
       )}
       {save.error && <Alert kind="error">{(save.error as Error).message}</Alert>}
     </section>
