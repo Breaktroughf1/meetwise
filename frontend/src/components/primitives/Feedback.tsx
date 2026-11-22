@@ -8,12 +8,15 @@ import { Icon } from './Icon'
 export function EmptyState({
   icon,
   title,
+  titleAs: Title = 'p',
   children,
   action,
   className,
 }: {
   icon?: LucideIcon
   title: ReactNode
+  /** Use a heading element when the empty state is the page's main content. */
+  titleAs?: 'p' | 'h1' | 'h2' | 'h3'
   children?: ReactNode
   action?: ReactNode
   className?: string
@@ -25,7 +28,7 @@ export function EmptyState({
           <Icon as={icon} />
         </span>
       )}
-      <p className="text-heading font-semibold text-text">{title}</p>
+      <Title className="text-heading font-semibold text-text">{title}</Title>
       {children && <div className="mx-auto mt-1 max-w-prose text-small text-muted">{children}</div>}
       {action && <div className="mt-5 flex justify-center">{action}</div>}
     </div>

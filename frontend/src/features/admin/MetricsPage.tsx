@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Spinner } from '../../components/Spinner'
-import { Alert } from '../../components/ui'
+import { Alert, LoadingRegion, Page, PageHeader, SelectField, Skeleton } from '../../components/ui'
 import { ApiError, getMetrics, type Metrics } from '../../lib/api'
 import { NotFoundPage } from '../../pages/NotFoundPage'
 
@@ -9,7 +8,7 @@ const RANGES = [7, 30, 90, 180] as const
 
 function Tile({ label, value, detail }: { label: string; value: string; detail?: string }) {
   return (
-    <div className="rounded-lg border border-border bg-surface p-4">
+    <div className="rounded-lg bg-surface p-4 shadow-1">
       <p className="text-small text-muted">{label}</p>
       <p className="mt-1 text-display font-semibold tabular-nums">{value}</p>
       {detail && <p className="mt-1 text-caption text-muted">{detail}</p>}
@@ -20,7 +19,7 @@ function Tile({ label, value, detail }: { label: string; value: string; detail?:
 function Counts({ title, rows }: { title: string; rows: Record<string, number> }) {
   const entries = Object.entries(rows).sort((x, y) => y[1] - x[1])
   return (
-    <section className="rounded-lg border border-border bg-surface p-4">
+    <section className="rounded-lg bg-surface p-4 shadow-1">
       <h2 className="text-body font-semibold">{title}</h2>
       {entries.length === 0 ? (
         <p className="mt-2 text-small text-muted">No data yet.</p>
@@ -68,7 +67,8 @@ function Dashboard({ m }: { m: Metrics }) {
 
       <section className="overflow-x-auto rounded-lg border border-border bg-surface p-4">
         <h2 className="text-body font-semibold">By week</h2>
-        <table className="mt-2 w-full min-w-[40rem] text-small">
+        <p className="mt-1 text-caption text-muted md:hidden">Scroll sideways to see every column.</p>
+        <table className="mt-2 w-full min-w-160 text-small">
           <thead>
             <tr className="text-left text-muted">
               <th scope="col" className="py-1 font-medium">Week of</th>
@@ -132,18 +132,15 @@ export function MetricsPage() {
   })
   if (error instanceof ApiError && error.status === 404) return <NotFoundPage />
   return (
-    <section aria-labelledby="metrics-title" className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 id="metrics-title" className="text-title font-semibold">
-            Metrics
-          </h1>
-          <p className="text-small text-muted">Counts only, from events without meeting content.</p>
-        </div>
-        <label className="text-small text-text">
-          Period{' '}
-          <select
-            className="ml-1 rounded-md border border-border-strong bg-surface px-2 py-1"
+    <Page width="wide" labelledBy="metrics-title" className="space-y-6">
+      <PageHeader
+        id="metrics-title"
+        title="Metrics"
+        description="Counts only, from events without meeting content."
+        actions={
+          <SelectField
+            label="Period"
+            className="w-44"
             value={days}
             onChange={(e) => setDays(Number(e.target.value) as (typeof RANGES)[number])}
           >
@@ -152,14 +149,23 @@ export function MetricsPage() {
                 Last {d} days
               </option>
             ))}
-          </select>
-        </label>
-      </div>
-      {isLoading && <Spinner label="Loading metrics" />}
+          </SelectField>
+        }
+      />
+      {isLoading && (
+        <LoadingRegion label="Loading metrics" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="rounded-lg bg-surface p-4 shadow-1">
+              <Skeleton className="h-4 w-24" />
+              <Skeleton className="mt-3 h-8 w-16" />
+            </div>
+          ))}
+        </LoadingRegion>
+      )}
       {error && !(error instanceof ApiError && error.status === 404) && (
         <Alert kind="error">{(error as Error).message}</Alert>
       )}
       {data && <Dashboard m={data} />}
-    </section>
+    </Page>
   )
 }
