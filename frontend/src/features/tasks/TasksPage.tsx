@@ -1,9 +1,9 @@
+import { ChevronDown, FileText, ListChecks, X } from 'lucide-react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { NeedsReviewChip, NotSpecified } from '../../components/badges'
-import { Spinner } from '../../components/Spinner'
-import { Alert } from '../../components/ui'
+import { Alert, Button, controlClasses, cx, EmptyState, Icon, LoadingRegion, Page, PageHeader, SelectField, Skeleton, TextField } from '../../components/ui'
 import { listTasks, updateActionItem } from '../../lib/api'
 import type { TaskStatus } from '../../lib/types'
 import { useDebounced } from '../../lib/useDebounced'
@@ -65,106 +65,120 @@ export function TasksPage() {
     },
   })
 
+  const clearFilters = () => {
+    setOwner('')
+    setParams(new URLSearchParams(), { replace: true })
+  }
+  const filtered = status !== 'open' || due !== 'all' || Boolean(debouncedOwner)
+
   return (
-    <section aria-labelledby="tasks-title" className="space-y-4">
-      <h1 id="tasks-title" className="text-title font-semibold">
-        My Tasks
-      </h1>
-      <div className="flex flex-wrap items-end gap-3">
-        <div>
-          <label htmlFor="task-status" className="block text-small font-medium">
-            Status
-          </label>
-          <select id="task-status" value={status} onChange={(e) => setParam('status', e.target.value, 'open')} className="mt-1 rounded-md border border-border-strong bg-surface px-3 py-2 text-small">
-            {STATUS_FILTERS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="task-due" className="block text-small font-medium">
-            Due
-          </label>
-          <select id="task-due" value={due} onChange={(e) => setParam('due', e.target.value, 'all')} className="mt-1 rounded-md border border-border-strong bg-surface px-3 py-2 text-small">
-            {DUE_FILTERS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="min-w-40 flex-1">
-          <label htmlFor="task-owner" className="block text-small font-medium">
-            Owner
-          </label>
-          <input id="task-owner" type="search" value={owner} maxLength={100} onChange={(e) => setOwner(e.target.value)} className="mt-1 block w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-small" />
-        </div>
+    <Page labelledBy="tasks-title">
+      <PageHeader id="tasks-title" title="My Tasks" description="Action items from your meetings and the ones linked to you in workspaces." />
+      <div className="grid gap-3 sm:grid-cols-[12rem_12rem_minmax(0,1fr)] sm:items-end">
+        <SelectField id="task-status" label="Status" value={status} onChange={(e) => setParam('status', e.target.value, 'open')}>
+          {STATUS_FILTERS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </SelectField>
+        <SelectField id="task-due" label="Due" value={due} onChange={(e) => setParam('due', e.target.value, 'all')}>
+          {DUE_FILTERS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </SelectField>
+        <TextField id="task-owner" type="search" label="Owner" placeholder="Any owner" value={owner} maxLength={100} onChange={(e) => setOwner(e.target.value)} />
       </div>
 
-      {tasks.isLoading && <Spinner label="Loading tasks" />}
+      {tasks.isLoading && (
+        <LoadingRegion label="Loading tasks" className="space-y-px overflow-hidden rounded-lg bg-surface shadow-1">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="p-4">
+              <Skeleton className="h-4 w-2/3" />
+              <Skeleton className="mt-2 h-3 w-1/2" />
+            </div>
+          ))}
+        </LoadingRegion>
+      )}
       {tasks.error && <Alert kind="error">{(tasks.error as Error).message}</Alert>}
       {change.error && <Alert kind="error">{(change.error as Error).message}</Alert>}
       {tasks.data && (
-        <p className="text-small text-muted" role="status" aria-live="polite">
-          {tasks.data.items.length} {tasks.data.items.length === 1 ? 'task' : 'tasks'}
-        </p>
-      )}
-      {tasks.data && tasks.data.items.length === 0 && <p className="text-muted">No tasks match these filters.</p>}
-      {tasks.data && tasks.data.items.length > 0 && (
-        <div className="relative overflow-x-auto rounded-lg border border-border bg-surface">
-          <table className="w-full min-w-[720px] text-left text-small">
-            <thead className="border-b border-border text-caption uppercase tracking-wide text-muted">
-              <tr>
-                <th scope="col" className="px-4 py-2">Task</th>
-                <th scope="col" className="px-4 py-2">Meeting</th>
-                <th scope="col" className="px-4 py-2">Owner</th>
-                <th scope="col" className="px-4 py-2">Due</th>
-                <th scope="col" className="px-4 py-2">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {tasks.data.items.map((t) => (
-                <tr key={t.id} className="border-b border-border align-top">
-                  <td className="px-4 py-2">
-                    <span className="font-medium">{t.task_text}</span>
-                    {t.needs_review && !t.confirmed && (
-                      <span className="ml-2">
-                        <NeedsReviewChip />
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-4 py-2">
-                    <Link to={`/meetings/${t.meeting_id}`} className="text-accent underline">
-                      {t.meeting_title}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-2">{t.owner ?? <NotSpecified />}</td>
-                  <td className="px-4 py-2">
-                    <DueCell item={t} />
-                  </td>
-                  <td className="px-4 py-2">
-                    <select
-                      aria-label={`Status of ${t.task_text}`}
-                      value={t.status}
-                      disabled={change.isPending}
-                      onChange={(e) => change.mutate({ meetingId: t.meeting_id, id: t.id, status: e.target.value as TaskStatus })}
-                      className="rounded-md border border-border-strong bg-surface px-2 py-1 text-small"
-                    >
-                      {STATUSES.map((s) => (
-                        <option key={s.value} value={s.value}>
-                          {s.label}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-small text-muted" role="status" aria-live="polite">
+            {tasks.data.items.length} {tasks.data.items.length === 1 ? 'task' : 'tasks'}
+          </p>
+          {filtered && (
+            <Button variant="ghost" size="sm" icon={X} onClick={clearFilters}>
+              Clear filters
+            </Button>
+          )}
         </div>
       )}
-    </section>
+      {tasks.data && tasks.data.items.length === 0 && (
+        <EmptyState icon={ListChecks} title="No tasks match these filters.">
+          {filtered ? 'Try another status or due date, or clear the filters.' : 'Action items from your meetings appear here.'}
+        </EmptyState>
+      )}
+      {tasks.data && tasks.data.items.length > 0 && (
+        <ul className="divide-y divide-border overflow-hidden rounded-lg bg-surface shadow-1">
+          {tasks.data.items.map((t) => (
+            <li key={t.id} className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-start sm:justify-between sm:px-5">
+              <div className="min-w-0 flex-1">
+                <p className="font-medium [overflow-wrap:anywhere]">{t.task_text}</p>
+                <dl className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-small">
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <dt className="sr-only">Meeting</dt>
+                    <dd className="min-w-0">
+                      <Link to={`/meetings/${t.meeting_id}`} className="inline-flex max-w-full items-center gap-1 font-medium text-accent hover:underline">
+                        <Icon as={FileText} size="sm" />
+                        <span className="truncate" title={t.meeting_title}>
+                          {t.meeting_title}
+                        </span>
+                      </Link>
+                    </dd>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <dt className="text-muted">Owner</dt>
+                    <dd>{t.owner ?? <NotSpecified />}</dd>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <dt className="text-muted">Due</dt>
+                    <dd>
+                      <DueCell item={t} />
+                    </dd>
+                  </div>
+                  {t.needs_review && !t.confirmed && (
+                    <div>
+                      <dt className="sr-only">Review</dt>
+                      <dd>
+                        <NeedsReviewChip />
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+              </div>
+              <div className="relative w-full shrink-0 sm:w-40">
+                <select
+                  aria-label={`Status of ${t.task_text}`}
+                  value={t.status}
+                  disabled={change.isPending}
+                  onChange={(e) => change.mutate({ meetingId: t.meeting_id, id: t.id, status: e.target.value as TaskStatus })}
+                  className={cx(controlClasses, 'appearance-none pr-10 text-small')}
+                >
+                  {STATUSES.map((st) => (
+                    <option key={st.value} value={st.value}>
+                      {st.label}
+                    </option>
+                  ))}
+                </select>
+                <Icon as={ChevronDown} className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted" />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Page>
   )
 }
