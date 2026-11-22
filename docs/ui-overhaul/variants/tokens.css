@@ -1,0 +1,110 @@
+/* MeetWise design tokens: Phase 1 proposal. Phase 2 moves these into frontend/src/styles/tokens.css
+   as the single token source (Tailwind v4 @theme). Contrast measured in docs/ui-overhaul/01-direction.md. */
+
+:root {
+  /* ── Colour: light ─────────────────────────────────────────────── */
+  --color-canvas: #f6f5f2;          /* app background: warm paper */
+  --color-surface: #ffffff;         /* cards, sheets, inputs */
+  --color-sunken: #eeece7;          /* wells, table headers, hover */
+  --color-border: #dcd8d0;          /* decorative dividers only (< 3:1 on purpose) */
+  --color-border-strong: #8f887d;   /* input and control borders (≥ 3:1) */
+  --color-text: #1b1a18;
+  --color-text-muted: #5a554d;
+  --color-accent: #2141c4;          /* the one action colour: primary buttons, links, focus */
+  --color-accent-hover: #1a349e;
+  --color-on-accent: #ffffff;
+  --color-evidence: #0b6e6c;        /* signature: the verified-quote rule */
+  --color-success: #1c6e45;
+  --color-success-bg: #e3f3ea;
+  --color-warning: #7a4f00;         /* needs review */
+  --color-warning-bg: #fbefd3;
+  --color-danger: #b02318;
+  --color-danger-bg: #fceae8;
+  --color-scrim: rgb(27 26 24 / 0.4);
+
+  /* ── Type ──────────────────────────────────────────────────────── */
+  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --font-quote: "Iowan Old Style", "Charter", "Bitstream Charter", Georgia, serif; /* system serifs, no download */
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  /* size / line-height / tracking: 6 steps, 12 px floor */
+  --text-caption: 0.75rem;   --leading-caption: 1.0rem;   --tracking-caption: 0.01em;
+  --text-small: 0.875rem;    --leading-small: 1.25rem;    --tracking-small: 0;
+  --text-body: 1rem;         --leading-body: 1.5rem;      --tracking-body: 0;
+  --text-heading: 1.125rem;  --leading-heading: 1.5rem;   --tracking-heading: -0.005em;
+  --text-title: 1.5rem;      --leading-title: 1.875rem;   --tracking-title: -0.015em;
+  --text-display: 2rem;      --leading-display: 2.375rem; --tracking-display: -0.022em;
+  --weight-regular: 400; --weight-medium: 500; --weight-semibold: 600;
+
+  /* ── Space (4 px base), radius, elevation ─────────────────────── */
+  --space-0: 0; --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 0.75rem; --space-4: 1rem;
+  --space-5: 1.25rem; --space-6: 1.5rem; --space-8: 2rem; --space-10: 2.5rem; --space-12: 3rem; --space-16: 4rem;
+  --radius-sm: 6px; --radius-md: 10px; --radius-lg: 14px; --radius-full: 999px;
+  --shadow-1: 0 1px 2px rgb(27 26 24 / 0.06);                                  /* raised: cards */
+  --shadow-2: 0 6px 20px -6px rgb(27 26 24 / 0.16), 0 1px 2px rgb(27 26 24 / 0.06); /* popover, menu */
+  --shadow-3: 0 24px 56px -16px rgb(27 26 24 / 0.32);                            /* dialog, sheet */
+  --target-min: 44px;
+
+  /* ── Focus ─────────────────────────────────────────────────────── */
+  --focus-ring: 2px solid var(--color-accent);
+  --focus-offset: 2px;
+
+  /* ── Motion (Apple springs as CSS linear(); see 01-direction.md) ── */
+  --ease-spring-smooth: linear(0, 0.059, 0.183, 0.325, 0.461, 0.579, 0.677, 0.755, 0.817, 0.864, 0.9, 0.927, 0.947, 0.961, 0.972, 0.98, 0.986, 0.99, 0.993, 0.995, 0.996, 0.997, 0.998, 0.999, 1);
+  --duration-spring-smooth: 520ms;   /* damping 1.0, response 0.35 s: dialogs, toasts, list moves */
+  --ease-spring-snappy: linear(0, 0.06, 0.186, 0.329, 0.466, 0.584, 0.682, 0.76, 0.821, 0.868, 0.903, 0.929, 0.949, 0.963, 0.973, 0.981, 0.986, 0.99, 0.993, 0.995, 0.997, 0.998, 0.998, 0.999, 1);
+  --duration-spring-snappy: 300ms;   /* damping 1.0, response 0.2 s: tabs, segments, chips */
+  --ease-spring-sheet: linear(0, 0.053, 0.174, 0.322, 0.471, 0.606, 0.72, 0.811, 0.881, 0.932, 0.967, 0.99, 1.004, 1.012, 1.015, 1.015, 1.014, 1.012, 1.009, 1.007, 1.005, 1.004, 1.002, 1.001, 1);
+  --duration-spring-sheet: 410ms;    /* damping 0.8, response 0.3 s: sheets after a drag (momentum only) */
+  --duration-press: 100ms;           /* pointer-down feedback */
+  --ease-press: cubic-bezier(0.2, 0, 0, 1);
+  --scale-press: 0.97;
+  --duration-fade: 150ms;            /* reduced-motion replacement and exits */
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+}
+
+/* Dark: its own steps, not an inversion. */
+:root[data-theme="dark"] {
+  --color-canvas: #141311; --color-surface: #1c1b18; --color-sunken: #252320;
+  --color-border: #36332e; --color-border-strong: #7d766b;
+  --color-text: #eeebe5; --color-text-muted: #aba59b;
+  --color-accent: #93a5ff; --color-accent-hover: #b4c0ff; --color-on-accent: #0d1330;
+  --color-evidence: #5cc8c4;
+  --color-success: #6ccb97; --color-success-bg: #163223;
+  --color-warning: #edbe5a; --color-warning-bg: #35290f;
+  --color-danger: #ff8e85; --color-danger-bg: #3a1a17;
+  --color-scrim: rgb(0 0 0 / 0.6);
+  --shadow-1: 0 0 0 1px var(--color-border);
+  --shadow-2: 0 0 0 1px var(--color-border), 0 8px 24px -8px rgb(0 0 0 / 0.6);
+  --shadow-3: 0 0 0 1px var(--color-border), 0 24px 56px -16px rgb(0 0 0 / 0.8);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-canvas: #141311; --color-surface: #1c1b18; --color-sunken: #252320;
+    --color-border: #36332e; --color-border-strong: #7d766b;
+    --color-text: #eeebe5; --color-text-muted: #aba59b;
+    --color-accent: #93a5ff; --color-accent-hover: #b4c0ff; --color-on-accent: #0d1330;
+    --color-evidence: #5cc8c4;
+    --color-success: #6ccb97; --color-success-bg: #163223;
+    --color-warning: #edbe5a; --color-warning-bg: #35290f;
+    --color-danger: #ff8e85; --color-danger-bg: #3a1a17;
+    --color-scrim: rgb(0 0 0 / 0.6);
+    --shadow-1: 0 0 0 1px var(--color-border);
+    --shadow-2: 0 0 0 1px var(--color-border), 0 8px 24px -8px rgb(0 0 0 / 0.6);
+    --shadow-3: 0 0 0 1px var(--color-border), 0 24px 56px -16px rgb(0 0 0 / 0.8);
+  }
+}
+
+/* Higher contrast: stronger borders and muted text at full strength. */
+@media (prefers-contrast: more) {
+  :root { --color-border: var(--color-border-strong); --color-text-muted: var(--color-text); }
+}
+
+/* Reduced motion: springs and slides become short cross-fades; press feedback keeps colour only. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-spring-smooth: var(--duration-fade);
+    --duration-spring-snappy: var(--duration-fade);
+    --duration-spring-sheet: var(--duration-fade);
+    --scale-press: 1;
+  }
+}
