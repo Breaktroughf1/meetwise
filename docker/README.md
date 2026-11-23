@@ -57,6 +57,19 @@ is down, uploads are refused (E-GEN-04) rather than stored unscanned. ClamAV nee
 RAM; its signature database is kept in the `clamav-db` volume and refreshed by `freshclam`.
 Quick check: upload a `.txt` file containing the standard EICAR test string.
 
+## Local speech-to-text (faster-whisper)
+
+With `STT_PROVIDER=faster-whisper` the worker transcribes recordings itself, with no cloud calls.
+- **First recording:** the model (`FASTER_WHISPER_MODEL`, default `large-v3-turbo`, about 1.6 GB) is
+  downloaded once into the `whisper-models` volume. After that it runs offline. For an air-gapped
+  machine, copy a Hugging Face cache containing the model into that volume first.
+- **GPU or CPU:** `FASTER_WHISPER_DEVICE=cuda` uses an NVIDIA GPU when the container can see one.
+  When it can't (no NVIDIA Container Toolkit, or no CUDA 12 / cuDNN 9 libraries in the image), the
+  worker logs "falling back to CPU" and transcribes on the CPU with `int8`. That is slower but
+  works. The image does not ship the CUDA libraries yet.
+- **Check what happened:** `./meetwise logs worker`. A failed load is logged as
+  "failed to load faster-whisper model" with the reason; the meeting shows E-STT-01.
+
 ## Running the backend tests against the stack
 
 Integration tests use the stack's database. Stop the `worker` first, because it would claim the

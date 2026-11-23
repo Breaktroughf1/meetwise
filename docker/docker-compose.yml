@@ -235,6 +235,7 @@ services:
       - "host.docker.internal:host-gateway"
     volumes:
       - ../backend/app:/app/app:ro
+      - whisper-models:/models   # faster-whisper model cache (downloaded once, then offline)
     env_file:
       - path: ../backend/.env
         required: false
@@ -287,3 +288,4 @@ secrets:
 volumes:
   db-data:
   storage-data:
+  whisper-models:

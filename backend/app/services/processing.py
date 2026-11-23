@@ -70,7 +70,9 @@ async def transcribe(
         except StorageError:
             file_path = None
         # A provider job from an interrupted attempt is resumed, not paid for twice (T-08).
-        resume_id = meeting.stt_job_id if meeting.status == "transcribing" else None
+        # In-process providers (local faster-whisper) lose their jobs on restart: submit again.
+        resumable = getattr(stt, "resumable", True)
+        resume_id = meeting.stt_job_id if meeting.status == "transcribing" and resumable else None
         word_hints = build_word_hints(
             meeting.participants or [], meeting.vocabulary or []
         )  # STT-05
