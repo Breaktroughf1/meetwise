@@ -65,20 +65,34 @@ class FasterWhisperProvider:
             raise ProviderError("E-STT-01", "faster-whisper is not installed") from exc
         try:
             self._model = _load_whisper(self.model_size, self.device, self.compute_type)
+        except OSError as exc:
+            # Download, network or file-system problems (e.g. no network to Hugging Face, a
+            # read-only cache): the CPU would fail the same way, so report it.
+            log.error(
+                "failed to load faster-whisper model",
+                extra={"error_type": type(exc).__name__, "stage": "model download or files"},
+            )
+            raise ProviderError("E-STT-01", "Could not load the local speech model") from exc
         except Exception as exc:
             if self.device == "cpu":
-                log.error("failed to load faster-whisper model", extra={"error": str(exc)})
+                log.error(
+                    "failed to load faster-whisper model",
+                    extra={"error_type": type(exc).__name__},
+                )
                 raise ProviderError("E-STT-01", "Could not load the local speech model") from exc
             # No usable GPU (no NVIDIA runtime in the container, or missing CUDA/cuDNN libraries):
             # transcribe on the CPU instead of failing every recording.
             log.warning(
                 "faster-whisper could not use the GPU; falling back to CPU",
-                extra={"device": self.device, "error": str(exc)},
+                extra={"error_type": type(exc).__name__},
             )
             try:
                 self._model = _load_whisper(self.model_size, "cpu", CPU_COMPUTE_TYPE)
             except Exception as cpu_exc:
-                log.error("failed to load faster-whisper model", extra={"error": str(cpu_exc)})
+                log.error(
+                    "failed to load faster-whisper model",
+                    extra={"error_type": type(cpu_exc).__name__},
+                )
                 raise ProviderError(
                     "E-STT-01", "Could not load the local speech model"
                 ) from cpu_exc
