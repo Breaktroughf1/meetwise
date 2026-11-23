@@ -6,7 +6,7 @@ The FSD specifies how each of MeetWise's 10 screens, the processing state machin
 
 ## 1. Screen inventory and navigation
 
-Layout: a left sidebar (Dashboard, Meetings, My Tasks, Settings) that collapses to a bottom bar under 768 px wide. The top bar holds the page title, a **New meeting** button and the profile menu.
+Layout: a left sidebar (Dashboard, Meetings, Tasks, Settings) that collapses to a bottom bar under 768 px wide. The top bar holds the page title, a **New meeting** button and the profile menu.
 
 | ID | Screen | Route | Purpose | PRD refs | Rel |
 | --- | --- | --- | --- | --- | --- |
@@ -17,7 +17,7 @@ Layout: a left sidebar (Dashboard, Meetings, My Tasks, Settings) that collapses 
 | S-05 | Meeting detail | `/meetings/:id` | Review notes and transcript | REV-*, AI-*, STT-* | R0 |
 | S-06 | Action-item editor | Drawer on S-05 and S-08 | Edit one task | REV-03, TSK-01 | R0 |
 | S-07 | Meetings (history) | `/meetings` | List, search, delete | HIS-01..04 | R0 |
-| S-08 | My Tasks | `/tasks` | Tasks across meetings | TSK-02, TSK-03 | R0 |
+| S-08 | Tasks | `/tasks` | Tasks across meetings | TSK-02, TSK-03 | R0 |
 | S-09 | Export preview | Modal on S-05 | PDF, Markdown, chat text | EXP-01..03 | R0 |
 | S-10 | Settings | `/settings` | Profile, retention, data, delete account | AUTH-05, PRV-01, PRV-03 | R0/R1 |
 | S-11 | Workspace and members | `/workspaces/:id` | Team management | TEAM-* | R2 |
@@ -27,7 +27,7 @@ Layout: a left sidebar (Dashboard, Meetings, My Tasks, Settings) that collapses 
 
 ### S-01 Sign in / Register
 
-- **Register fields:** email; password (≥ 10 characters, with a show/hide toggle); confirm password; checkbox "I am 18 or older" (required); checkbox "I have read the Privacy Notice" (required, linked). Pass `adult_confirmed: true` and `privacy_notice_version` in Supabase sign-up metadata (the DB trigger requires it). Passwords found in known data breaches are refused (E-AUTH-06).
+- **Register fields:** your name ("Your name", required, 1–80 characters, spaces collapsed; hint "The name people use for you in meetings. Tasks given to that name show under Tasks › Assigned to me."; sent as `display_name` in sign-up metadata and stored on the profile, editable in S-10); email; password (≥ 10 characters, with a show/hide toggle); confirm password; checkbox "I am 18 or older" (required); checkbox "I have read the Privacy Notice" (required, linked). Pass `adult_confirmed: true` and `privacy_notice_version` in Supabase sign-up metadata (the DB trigger requires it). Passwords found in known data breaches are refused (E-AUTH-06).
 - **Behaviour:** submit stays disabled until valid. On success: "Check your inbox to verify your email." Email confirmation is on (DD-06 paid); the confirmation link signs the user in and opens the dashboard. Local development can switch it off with `MAILER_AUTOCONFIRM=true`. A duplicate email shows the same neutral message (no account enumeration).
 - **Sign in:** email and password; "Keep me signed in on this device" checkbox (off by default: the session ends when the tab closes or after 30 minutes without activity, E-AUTH-07; on: kept on this device, ended by the server after 7 days unused or 30 days); "Forgot password?" link. Errors: E-AUTH-01 (invalid credentials), E-AUTH-02 (unverified), E-AUTH-03 (too many attempts).
 
@@ -84,9 +84,16 @@ Fields: Task (required, ≤ 300 characters), Owner (free text with suggestions f
 
 Table with Title · Date · Duration · Status · Open tasks · actions (Open, Delete). Search box (title, debounced 300 ms), date-range filter, pagination of 20. R1 adds a *Search inside meetings* toggle for full-text search with snippets. *(Built in M3, HIS-03: checkbox "Search inside meetings (transcripts and notes)"; the search label then reads "Search inside meetings"; results are ordered by relevance and show a snippet under the title with the matching words highlighted (icon-free `mark`, plain text, screen-reader prefix "Match:"). Searches transcripts (current, edited text), the current notes, decisions, tasks and titles; date filters still apply.)*
 
-### S-08 My Tasks
+### S-08 Tasks
 
 Table with Task · Meeting (link) · Owner · Due · Status. Filters: status (default: not completed), owner text, due (Overdue / This week / No date). Sort by due ascending with no-date last. Inline status change.
+
+*Renamed from "My Tasks" (owner decision, 2026-11-23): the page lists every task of the user's meetings, not only the user's own.*
+- **Show:** segmented control "All tasks" (default) / "Assigned to me" (URL `?show=mine`, API `assigned=true`).
+- **Assigned to me:** a task linked to the user's account (TEAM-04); or, when linked to nobody, a task whose owner text matches the user's display name (case- and space-insensitive; the full name or its first word, so "Ravi" matches "Ravi Kumar" and "Ravindra" does not). Matching only filters the list; it never writes an owner (AI faithfulness).
+- **Chips:** such tasks show "Linked to you" or "Matches your name" in both views.
+- **No display name:** quiet notice "Only tasks linked to you are shown. Add your name in Settings to also see tasks whose owner is you by name."
+- **Empty (Assigned to me):** "No tasks are assigned to you." / "Tasks linked to you, or whose owner matches your name, appear here."
 
 ### S-09 Export preview
 
@@ -111,7 +118,7 @@ Profile (display name); **Two-step verification** (RR-5: set up with an authenti
 
 ### Sign in with Google (AUTH-06, built in M5)
 
-When the deployment enables it (`VITE_GOOGLE_AUTH=true` plus Google in Supabase Auth), S-01 sign-in and sign-up show "or" and *Continue with Google*. A first Google sign-in has no profile yet: every API call answers E-AUTH-09 and the app opens **Welcome** (`/welcome`): heading "Welcome to MeetWise", the E-AUTH-09 text, the same checkboxes as sign-up ("I am 18 or older", "I have read the Privacy Notice") and *Continue* (disabled until both are ticked); the profile is created and the user lands on the dashboard.
+When the deployment enables it (`VITE_GOOGLE_AUTH=true` plus Google in Supabase Auth), S-01 sign-in and sign-up show "or" and *Continue with Google*. A first Google sign-in has no profile yet: every API call answers E-AUTH-09 and the app opens **Welcome** (`/welcome`): heading "Welcome to MeetWise", the E-AUTH-09 text, "Your name" (required, prefilled from the Google account name, same rules as sign-up), the same checkboxes as sign-up ("I am 18 or older", "I have read the Privacy Notice") and *Continue* (disabled until the name is filled and both are ticked); the profile is created with that display name and the user lands on the dashboard.
 
 ### Record in the browser (ING-08, built in M7)
 
@@ -143,7 +150,7 @@ On the Audio tab of S-04: *Record in the browser* with the hint "Recording stays
 - **Join** (`/invite/:token`, after sign-in): "You were invited to a MeetWise workspace. Members can read its meetings and update the tasks linked to them." *Join workspace*. Any unusable invitation (unknown, used, expired, revoked, another address, workspace full) shows "This invitation can't be used. It may have expired or been used, or it was sent to a different email address."
 - **Space at upload (TEAM-03):** S-04 shows "Space" (Personal (only you) / {workspace} (workspace)) when the user has a workspace, hint "Workspace members can read the meeting; only you can edit it."
 - **Workspace meetings (TEAM-02):** S-05 shows a badge with the workspace name; for members who are not the owner it adds "· read only" and hides every editing control (notes, decisions, tasks, transcript, speakers, regenerate). Delete is shown to the owner and to workspace admins. The owner of a personal meeting gets *Move to workspace* (dialog "Move to a workspace?" — "Members of the workspace will be able to read this meeting. You stay its owner. A meeting can't be moved back to Personal." — field "Workspace", *Move meeting*).
-- **Linked member (TEAM-04):** in S-06 for workspace meetings, "Linked member" (Not linked / members) with hint "The linked member sees this task in My Tasks and can update its status." The linked member sees the task in S-08 and on the dashboard counts, and may change only its status.
+- **Linked member (TEAM-04):** in S-06 for workspace meetings, "Linked member" (Not linked / members) with hint "The linked member sees this task in Tasks and can update its status." The linked member sees the task in S-08 and on the dashboard counts, and may change only its status.
 
 ## 3. Processing state machine
 
