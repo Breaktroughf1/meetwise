@@ -13,6 +13,10 @@ import { isBreachedPassword } from './mfa'
 
 export const registerSchema = z
   .object({
+    name: z
+      .string()
+      .transform((v) => v.split(/\s+/).filter(Boolean).join(' '))
+      .pipe(z.string().min(1, 'Enter your name.').max(80, 'Use 80 characters or fewer.')),
     email: z.email('Enter a valid email address.'),
     password: z.string().min(10, 'Use at least 10 characters.'),
     confirm: z.string(),
@@ -40,8 +44,8 @@ export function RegisterPage() {
     handleSubmit,
     control,
     formState: { errors, isSubmitting, isValid },
-  } = useForm<FormValues>({ resolver: zodResolver(registerSchema), mode: 'onChange' })
-  const [emailValue, passwordValue, confirmValue, adultValue, privacyValue] = useWatch({ control, name: ['email', 'password', 'confirm', 'adult', 'privacy'] })
+  } = useForm<FormValues, unknown, z.output<typeof registerSchema>>({ resolver: zodResolver(registerSchema), mode: 'onChange' })
+  const [nameValue, emailValue, passwordValue, confirmValue, adultValue, privacyValue] = useWatch({ control, name: ['name', 'email', 'password', 'confirm', 'adult', 'privacy'] })
 
   const onSubmit = handleSubmit(async (values) => {
     setNotice(null)
@@ -50,7 +54,7 @@ export function RegisterPage() {
       email: values.email,
       password: values.password,
       options: {
-        data: { adult_confirmed: true, privacy_notice_version: PRIVACY_NOTICE_VERSION },
+        data: { adult_confirmed: true, privacy_notice_version: PRIVACY_NOTICE_VERSION, display_name: values.name },
         emailRedirectTo: window.location.origin, // used when email confirmation is on (R-4)
       },
     })
@@ -74,6 +78,14 @@ export function RegisterPage() {
     <AuthLayout title="Create your account">
       <form onSubmit={onSubmit} noValidate className="space-y-4">
         {notice && <Alert kind={notice.kind}>{notice.text}</Alert>}
+        <TextField
+          label="Your name"
+          autoComplete="name"
+          maxLength={80}
+          hint="The name people use for you in meetings. Tasks given to that name show under Tasks › Assigned to me."
+          error={errors.name?.message}
+          {...register('name')}
+        />
         <TextField label="Email" type="email" autoComplete="email" error={errors.email?.message} {...register('email')} />
         <TextField
           label="Password"
@@ -132,6 +144,7 @@ export function RegisterPage() {
             <RequirementHint
               id="register-missing"
               missing={[
+                ...(!(nameValue ?? '').trim() ? ['enter your name'] : []),
                 ...(!/^\S+@\S+\.\S+$/.test(emailValue ?? '') ? ['enter your email'] : []),
                 ...((passwordValue ?? '').length < 10 ? ['choose a password of 10 or more characters'] : []),
                 ...((passwordValue ?? '').length >= 10 && confirmValue !== passwordValue ? ['repeat the same password'] : []),

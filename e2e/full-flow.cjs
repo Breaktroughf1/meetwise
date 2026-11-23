@@ -17,6 +17,7 @@ async function newUser(browser, label) {
   p.on('pageerror', e => errors.push(`${label} pageerror: ${e.message}`));
   const email = `${label}-${Date.now()}@example.test`;
   await p.goto('http://localhost:5173/register');
+  await p.getByLabel('Your name').fill(label === 'usera' ? 'Ravi Kumar' : `E2E ${label}`);
   await p.getByLabel('Email').fill(email);
   await p.getByLabel('Password', { exact: true }).fill('long-enough-pass');
   await p.getByLabel('Confirm password').fill('long-enough-pass');
@@ -199,9 +200,10 @@ async function createMeeting(p, title, mode, payload) {
   await p.getByRole('link', { name: 'Tasks', exact: true }).click();
   await p.getByRole('heading', { name: 'Tasks', exact: true }).waitFor();
   await p.getByText(/\d+ tasks?/).waitFor();
-  await p.getByRole('radio', { name: 'Assigned to me' }).check();
-  await p.getByText('Only tasks linked to you are shown.', { exact: false }).waitFor();
-  await p.getByText('No tasks are assigned to you.').waitFor();
+  await p.getByRole('radio', { name: 'Assigned to me' }).check(); // registered as "Ravi Kumar"
+  await p.getByText('Matches your name').first().waitFor();
+  const others = await p.getByRole('listitem').filter({ hasText: /Owner\s*(Anita|Priya)/ }).count();
+  if (others) throw new Error('Assigned to me shows other people’s tasks');
   await p.getByRole('radio', { name: 'All tasks' }).check();
   await p.getByText(/^[1-9]\d* tasks?$/).waitFor();
   const firstStatus = p.getByLabel(/^Status of /).first();
@@ -209,14 +211,15 @@ async function createMeeting(p, title, mode, payload) {
   await p.waitForTimeout(800);
   await p.getByLabel('Status', { exact: true }).selectOption('completed');
   await p.getByText(/^[1-9]\d* tasks?$/).waitFor();
-  ok('Tasks: list, Assigned to me (no name yet), inline status change, status filter');
+  ok('Tasks: list, Assigned to me by registered name, inline status change, status filter');
 
   // Settings
   await p.getByRole('link', { name: 'Settings' }).click();
+  await p.getByLabel('Display name').and(p.locator('[value="Ravi Kumar"]')).waitFor(); // from registration
   await p.getByLabel('Display name').fill('Priya Sharma');
   await p.getByRole('button', { name: 'Save' }).click();
   await p.getByText('Saved').waitFor();
-  ok('Settings: display name saved');
+  ok('Settings: registered name shown; display name saved');
 
   // isolation
   const B = await newUser(browser, 'userb');

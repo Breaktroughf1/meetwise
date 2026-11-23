@@ -34,6 +34,7 @@ async function check(page, name) {
   await check(page, 'register');
 
   const email = `a11y-${Date.now()}@example.test`;
+  await page.getByLabel('Your name').fill('Axe Tester');
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill('correct-horse-battery-a11y');
   await page.getByLabel('I am 18 or older').check();

@@ -9,7 +9,7 @@ vi.mock('../../lib/supabase', async () => {
   const { authMock } = await import('../../test/supabaseMock')
   return { supabase: { auth: authMock } }
 })
-const api = vi.hoisted(() => ({ completeOnboarding: vi.fn(), getDashboard: vi.fn(), getHealth: vi.fn() }))
+const api = vi.hoisted(() => ({ completeOnboarding: vi.fn(), updateMe: vi.fn(), getDashboard: vi.fn(), getHealth: vi.fn() }))
 vi.mock('../../lib/api', async (orig) => ({ ...(await orig<typeof import('../../lib/api')>()), ...api }))
 
 beforeEach(() => {
@@ -21,6 +21,7 @@ beforeEach(() => {
 
 test('Welcome step after Google sign-in creates the profile (AUTH-06)', async () => {
   api.completeOnboarding.mockResolvedValue(undefined)
+  api.updateMe.mockResolvedValue({})
   const user = userEvent.setup()
   renderApp(<App />, '/welcome')
   expect(await screen.findByText(/finish setting up your account/)).toBeInTheDocument()
@@ -28,8 +29,11 @@ test('Welcome step after Google sign-in creates the profile (AUTH-06)', async ()
   expect(button).toBeDisabled()
   await user.click(screen.getByRole('checkbox', { name: 'I am 18 or older' }))
   await user.click(screen.getByRole('checkbox', { name: /Privacy Notice/ }))
+  expect(button).toBeDisabled() // a name is needed too (S-01)
+  await user.type(screen.getByLabelText('Your name'), ' Priya  Sharma ')
   await user.click(button)
   expect(api.completeOnboarding).toHaveBeenCalledWith('v0.3')
+  expect(api.updateMe).toHaveBeenCalledWith('Priya Sharma')
   expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
 })
 

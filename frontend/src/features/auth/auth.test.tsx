@@ -17,6 +17,7 @@ beforeEach(() => {
 })
 
 async function fillRegister(user: ReturnType<typeof userEvent.setup>, opts: { adult: boolean }) {
+  await user.type(screen.getByLabelText('Your name'), '  Priya   Sharma ')
   await user.type(screen.getByLabelText('Email'), 'priya@example.test')
   await user.type(screen.getByLabelText('Password'), 'long-enough-pass')
   await user.type(screen.getByLabelText('Confirm password'), 'long-enough-pass')
@@ -46,7 +47,7 @@ describe('register', () => {
       email: 'priya@example.test',
       password: 'long-enough-pass',
       options: {
-        data: { adult_confirmed: true, privacy_notice_version: 'v0.3' },
+        data: { adult_confirmed: true, privacy_notice_version: 'v0.3', display_name: 'Priya Sharma' },
         emailRedirectTo: window.location.origin,
       },
     })
@@ -63,6 +64,16 @@ describe('register', () => {
     await fillRegister(user, { adult: true })
     await user.click(screen.getByRole('button', { name: 'Create account' }))
     expect(await screen.findByText('Check your inbox to verify your email.')).toBeInTheDocument()
+  })
+
+  test('name is required (S-01, matches tasks to the user)', async () => {
+    const user = userEvent.setup()
+    renderApp(<App />, '/register')
+    await screen.findByRole('heading', { name: 'Create your account' })
+    await fillRegister(user, { adult: true })
+    await user.clear(screen.getByLabelText('Your name'))
+    expect(screen.getByRole('button', { name: 'Create account' })).toBeDisabled()
+    expect(screen.getByText(/enter your name/)).toBeInTheDocument()
   })
 
   test('mismatched passwords show a field error', async () => {
