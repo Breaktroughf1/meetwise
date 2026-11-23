@@ -1,6 +1,7 @@
+import { Download } from 'lucide-react'
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Alert, Button } from '../../components/ui'
+import { Alert, Button, SuccessText } from '../../components/ui'
 import { downloadMyData } from '../../lib/api'
 import { saveFile } from '../../lib/download'
 
@@ -15,16 +16,18 @@ export function DataSection() {
     },
   })
   return (
-    <section aria-labelledby="data-title" className="rounded-xl border border-slate-200 bg-white p-5">
-      <h2 id="data-title" className="text-lg font-semibold">
+    <section aria-labelledby="data-title" className="rounded-lg bg-surface p-5 shadow-1 sm:p-6">
+      <h2 id="data-title" className="text-heading font-semibold">
         Download my data
       </h2>
-      <p className="mt-1 text-sm text-slate-600">
+      <p className="mt-1 text-small text-muted">
         A JSON file with your profile and every meeting you created: transcripts, notes, decisions, action items
         and feedback. Audio recordings are not included.
       </p>
       <div className="mt-3">
         <Button
+          variant="secondary"
+          icon={Download}
           type="button"
           onClick={() => {
             setDone(false)
@@ -36,9 +39,7 @@ export function DataSection() {
         </Button>
       </div>
       {done && (
-        <p role="status" className="mt-2 text-sm text-emerald-800">
-          <span aria-hidden="true">✓ </span>Downloaded
-        </p>
+        <SuccessText className="mt-3">Downloaded</SuccessText>
       )}
       {download.error && <Alert kind="error">{(download.error as Error).message}</Alert>}
     </section>

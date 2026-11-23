@@ -1,8 +1,9 @@
+import { Check, Pencil, Trash } from 'lucide-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { EditedChip } from '../../components/badges'
-import { Alert, Button, TextField } from '../../components/ui'
+import { Alert, Button, IconButton, TextField } from '../../components/ui'
 import { createDecision, deleteDecision, editDecision, patchAnalysis } from '../../lib/api'
 import { MESSAGES } from '../../lib/messages'
 import type { Analysis, Decision, MeetingDetail, Topic } from '../../lib/types'
@@ -62,7 +63,7 @@ export function useAutosave<T>(save: (value: T) => Promise<unknown>, delay = AUT
 function SaveStatus({ state, error }: { state: SaveState; error: string | null }) {
   return (
     <>
-      <span role="status" aria-live="polite" className="text-xs text-slate-600">
+      <span role="status" aria-live="polite" className="text-caption text-muted">
         {state === 'saving' ? 'Saving…' : state === 'saved' ? 'All changes saved' : ''}
       </span>
       {state === 'error' && error && <Alert kind="error">{error}</Alert>}
@@ -104,15 +105,16 @@ function EditBar({
   onDone: () => void
 }) {
   return (
-    <div className="mb-2 flex items-center justify-end gap-2">
+    // Sits in the section's heading row (the section wrapper is the positioning context).
+    <div className="absolute top-0 right-0 flex items-center gap-2">
       {edited && <EditedChip />}
       {editing ? (
-        <Button variant="secondary" className="px-3 py-1" onClick={onDone}>
+        <Button variant="secondary" size="sm" icon={Check} onClick={onDone}>
           Done
         </Button>
       ) : (
-        <Button variant="ghost" className="px-3 py-1" onClick={onEdit} aria-label={`Edit ${label}`}>
-          <span aria-hidden="true">✎</span> Edit
+        <Button variant="ghost" size="sm" icon={Pencil} onClick={onEdit} aria-label={`Edit ${label}`}>
+          Edit
         </Button>
       )}
     </div>
@@ -157,16 +159,16 @@ export function OverviewEditor({ meeting }: { meeting: MeetingDetail }) {
             value={text}
             maxLength={3000}
             rows={6}
-            className="block w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+            className="block w-full rounded-md border border-border-strong px-3 py-2 text-small"
             onChange={(e) => {
               setText(e.target.value)
               if (e.target.value.trim()) ed.schedule(e.target.value)
             }}
           />
-          {!text.trim() && <p className="mt-1 text-sm text-red-700">{MESSAGES['E-GEN-03']}</p>}
+          {!text.trim() && <p className="mt-1 text-small text-danger">{MESSAGES['E-GEN-03']}</p>}
         </>
       ) : (
-        <p className="text-sm leading-6 whitespace-pre-line">{a.overview}</p>
+        <p className="text-small leading-6 whitespace-pre-line">{a.overview}</p>
       )}
       <SaveStatus state={ed.state} error={ed.error} />
     </div>
@@ -200,22 +202,22 @@ export function KeyPointsEditor({ meeting, view }: { meeting: MeetingDetail; vie
       {ed.editing ? (
         <div className="space-y-4">
           {draft.map((d, i) => (
-            <fieldset key={i} className="rounded-md border border-slate-200 p-3">
-              <legend className="px-1 text-xs text-slate-600">Topic {i + 1}</legend>
+            <fieldset key={i} className="rounded-md border border-border p-3">
+              <legend className="px-1 text-caption text-muted">Topic {i + 1}</legend>
               <TextField
                 label="Topic"
                 value={d.topic}
                 maxLength={150}
                 onChange={(e) => update(draft.map((x, j) => (j === i ? { ...x, topic: e.target.value } : x)))}
               />
-              <label className="mt-2 block text-sm font-medium text-slate-800" htmlFor={`kp-${i}`}>
+              <label className="mt-2 block text-small font-medium text-text" htmlFor={`kp-${i}`}>
                 Points (one per line, up to 5)
               </label>
               <textarea
                 id={`kp-${i}`}
                 value={d.points}
                 rows={4}
-                className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                className="mt-1 block w-full rounded-md border border-border-strong px-3 py-2 text-small"
                 onChange={(e) => update(draft.map((x, j) => (j === i ? { ...x, points: e.target.value } : x)))}
               />
               <Button variant="ghost" className="mt-2 px-3 py-1" onClick={() => update(draft.filter((_, j) => j !== i))}>
@@ -252,14 +254,14 @@ export function OpenQuestionsEditor({ meeting, view }: { meeting: MeetingDetail;
       }} onDone={() => void ed.done()} />
       {ed.editing ? (
         <>
-          <label htmlFor={id} className="block text-sm font-medium text-slate-800">
+          <label htmlFor={id} className="block text-small font-medium text-text">
             Open questions (one per line)
           </label>
           <textarea
             id={id}
             value={text}
             rows={5}
-            className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+            className="mt-1 block w-full rounded-md border border-border-strong px-3 py-2 text-small"
             onChange={(e) => {
               setText(e.target.value)
               ed.schedule(lines(e.target.value).slice(0, 30).map((q) => q.slice(0, 400)))
@@ -301,26 +303,34 @@ export function DecisionEditControls({ meetingId, decision }: { meetingId: strin
         >
           <TextField label="Decision" value={text} maxLength={400} onChange={(e) => setText(e.target.value)} />
           <div className="flex gap-2">
-            <Button type="submit" className="px-3 py-1" disabled={!text.trim() || save.isPending}>
+            <Button type="submit" size="sm" disabled={!text.trim()} loading={save.isPending}>
               Save
             </Button>
-            <Button variant="secondary" className="px-3 py-1" onClick={() => setEditing(false)}>
+            <Button variant="secondary" size="sm" onClick={() => setEditing(false)}>
               Cancel
             </Button>
           </div>
         </form>
       ) : (
-        <div className="flex flex-wrap gap-1">
+        <div className="flex flex-wrap items-center gap-0.5">
           {decision.edited_by_user && <EditedChip />}
-          <Button variant="ghost" className="px-2 py-1" aria-label={`Edit decision: ${decision.decision_text}`} onClick={() => {
-            setText(decision.decision_text)
-            setEditing(true)
-          }}>
-            <span aria-hidden="true">✎</span> Edit
-          </Button>
-          <Button variant="ghost" className="px-2 py-1" aria-label={`Delete decision: ${decision.decision_text}`} onClick={() => setConfirmDelete(true)}>
-            Delete
-          </Button>
+          <IconButton
+            icon={Pencil}
+            label={`Edit decision: ${decision.decision_text}`}
+            title="Edit"
+            className="text-muted hover:text-text"
+            onClick={() => {
+              setText(decision.decision_text)
+              setEditing(true)
+            }}
+          />
+          <IconButton
+            icon={Trash}
+            label={`Delete decision: ${decision.decision_text}`}
+            title="Delete"
+            className="text-muted hover:text-danger"
+            onClick={() => setConfirmDelete(true)}
+          />
         </div>
       )}
       {(save.error ?? remove.error) && <Alert kind="error">{((save.error ?? remove.error) as Error).message}</Alert>}

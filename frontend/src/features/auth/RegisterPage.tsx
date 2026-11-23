@@ -1,9 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { Link, useNavigate } from 'react-router'
 import { z } from 'zod'
-import { Alert, Button, Checkbox, TextField } from '../../components/ui'
+import { Alert, Button, Checkbox, RequirementHint, TextField } from '../../components/ui'
 import { GoogleSignIn } from './GoogleSignIn'
 import { message, PRIVACY_NOTICE_VERSION, SIGNUP_SUCCESS } from '../../lib/messages'
 import { setKeepSignedIn } from '../../lib/authStorage'
@@ -38,8 +38,10 @@ export function RegisterPage() {
   const {
     register,
     handleSubmit,
+    control,
     formState: { errors, isSubmitting, isValid },
   } = useForm<FormValues>({ resolver: zodResolver(registerSchema), mode: 'onChange' })
+  const [emailValue, passwordValue, confirmValue, adultValue, privacyValue] = useWatch({ control, name: ['email', 'password', 'confirm', 'adult', 'privacy'] })
 
   const onSubmit = handleSubmit(async (values) => {
     setNotice(null)
@@ -102,7 +104,7 @@ export function RegisterPage() {
           label={
             <>
               I have read the{' '}
-              <Link to="/privacy" target="_blank" rel="noopener noreferrer" className="text-indigo-700 underline">
+              <Link to="/privacy" target="_blank" rel="noopener noreferrer" className="text-accent underline">
                 Privacy Notice
               </Link>
             </>
@@ -110,21 +112,40 @@ export function RegisterPage() {
           error={errors.privacy?.message}
           {...register('privacy')}
         />
-        <p className="text-xs text-slate-600">
+        <p className="text-caption text-muted">
           By creating an account you agree to the{' '}
-          <Link to="/terms" target="_blank" rel="noopener noreferrer" className="text-indigo-700 underline">
+          <Link to="/terms" target="_blank" rel="noopener noreferrer" className="text-accent underline">
             Terms of use
           </Link>
           .
         </p>
-        <Button type="submit" className="w-full" disabled={!isValid || isSubmitting}>
-          {isSubmitting ? 'Creating account…' : 'Create account'}
-        </Button>
+        <div>
+          <Button
+            type="submit"
+            className="w-full"
+            disabled={!isValid || isSubmitting}
+            aria-describedby={!isValid ? 'register-missing' : undefined}
+          >
+            {isSubmitting ? 'Creating account…' : 'Create account'}
+          </Button>
+          {!isSubmitting && (
+            <RequirementHint
+              id="register-missing"
+              missing={[
+                ...(!/^\S+@\S+\.\S+$/.test(emailValue ?? '') ? ['enter your email'] : []),
+                ...((passwordValue ?? '').length < 10 ? ['choose a password of 10 or more characters'] : []),
+                ...((passwordValue ?? '').length >= 10 && confirmValue !== passwordValue ? ['repeat the same password'] : []),
+                ...(!adultValue ? ['confirm you are 18 or older'] : []),
+                ...(!privacyValue ? ['confirm you have read the Privacy Notice'] : []),
+              ]}
+            />
+          )}
+        </div>
       </form>
       <GoogleSignIn />
-      <p className="mt-4 text-sm text-slate-600">
+      <p className="mt-6 border-t border-border pt-4 text-small text-muted">
         Already have an account?{' '}
-        <Link to="/login" className="font-medium text-indigo-700 underline">
+        <Link to="/login" className="inline-flex min-h-11 items-center font-medium text-accent underline underline-offset-2">
           Sign in
         </Link>
       </p>

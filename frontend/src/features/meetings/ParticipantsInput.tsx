@@ -1,5 +1,6 @@
+import { Plus, X } from 'lucide-react'
 import { useId, useState, type KeyboardEvent } from 'react'
-import { Button } from '../../components/ui'
+import { Button, controlClasses, FieldShell, Icon } from '../../components/ui'
 
 const MAX = 20
 const MAX_LEN = 60
@@ -30,10 +31,17 @@ export function ParticipantsInput({
 
   return (
     <div>
-      <label htmlFor={id} className="block text-sm font-medium text-slate-800">
-        Participants <span className="font-normal text-slate-500">(optional, up to {MAX})</span>
-      </label>
-      <div className="mt-1 flex gap-2">
+      <FieldShell
+        inputId={id}
+        label="Participants"
+        labelSuffix={`(optional, up to ${MAX})`}
+        hint="Names help the notes assign owners. Press Enter after each name."
+        trailing={
+          <Button variant="secondary" icon={Plus} onClick={add} disabled={!draft.trim() || value.length >= MAX}>
+            Add
+          </Button>
+        }
+      >
         <input
           id={id}
           value={draft}
@@ -42,27 +50,23 @@ export function ParticipantsInput({
           onKeyDown={onKeyDown}
           placeholder="Type a name and press Enter"
           disabled={value.length >= MAX}
-          className="block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+          className={controlClasses}
         />
-        <Button variant="secondary" onClick={add} disabled={!draft.trim() || value.length >= MAX}>
-          Add
-        </Button>
-      </div>
+      </FieldShell>
       {value.length > 0 && (
-        <ul className="mt-2 flex flex-wrap gap-2" aria-label="Participants added">
+        <ul className="mt-3 flex flex-wrap gap-2" aria-label="Participants added">
           {value.map((name) => (
-            <li
-              key={name}
-              className="flex items-center gap-1 rounded-full bg-slate-100 py-1 pl-3 pr-1 text-sm"
-            >
-              {name}
+            <li key={name} className="flex max-w-full items-center gap-0.5 rounded-full bg-sunken py-0.5 pr-0.5 pl-3 text-small">
+              <span className="truncate" title={name}>
+                {name}
+              </span>
               <button
                 type="button"
                 onClick={() => onChange(value.filter((n) => n !== name))}
-                className="rounded-full px-2 text-slate-600 hover:bg-slate-200"
+                className="relative flex size-8 items-center justify-center rounded-full text-muted before:absolute before:-inset-1.5 before:content-[''] hover:bg-border hover:text-text"
                 aria-label={`Remove ${name}`}
               >
-                ×
+                <Icon as={X} size="sm" />
               </button>
             </li>
           ))}

@@ -1,6 +1,7 @@
+import { Copy, Download, FileDown, MessageSquare } from 'lucide-react'
 import { useMutation } from '@tanstack/react-query'
-import { useEffect, useId, useRef, useState } from 'react'
-import { Alert, Button, Checkbox } from '../../components/ui'
+import { useState } from 'react'
+import { Alert, Button, Checkbox, Dialog } from '../../components/ui'
 import { exportChatText, exportMarkdown, exportMeeting, exportMeetingTasks } from '../../lib/api'
 import { saveFile } from '../../lib/download'
 import type { MeetingDetail } from '../../lib/types'
@@ -8,21 +9,8 @@ import { NotesTab } from './NotesTab'
 
 /** S-09 Export preview (EXP-01..03): the notes as they will be exported, and four actions. */
 export function ExportDialog({ meeting, onClose }: { meeting: MeetingDetail; onClose: () => void }) {
-  const id = useId()
-  const closeRef = useRef<HTMLButtonElement>(null)
   const [includeUnconfirmed, setIncludeUnconfirmed] = useState(true)
   const [done, setDone] = useState('')
-
-  useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null
-    closeRef.current?.focus()
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('keydown', onKey)
-      previous?.focus?.()
-    }
-  }, [onClose])
 
   const flash = (message: string) => {
     setDone(message)
@@ -68,57 +56,52 @@ export function ExportDialog({ meeting, onClose }: { meeting: MeetingDetail; onC
       }
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/40 p-4" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={`${id}-t`}
-        onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[90vh] w-full max-w-3xl flex-col rounded-xl bg-white shadow-xl"
-      >
-        <div className="flex items-center justify-between border-b border-slate-200 p-4">
-          <h2 id={`${id}-t`} className="text-lg font-semibold">
-            Export notes
-          </h2>
-          <Button ref={closeRef} variant="ghost" onClick={onClose} aria-label="Close export">
-            <span aria-hidden="true">✕</span>
-          </Button>
+    <Dialog title="Export notes" size="xl" onClose={onClose} closeLabel="Close export">
+      <div className="space-y-4">
+        <Checkbox
+          label="Include unconfirmed items (marked “(unconfirmed)”)"
+          checked={includeUnconfirmed}
+          onChange={(e) => setIncludeUnconfirmed(e.target.checked)}
+        />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <fieldset>
+            <legend className="text-caption font-semibold text-muted">Download</legend>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Button icon={FileDown} onClick={() => pdf.mutate()} loading={pdf.isPending}>
+                {pdf.isPending ? 'Preparing PDF…' : 'Download PDF'}
+              </Button>
+              <Button variant="secondary" icon={Download} onClick={() => md.mutate()} loading={md.isPending}>
+                Download Markdown
+              </Button>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend className="text-caption font-semibold text-muted">Copy to the clipboard</legend>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Button variant="secondary" icon={Copy} onClick={() => copyMd.mutate()} loading={copyMd.isPending}>
+                Copy Markdown
+              </Button>
+              <Button variant="secondary" icon={MessageSquare} onClick={() => copyChat.mutate()} loading={copyChat.isPending}>
+                Copy for chat
+              </Button>
+              <Button variant="secondary" icon={Copy} onClick={() => copyGithub.mutate()} loading={copyGithub.isPending}>
+                Copy GitHub Issues
+              </Button>
+              <Button variant="secondary" icon={Copy} onClick={() => copyLinear.mutate()} loading={copyLinear.isPending}>
+                Copy Linear Issues
+              </Button>
+            </div>
+          </fieldset>
         </div>
-        <div className="flex flex-col gap-3 border-b border-slate-200 p-4">
-          <Checkbox
-            label="Include unconfirmed items (marked “(unconfirmed)”)"
-            checked={includeUnconfirmed}
-            onChange={(e) => setIncludeUnconfirmed(e.target.checked)}
-          />
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={() => pdf.mutate()} disabled={pdf.isPending}>
-              <span aria-hidden="true">⬇</span> {pdf.isPending ? 'Preparing PDF…' : 'Download PDF'}
-            </Button>
-            <Button variant="secondary" onClick={() => md.mutate()} disabled={md.isPending}>
-              <span aria-hidden="true">⬇</span> Download Markdown
-            </Button>
-            <Button variant="secondary" onClick={() => copyMd.mutate()} disabled={copyMd.isPending}>
-              <span aria-hidden="true">⧉</span> Copy Markdown
-            </Button>
-            <Button variant="secondary" onClick={() => copyChat.mutate()} disabled={copyChat.isPending}>
-              <span aria-hidden="true">⧉</span> Copy for chat
-            </Button>
-            <Button variant="secondary" onClick={() => copyGithub.mutate()} disabled={copyGithub.isPending}>
-              <span aria-hidden="true">🐙</span> Copy GitHub Issues
-            </Button>
-            <Button variant="secondary" onClick={() => copyLinear.mutate()} disabled={copyLinear.isPending}>
-              <span aria-hidden="true">▲</span> Copy Linear Issues
-            </Button>
-          </div>
-          <span role="status" aria-live="polite" className="text-sm text-slate-700">
-            {done}
-          </span>
-          {error && <Alert kind="error">{(error as Error).message}</Alert>}
-        </div>
-        <div className="overflow-y-auto bg-slate-50 p-4" aria-label="Export preview" role="region">
+        <p role="status" aria-live="polite" className="min-h-5 text-small font-medium text-success">
+          {done}
+        </p>
+        {error && <Alert kind="error">{(error as Error).message}</Alert>}
+        <section aria-label="Export preview" role="region" className="rounded-md bg-canvas p-4 sm:p-6">
+          <p className="mb-4 text-caption font-semibold text-muted">Preview</p>
           <NotesTab meeting={preview} onOpenEvidence={() => undefined} />
-        </div>
+        </section>
       </div>
-    </div>
+    </Dialog>
   )
 }

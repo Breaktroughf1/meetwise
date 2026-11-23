@@ -1,6 +1,7 @@
+import { Users } from 'lucide-react'
 import { useMutation } from '@tanstack/react-query'
 import { useNavigate, useParams } from 'react-router'
-import { Alert, Button } from '../../components/ui'
+import { Alert, Button, Icon, Page } from '../../components/ui'
 import { acceptInvite } from '../../lib/api'
 
 export const INVITE_UNUSABLE =
@@ -15,18 +16,26 @@ export function AcceptInvitePage() {
     onSuccess: (r) => navigate(`/workspaces/${r.workspace_id}`, { replace: true }),
   })
   return (
-    <section aria-labelledby="invite-title" className="max-w-lg space-y-4">
-      <h1 id="invite-title" className="text-2xl font-semibold">
-        Join a workspace
-      </h1>
-      <p className="text-sm text-slate-700">
-        You were invited to a MeetWise workspace. Members can read its meetings and update the tasks
-        linked to them.
-      </p>
-      <Button onClick={() => accept.mutate()} disabled={accept.isPending}>
-        {accept.isPending ? 'Joining…' : 'Join workspace'}
-      </Button>
-      {accept.error && <Alert kind="error">{INVITE_UNUSABLE}</Alert>}
-    </section>
+    <Page width="reading" labelledBy="invite-title" className="max-w-lg space-y-6">
+      <div className="rounded-lg bg-surface p-6 shadow-1">
+        <span className="flex size-11 items-center justify-center rounded-full bg-accent/10 text-accent">
+          <Icon as={Users} />
+        </span>
+        <h1 id="invite-title" className="mt-4 text-title font-semibold">
+          Join a workspace
+        </h1>
+        <p className="mt-2 text-small text-muted">
+          You were invited to a MeetWise workspace. Members can read its meetings and update the tasks linked to them.
+        </p>
+        <Button className="mt-5" onClick={() => accept.mutate()} loading={accept.isPending}>
+          {accept.isPending ? 'Joining…' : 'Join workspace'}
+        </Button>
+        {accept.error && (
+          <div className="mt-4">
+            <Alert kind="error">{INVITE_UNUSABLE}</Alert>
+          </div>
+        )}
+      </div>
+    </Page>
   )
 }

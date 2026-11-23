@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Alert } from '../../components/ui'
+import { Alert, SuccessText } from '../../components/ui'
 import { updateRetention, type Profile, type RetentionDays } from '../../lib/api'
 
 export const RETENTION_OPTIONS: { value: RetentionDays; label: string }[] = [
@@ -21,17 +21,17 @@ export function RetentionSection({ profile }: { profile: Profile }) {
     },
   })
   return (
-    <section aria-labelledby="retention-title" className="rounded-xl border border-slate-200 bg-white p-5">
-      <h2 id="retention-title" className="text-lg font-semibold">
+    <section aria-labelledby="retention-title" className="rounded-lg bg-surface p-5 shadow-1 sm:p-6">
+      <h2 id="retention-title" className="text-heading font-semibold">
         Audio retention
       </h2>
       <fieldset className="mt-3">
-        <legend className="text-sm text-slate-700">
+        <legend className="text-small text-text">
           Delete recordings this long after they are processed. Transcripts and notes are kept.
         </legend>
         <div className="mt-2 space-y-2">
           {RETENTION_OPTIONS.map((o) => (
-            <label key={o.value} className="flex items-center gap-2 text-sm">
+            <label key={o.value} className="flex items-center gap-2 text-small">
               <input
                 type="radio"
                 name="retention"
@@ -49,9 +49,7 @@ export function RetentionSection({ profile }: { profile: Profile }) {
         </div>
       </fieldset>
       {saved && (
-        <p role="status" className="mt-2 text-sm text-emerald-800">
-          <span aria-hidden="true">✓ </span>Saved
-        </p>
+        <SuccessText className="mt-3">Saved</SuccessText>
       )}
       {save.error && <Alert kind="error">{(save.error as Error).message}</Alert>}
     </section>

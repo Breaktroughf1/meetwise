@@ -1,12 +1,13 @@
+import { Trash } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { Spinner } from '../../components/Spinner'
-import { Alert, Button, TextField } from '../../components/ui'
+import { Alert, Button, Page, PageHeader, Spinner, SuccessText, TextField } from '../../components/ui'
 import { deleteMe, getMe, updateMe } from '../../lib/api'
 import { formatDate } from '../../lib/dates'
 import { ACCOUNT_DELETED_KEY } from '../../lib/messages'
 import { supabase } from '../../lib/supabase'
+import { AppearanceSection } from './AppearanceSection'
 import { DataSection } from './DataSection'
 import { RemindersSection } from './RemindersSection'
 import { RetentionSection } from './RetentionSection'
@@ -55,22 +56,20 @@ export function SettingsPage() {
   }
 
   return (
-    <section aria-labelledby="settings-title" className="max-w-2xl space-y-6">
-      <h1 id="settings-title" className="text-2xl font-semibold">
-        Settings
-      </h1>
+    <Page width="reading" labelledBy="settings-title" className="space-y-6">
+      <PageHeader id="settings-title" title="Settings" />
 
-      <section aria-labelledby="profile-title" className="rounded-xl border border-slate-200 bg-white p-5">
-        <h2 id="profile-title" className="text-lg font-semibold">
+      <section aria-labelledby="profile-title" className="rounded-lg bg-surface p-5 shadow-1 sm:p-6">
+        <h2 id="profile-title" className="text-heading font-semibold">
           Profile
         </h2>
-        <dl className="mt-3 grid grid-cols-[8rem_1fr] gap-y-2 text-sm">
-          <dt className="text-slate-500">Email</dt>
+        <dl className="mt-4 grid grid-cols-[8rem_minmax(0,1fr)] gap-y-2 text-small">
+          <dt className="text-muted">Email</dt>
           <dd className="break-all">{profile.email ?? '—'}</dd>
-          <dt className="text-slate-500">Member since</dt>
+          <dt className="text-muted">Member since</dt>
           <dd>{formatDate(profile.created_at.slice(0, 10))}</dd>
-          <dt className="text-slate-500">Meetings</dt>
-          <dd>{profile.meetings}</dd>
+          <dt className="text-muted">Meetings</dt>
+          <dd className="tabular-nums">{profile.meetings}</dd>
         </dl>
         <form onSubmit={submitName} className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
           <TextField
@@ -83,17 +82,17 @@ export function SettingsPage() {
             }}
             className="flex-1"
           />
-          <Button type="submit" variant="secondary" disabled={save.isPending || name === null}>
+          <Button type="submit" variant="secondary" disabled={name === null} loading={save.isPending}>
             {save.isPending ? 'Saving…' : 'Save'}
           </Button>
         </form>
         {saved && (
-          <p role="status" className="mt-2 text-sm text-emerald-800">
-            <span aria-hidden="true">✓ </span>Saved
-          </p>
+          <SuccessText className="mt-3">Saved</SuccessText>
         )}
         {save.error && <Alert kind="error">{(save.error as Error).message}</Alert>}
       </section>
+
+      <AppearanceSection />
 
       <TwoStepSection />
 
@@ -103,44 +102,44 @@ export function SettingsPage() {
 
       <DataSection />
 
-      <section aria-labelledby="legal-title" className="rounded-xl border border-slate-200 bg-white p-5">
-        <h2 id="legal-title" className="text-lg font-semibold">
+      <section aria-labelledby="legal-title" className="rounded-lg bg-surface p-5 shadow-1 sm:p-6">
+        <h2 id="legal-title" className="text-heading font-semibold">
           Privacy and terms
         </h2>
-        <ul className="mt-2 space-y-1 text-sm">
+        <ul className="mt-3 space-y-1 text-small">
           <li>
-            <Link to="/privacy" className="text-indigo-700 underline">
+            <Link to="/privacy" className="inline-flex min-h-11 items-center font-medium text-accent underline underline-offset-2">
               Privacy Notice
             </Link>
           </li>
           <li>
-            <Link to="/terms" className="text-indigo-700 underline">
+            <Link to="/terms" className="inline-flex min-h-11 items-center font-medium text-accent underline underline-offset-2">
               Terms of use
             </Link>
           </li>
           <li>
-            <Link to="/pricing" className="text-indigo-700 underline">
+            <Link to="/pricing" className="inline-flex min-h-11 items-center font-medium text-accent underline underline-offset-2">
               Plans and pricing
             </Link>
           </li>
           {profile.is_admin && (
             <li>
-              <Link to="/admin/metrics" className="text-indigo-700 underline">
+              <Link to="/admin/metrics" className="inline-flex min-h-11 items-center font-medium text-accent underline underline-offset-2">
                 Metrics (admins)
               </Link>
             </li>
           )}
         </ul>
-        <div className="mt-2 text-sm text-slate-700">
+        <div className="mt-2 text-small text-text">
           <GrievanceContact />
         </div>
       </section>
 
-      <section aria-labelledby="delete-title" className="rounded-xl border border-red-200 bg-white p-5">
-        <h2 id="delete-title" className="text-lg font-semibold text-red-800">
+      <section aria-labelledby="delete-title" className="rounded-lg bg-surface p-5 shadow-1 ring-1 ring-danger/40 sm:p-6">
+        <h2 id="delete-title" className="text-heading font-semibold text-danger">
           Delete account
         </h2>
-        <p className="mt-2 text-sm text-slate-700">
+        <p className="mt-2 text-small text-text">
           This permanently deletes your account and every meeting in it: recordings, transcripts, notes,
           decisions and tasks. It cannot be undone.
         </p>
@@ -157,12 +156,12 @@ export function SettingsPage() {
             autoComplete="off"
             onChange={(e) => setConfirmText(e.target.value)}
           />
-          <Button type="submit" variant="danger" disabled={confirmText !== 'DELETE' || remove.isPending}>
+          <Button type="submit" variant="danger" icon={Trash} disabled={confirmText !== 'DELETE'} loading={remove.isPending}>
             {remove.isPending ? 'Deleting…' : 'Delete my account'}
           </Button>
         </form>
         {remove.error && <Alert kind="error">{(remove.error as Error).message}</Alert>}
       </section>
-    </section>
+    </Page>
   )
 }

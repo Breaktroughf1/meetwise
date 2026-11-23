@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
-import { Alert, Button } from '../../components/ui'
+import { Download, Mail, RefreshCw, Share2, Trash, Users } from 'lucide-react'
+import { Alert, Button, Dialog, Menu, SelectField, type MenuItem } from '../../components/ui'
 import { listWorkspaces, regenerateMeeting, updateMeeting } from '../../lib/api'
 import type { MeetingDetail } from '../../lib/types'
 import { DELETE_BODY, useDeleteMeeting } from './useDeleteMeeting'
@@ -51,91 +52,79 @@ export function MeetingActions({ meeting }: { meeting: MeetingDetail }) {
   })
   const error = remove.error ?? regenerate.error ?? move.error
 
-  return (
-    <div className="flex flex-col items-start gap-2 sm:items-end">
-      <div className="flex flex-wrap gap-2">
-        {completed && (
-          <Button variant="secondary" onClick={() => setExporting(true)}>
-            <span aria-hidden="true">⬇</span> Export
-          </Button>
-        )}
-        {completed && meeting.is_owner && (
-          <Button variant="secondary" onClick={() => setDraftingFollowUp(true)}>
-            <span aria-hidden="true">✉</span> Draft Follow-up
-          </Button>
-        )}
-        {completed && meeting.is_owner && (
-          <Button variant="secondary" onClick={() => setSharing(true)}>
-            <span aria-hidden="true">🔗</span> Share
-          </Button>
-        )}
-        {completed && meeting.is_owner && (
-          <Button variant="secondary" onClick={() => setRegenerating(true)}>
-            <span aria-hidden="true">↻</span> Regenerate analysis
-          </Button>
-        )}
-        {canMove && (
-          <Button
-            variant="secondary"
-            onClick={() => {
+  const items: MenuItem[] = [
+    ...(completed && meeting.is_owner
+      ? [
+          { label: 'Draft follow-up email', icon: Mail, onSelect: () => setDraftingFollowUp(true) },
+          { label: 'Regenerate analysis', icon: RefreshCw, onSelect: () => setRegenerating(true) },
+        ]
+      : []),
+    ...(canMove
+      ? [
+          {
+            label: 'Move to workspace',
+            icon: Users,
+            onSelect: () => {
               setTarget(workspaces.data![0]!.id)
               setMoving(true)
-            }}
-          >
-            <span aria-hidden="true">◇</span> Move to workspace
+            },
+          },
+        ]
+      : []),
+    ...(meeting.can_delete
+      ? [{ label: 'Delete meeting', icon: Trash, tone: 'danger' as const, separated: true, onSelect: () => setConfirming(true) }]
+      : []),
+  ]
+
+  return (
+    <div className="flex flex-col items-start gap-2 sm:items-end">
+      <div className="flex flex-wrap items-center gap-2">
+        {completed && (
+          <Button variant="secondary" icon={Download} onClick={() => setExporting(true)}>
+            Export
           </Button>
         )}
-        {meeting.can_delete && (
-          <Button variant="ghost" onClick={() => setConfirming(true)}>
-            Delete
+        {completed && meeting.is_owner && (
+          <Button icon={Share2} onClick={() => setSharing(true)}>
+            Share
           </Button>
         )}
+        {items.length > 0 && <Menu label="More actions" items={items} />}
       </div>
       {error && <Alert kind="error">{(error as Error).message}</Alert>}
       {moving && workspaces.data && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/40 p-4" onClick={() => setMoving(false)}>
+        <Dialog
+          title="Move to a workspace?"
+          description={MOVE_BODY}
+          size="sm"
+          onClose={() => setMoving(false)}
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setMoving(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" form="move-form" loading={move.isPending}>
+                Move meeting
+              </Button>
+            </>
+          }
+        >
           <form
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="move-title"
-            onClick={(e) => e.stopPropagation()}
-            onKeyDown={(e) => e.key === 'Escape' && setMoving(false)}
+            id="move-form"
             onSubmit={(e) => {
               e.preventDefault()
               move.mutate()
             }}
-            className="w-full max-w-sm rounded-xl bg-white p-5 shadow-xl"
           >
-            <h2 id="move-title" className="text-lg font-semibold">
-              Move to a workspace?
-            </h2>
-            <p className="mt-2 text-sm text-slate-700">{MOVE_BODY}</p>
-            <label htmlFor="move-target" className="mt-3 block text-sm font-medium">
-              Workspace
-            </label>
-            <select
-              id="move-target"
-              autoFocus
-              value={target}
-              onChange={(e) => setTarget(e.target.value)}
-              className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
-            >
+            <SelectField id="move-target" label="Workspace" value={target} onChange={(e) => setTarget(e.target.value)}>
               {workspaces.data.map((w) => (
                 <option key={w.id} value={w.id}>
                   {w.name}
                 </option>
               ))}
-            </select>
-            <div className="mt-5 flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => setMoving(false)}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={move.isPending}>
-                Move meeting
-              </Button>
-            </div>
+            </SelectField>
           </form>
-        </div>
+        </Dialog>
       )}
       {sharing && <ShareDialog meetingId={meeting.id} onClose={() => setSharing(false)} />}
       {exporting && <ExportDialog meeting={meeting} onClose={() => setExporting(false)} />}
@@ -145,6 +134,7 @@ export function MeetingActions({ meeting }: { meeting: MeetingDetail }) {
           title={REGENERATE_TITLE}
           body={REGENERATE_BODY}
           confirmLabel="Regenerate"
+          tone="primary"
           busy={regenerate.isPending}
           busyLabel="Starting…"
           onConfirm={() => regenerate.mutate()}

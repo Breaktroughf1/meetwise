@@ -39,8 +39,8 @@ export function ResetPage() {
           {isSubmitting ? 'Sending…' : 'Send reset link'}
         </Button>
       </form>
-      <p className="mt-4 text-sm text-slate-600">
-        <Link to="/login" className="font-medium text-indigo-700 underline">
+      <p className="mt-4 text-small text-muted">
+        <Link to="/login" className="font-medium text-accent underline">
           Back to sign in
         </Link>
       </p>

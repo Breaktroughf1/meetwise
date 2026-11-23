@@ -1,6 +1,7 @@
+import { Check } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
-import { Alert, Button } from '../components/ui'
+import { Alert, Button, Icon, Notice, PublicLayout, SuccessText, cx } from '../components/ui'
 import { useAuth } from '../features/auth/authContext'
 import { getWaitlist, joinWaitlist, leaveWaitlist, type WaitlistPlan } from '../lib/api'
 
@@ -52,62 +53,61 @@ export function PricingPage() {
   const busy = join.isPending || leave.isPending
 
   return (
-    <main id="main" className="mx-auto max-w-5xl p-6">
-      <p className="text-sm">
-        <Link to="/" className="text-indigo-700 underline">
-          MeetWise
-        </Link>
-      </p>
-      <h1 className="mt-2 text-2xl font-semibold">Plans and pricing</h1>
-      <p className="mt-1 max-w-2xl text-sm text-slate-600">
+    <PublicLayout width="max-w-5xl">
+      <h1 className="text-display font-semibold">Plans and pricing</h1>
+      <p className="mt-2 max-w-2xl text-muted">
         MeetWise is free during the pilot. These are the plans we plan to offer: join the waitlist for the one you
         would buy. Nothing is charged and no payment details are asked for.
       </p>
 
       {current && (
-        <div role="status" className="mt-4 flex flex-wrap items-center gap-3 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
-          <span>
-            <span aria-hidden="true">✓ </span>
-            You're on the waitlist for {PLAN_NAME[current.plan]} ({current.billing}).
-          </span>
-          <Button type="button" variant="ghost" onClick={() => leave.mutate()} disabled={busy}>
-            Leave the waitlist
-          </Button>
+        <div className="mt-6">
+          <Notice
+            tone="success"
+            title={`You're on the waitlist for ${PLAN_NAME[current.plan]} (${current.billing}).`}
+            action={
+              <Button type="button" variant="secondary" size="sm" onClick={() => leave.mutate()} disabled={busy}>
+                Leave the waitlist
+              </Button>
+            }
+          />
         </div>
       )}
-      {(join.error || leave.error) && <Alert kind="error">{((join.error || leave.error) as Error).message}</Alert>}
+      {(join.error || leave.error) && (
+        <div className="mt-4">
+          <Alert kind="error">{((join.error || leave.error) as Error).message}</Alert>
+        </div>
+      )}
 
-      <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {PLANS.map((p) => (
-          <li key={p.id} className="flex flex-col rounded-xl border border-slate-200 bg-white p-5">
-            <h2 className="text-lg font-semibold">{p.name}</h2>
-            <p className="mt-1 text-xl font-semibold">{p.price}</p>
-            {p.yearly && <p className="text-sm text-slate-600">or {p.yearly}</p>}
-            {p.survey && <p className="mt-1 text-xs text-slate-500">Later; tell us if your team wants it.</p>}
-            <ul className="mt-3 flex-1 space-y-1 text-sm text-slate-700">
+          <li key={p.id} className={cx('flex flex-col rounded-lg bg-surface p-5 shadow-1', current?.plan === p.id && 'ring-2 ring-success')}>
+            <h2 className="text-heading font-semibold">{p.name}</h2>
+            <p className="mt-2 text-title font-semibold tabular-nums">{p.price}</p>
+            {p.yearly && <p className="text-small text-muted">or {p.yearly}</p>}
+            {p.survey && <p className="mt-1 text-caption text-muted">Later; tell us if your team wants it.</p>}
+            <ul className="mt-4 flex-1 space-y-2 text-small text-text">
               {p.features.map((f) => (
-                <li key={f}>
-                  <span aria-hidden="true">✓ </span>
+                <li key={f} className="flex items-start gap-2">
+                  <Icon as={Check} size="sm" className="mt-0.5 text-success" />
                   {f}
                 </li>
               ))}
             </ul>
-            <div className="mt-4 space-y-2">
+            <div className="mt-5 space-y-2">
               {p.id === 'free' ? (
-                <p className="text-sm text-slate-600">No waitlist needed.</p>
+                <p className="text-small text-muted">No waitlist needed.</p>
               ) : !session ? (
-                <Link to="/register" className="text-sm font-medium text-indigo-700 underline">
+                <Link to="/register" className="inline-flex min-h-11 items-center text-small font-medium text-accent underline underline-offset-2">
                   Create an account to join the waitlist
                 </Link>
               ) : current?.plan === p.id ? (
-                <p className="text-sm font-medium text-emerald-800">
-                  <span aria-hidden="true">✓ </span>On the waitlist
-                </p>
+                <SuccessText>On the waitlist</SuccessText>
               ) : (
                 <>
                   <Button
                     type="button"
-                    className="w-full"
+                    className="w-full whitespace-normal py-2 text-center"
                     disabled={busy || entry.isLoading}
                     onClick={() => join.mutate({ plan: p.id as WaitlistPlan, billing: 'monthly' })}
                   >
@@ -117,7 +117,7 @@ export function PricingPage() {
                     <Button
                       type="button"
                       variant="secondary"
-                      className="w-full"
+                      className="w-full whitespace-normal py-2 text-center"
                       disabled={busy || entry.isLoading}
                       onClick={() => join.mutate({ plan: p.id as WaitlistPlan, billing: 'yearly' })}
                     >
@@ -130,9 +130,9 @@ export function PricingPage() {
           </li>
         ))}
       </ul>
-      <p className="mt-6 text-xs text-slate-500">
+      <p className="mt-8 text-caption text-muted">
         Prices in Indian rupees. Plans and prices may change before launch.
       </p>
-    </main>
+    </PublicLayout>
   )
 }

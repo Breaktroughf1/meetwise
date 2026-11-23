@@ -1,0 +1,71 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Variant C · Review queue</title>
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="base.css"><style>
+.back{display:inline-flex;align-items:center;gap:var(--space-1);text-decoration:none;min-height:var(--target-min)}
+.head{display:flex;gap:var(--space-4);align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+.head-text{min-width:0;flex:1 1 380px}.head h1{overflow-wrap:anywhere}
+.meta{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center;margin-top:var(--space-2)}
+.head-actions{display:flex;gap:var(--space-2);flex:none}
+.ai-note{display:flex;gap:var(--space-2);align-items:flex-start;margin-top:var(--space-4)}
+.sample-note{margin-top:var(--space-2)}
+.sec-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3)}
+.row-actions{display:flex;gap:var(--space-1);align-items:center;flex:none}
+@media (max-width:767px){.head-actions .btn-secondary{display:none}.head-actions{width:100%}.head-actions .btn-primary{flex:1}}
+
+.page{max-width:880px;margin:0 auto;padding:var(--space-8) var(--space-6) var(--space-16)}
+.progress{margin-top:var(--space-6);background:var(--color-surface);border-radius:var(--radius-lg);box-shadow:var(--shadow-1);padding:var(--space-5)}
+.bar{height:8px;border-radius:var(--radius-full);background:var(--color-sunken);overflow:hidden;margin-top:var(--space-3)}
+.bar span{display:block;height:100%;width:75%;background:var(--color-success);border-radius:inherit}
+.legend{display:flex;flex-wrap:wrap;gap:var(--space-4);margin-top:var(--space-3)}
+.qcard{background:var(--color-surface);border-radius:var(--radius-lg);box-shadow:var(--shadow-1);padding:var(--space-5);border-left:3px dashed var(--color-warning)}
+.qcard+.qcard{margin-top:var(--space-3)}
+.qactions{display:flex;gap:var(--space-2);margin-top:var(--space-4);flex-wrap:wrap}
+.group{margin-top:var(--space-10)}
+.done{display:flex;gap:var(--space-3);align-items:flex-start;padding:var(--space-3) 0;border-top:1px solid var(--color-border)}
+details summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;min-height:var(--target-min)}
+details summary::-webkit-details-marker{display:none}
+.bul{padding-left:var(--space-5);margin-top:var(--space-2)}.bul li{margin-top:var(--space-1)}
+@media (max-width:767px){.page{padding:var(--space-4) var(--space-4) var(--space-12)}.qactions .btn{flex:1}}
+</style></head><body>
+<div class="app"><nav class="side" aria-label="Main">
+<div class="brand"><span class="brand-mark" aria-hidden="true"></span>MeetWise</div>
+<a class="nav-item" href="#"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-layout-dashboard"/></svg>Dashboard</a>
+<a class="nav-item" href="#" aria-current="page"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-file-text"/></svg>Meetings</a>
+<a class="nav-item" href="#"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-list-checks"/></svg>My tasks</a>
+<a class="nav-item" href="#"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-message-circle-question-mark"/></svg>Ask</a>
+<a class="nav-item" href="#"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-users"/></svg>Workspaces</a>
+<div class="nav-spacer"></div>
+<a class="nav-item" href="#"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-settings"/></svg>Settings</a>
+<a class="nav-item" href="#"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-user-round"/></svg>priya@example.test</a>
+</nav><main class="main"><div class="page">
+<a class="back t-small muted" href="#"><svg class="icon-sm" aria-hidden="true"><use href="icons.svg#i-arrow-left"/></svg>Meetings</a>
+<div class="head">
+  <div class="head-text"><h1 class="t-display">Sample: Capstone sprint planning</h1>
+    <p class="meta t-small muted"><span class="num">10 Nov 2026</span><span aria-hidden="true">·</span><span>Priya, Ravi, Anita</span><span aria-hidden="true">·</span><span>Pasted transcript</span>
+    <span class="chip chip-success"><svg class="icon-sm" aria-hidden="true"><use href="icons.svg#i-circle-check"/></svg>Notes ready</span></p></div>
+  <div class="head-actions">
+    <button class="btn btn-secondary"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-download"/></svg>Export</button>
+    <button class="btn btn-primary"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-share-2"/></svg>Share</button>
+    <button class="btn btn-ghost btn-icon" aria-label="More actions"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-ellipsis"/></svg></button>
+  </div>
+</div><p class="ai-note t-small muted"><svg class="icon-sm" aria-hidden="true"><use href="icons.svg#i-info"/></svg><span>AI-written from the transcript. Each item shows the line it came from. Check owners and dates before you share.</span></p>
+<p class="sample-note t-caption muted">This is a sample meeting from a made-up script. Explore it, edit it or delete it.</p>
+<section class="progress" aria-labelledby="pr"><div class="sec-head"><h2 id="pr" class="t-heading">Review the notes</h2><span class="t-small muted num">6 of 8 checked</span></div>
+<div class="bar" role="img" aria-label="6 of 8 items checked"><span></span></div>
+<div class="legend t-small"><span><svg class="icon-sm" aria-hidden="true"><use href="icons.svg#i-circle-check"/></svg> 1 confirmed</span><span><svg class="icon-sm" aria-hidden="true"><use href="icons.svg#i-check"/></svg> 6 quotes found</span><span style="color:var(--color-warning)"><svg class="icon-sm" aria-hidden="true"><use href="icons.svg#i-triangle-exclamation-point"/></svg> 2 need you</span></div></section>
+<section class="group" aria-labelledby="nq"><h2 id="nq" class="t-title">Needs your review <span class="muted num">2</span></h2><div style="margin-top:var(--space-4)"><article class="qcard"><p class="t-caption" style="color:var(--color-warning);font-weight:600;display:flex;gap:4px;align-items:center"><svg class="icon-sm" aria-hidden="true"><use href="icons.svg#i-triangle-exclamation-point"/></svg>No clear due date</p>
+<h3 class="t-heading" style="margin-top:var(--space-2)">Create the wireframes for the dashboard and the meeting page</h3>
+<p class="t-small" style="margin-top:var(--space-1)"><span class="muted">Owner</span> Anita · <span class="muted">Due</span> <span class="muted">No due date</span> <span class="muted">(said “next week sometime”)</span></p>
+<div class="receipt unverified"><q>Sure, I&#x27;ll do the wireframes. Probably next week sometime.</q><div class="src"><span>Anita · turn 12</span><a href="#t12">Show in transcript</a></div></div>
+<div class="qactions"><button class="btn btn-primary"><svg class="icon-sm" aria-hidden="true"><use href="icons.svg#i-check"/></svg>Looks right</button><button class="btn btn-secondary"><svg class="icon-sm" aria-hidden="true"><use href="icons.svg#i-pencil"/></svg>Set owner and date</button><button class="btn btn-ghost"><svg class="icon-sm" aria-hidden="true"><use href="icons.svg#i-trash"/></svg>Remove</button></div></article><article class="qcard"><p class="t-caption" style="color:var(--color-warning);font-weight:600;display:flex;gap:4px;align-items:center"><svg class="icon-sm" aria-hidden="true"><use href="icons.svg#i-triangle-exclamation-point"/></svg>Nobody took this on</p>
+<h3 class="t-heading" style="margin-top:var(--space-2)">Update the project slides with the new architecture diagram</h3>
+<p class="t-small" style="margin-top:var(--space-1)"><span class="muted">Owner</span> <span class="muted">Not specified</span> · <span class="muted">Due</span> <span class="muted">No due date</span></p>
+<div class="receipt unverified"><q>Also, someone should update the project slides with the new architecture diagram.</q><div class="src"><span>Priya · turn 13</span><a href="#t13">Show in transcript</a></div></div>
+<div class="qactions"><button class="btn btn-primary"><svg class="icon-sm" aria-hidden="true"><use href="icons.svg#i-check"/></svg>Looks right</button><button class="btn btn-secondary"><svg class="icon-sm" aria-hidden="true"><use href="icons.svg#i-pencil"/></svg>Set owner and date</button><button class="btn btn-ghost"><svg class="icon-sm" aria-hidden="true"><use href="icons.svg#i-trash"/></svg>Remove</button></div></article></div></section>
+<section class="group" aria-labelledby="sm"><div class="sec-head"><h2 id="sm" class="t-title">Summary</h2><button class="btn btn-ghost btn-sm"><svg class="icon-sm" aria-hidden="true"><use href="icons.svg#i-pencil"/></svg>Edit</button></div><p style="margin-top:var(--space-3);max-width:68ch">The team met to lock the technology stack, split this week&#x27;s work and plan the supervisor review. They agreed on FastAPI with React and Vite, chose Supabase over Firebase, set a 30-minute recording cap for the demo and will demo the upload-to-notes flow on Saturday. Ravi owns the API spec and the Supabase setup; Anita owns the wireframes; the slides update still needs an owner.</p><h3 class="t-small" style="font-weight:600;margin-top:var(--space-4)">Technology stack</h3><ul class="bul"><li>FastAPI for the backend because the team knows Python.</li><li>React with Vite for the frontend.</li><li>Supabase chosen for Postgres, auth and storage; Firebase was not adopted.</li></ul><h3 class="t-small" style="font-weight:600;margin-top:var(--space-4)">Work split for the week</h3><ul class="bul"><li>Ravi writes the API spec and sets up the Supabase project.</li><li>Anita creates the dashboard and meeting-page wireframes.</li><li>Updating the project slides has no owner yet.</li></ul></section>
+<section class="group" aria-labelledby="ck"><details open><summary><h2 id="ck" class="t-title">Checked items <span class="muted num">6</span></h2><svg class="icon" aria-hidden="true"><use href="icons.svg#i-chevron-down"/></svg></summary><div class="done"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-circle-check"/></svg><div><p>Use FastAPI for the backend and React with Vite for the frontend.</p><div class="receipt"><q>Okay, so we&#x27;re agreed: FastAPI for the backend and React with Vite for the frontend. That&#x27;s decided.</q><div class="src"><span>Priya · turn 4</span><a href="#t4">Show in transcript</a><span><svg class="icon-sm" aria-hidden="true"><use href="icons.svg#i-check"/></svg> Quote found in transcript</span></div></div></div></div><div class="done"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-circle-check"/></svg><div><p>Use Supabase (not Firebase) for database, auth and storage.</p><div class="receipt"><q>We&#x27;ll use Supabase, since it gives us Postgres, auth and storage in one place. Final answer: Supabase.</q><div class="src"><span>Priya · turn 7</span><a href="#t7">Show in transcript</a><span><svg class="icon-sm" aria-hidden="true"><use href="icons.svg#i-check"/></svg> Quote found in transcript</span></div></div></div></div><div class="done"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-circle-check"/></svg><div><p>Demo the upload-to-notes flow to the supervisor on Saturday the fourteenth.</p><div class="receipt"><q>For the supervisor review, we&#x27;ll demo the upload-to-notes flow on Saturday the fourteenth.</q><div class="src"><span>Priya · turn 19</span><a href="#t19">Show in transcript</a><span><svg class="icon-sm" aria-hidden="true"><use href="icons.svg#i-check"/></svg> Quote found in transcript</span></div></div></div></div><div class="done"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-circle-check"/></svg><div><p>Cap recordings at thirty minutes for the demo.</p><div class="receipt"><q>Let&#x27;s cap it at thirty minutes for the demo.</q><div class="src"><span>Priya · turn 23</span><a href="#t23">Show in transcript</a><span><svg class="icon-sm" aria-hidden="true"><use href="icons.svg#i-check"/></svg> Quote found in transcript</span></div></div></div></div><div class="done"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-circle-dashed"/></svg><div><p>Write the API spec for the upload and meeting endpoints</p><p class="t-small muted" style="margin-top:2px">Ravi · <span class="num">13 Nov 2026</span> <span class="chip chip-danger"><svg class="icon-sm" aria-hidden="true"><use href="icons.svg#i-clock"/></svg>Overdue</span></p></div></div><div class="done"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-circle-dashed"/></svg><div><p>Set up the Supabase project and invite the team</p><p class="t-small muted" style="margin-top:2px">Ravi · <span class="num">11 Nov 2026</span> <span class="chip chip-danger"><svg class="icon-sm" aria-hidden="true"><use href="icons.svg#i-clock"/></svg>Overdue</span></p></div></div></details></section>
+</div></main></div>
+<nav class="tabbar" aria-label="Main">
+<a href="#"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-layout-dashboard"/></svg>Home</a><a href="#" aria-current="page"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-file-text"/></svg>Meetings</a>
+<a href="#"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-list-checks"/></svg>Tasks</a><a href="#"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-message-circle-question-mark"/></svg>Ask</a><a href="#"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-menu"/></svg>More</a>
+</nav></body></html>

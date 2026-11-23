@@ -11,7 +11,7 @@ export function GoogleSignIn() {
   if (!GOOGLE_ENABLED) return null
   return (
     <div className="mt-4 space-y-2">
-      <p className="text-center text-xs uppercase tracking-wide text-slate-500">or</p>
+      <p className="text-center text-caption uppercase tracking-wide text-muted">or</p>
       <Button
         variant="secondary"
         className="w-full"
