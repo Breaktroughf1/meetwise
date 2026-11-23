@@ -23,7 +23,7 @@ dependencies = [
 
 [project.optional-dependencies]
 gpu = [
-    "nvidia-cublas-cu12>=12.4,<13",
+    "nvidia-cublas-cu12>=12.4,<12.5",  # match the CUDA 12.4 drivers (r550) we target
     "nvidia-cudnn-cu12>=9.1,<10",
 ]
 
