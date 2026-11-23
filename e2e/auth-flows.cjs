@@ -10,6 +10,7 @@ const WEB = process.env.WEB || 'http://localhost:5173';
   const errors = []; p.on('console', m => { if (m.type() === 'error' && !/401|400|Failed to load/.test(m.text())) errors.push(m.text()); });
   const email = `reset-${Date.now()}@example.test`;
   await p.goto(`${WEB}/register`);
+  await p.getByLabel('Your name').fill('Reset Tester');
   await p.getByLabel('Email').fill(email);
   await p.getByLabel('Password', { exact: true }).fill('old-password-123');
   await p.getByLabel('Confirm password').fill('old-password-123');
