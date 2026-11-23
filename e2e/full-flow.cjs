@@ -195,16 +195,21 @@ async function createMeeting(p, title, mode, payload) {
   if (!(await p.getByRole('link', { name: 'DOCX design review' }).count())) throw new Error('search');
   ok('meetings search by title (debounced)');
 
-  // My Tasks (T-17)
-  await p.getByRole('link', { name: 'My Tasks' }).click();
-  await p.getByRole('heading', { name: 'My Tasks' }).waitFor();
+  // Tasks (T-17, S-08)
+  await p.getByRole('link', { name: 'Tasks', exact: true }).click();
+  await p.getByRole('heading', { name: 'Tasks', exact: true }).waitFor();
   await p.getByText(/\d+ tasks?/).waitFor();
+  await p.getByRole('radio', { name: 'Assigned to me' }).check();
+  await p.getByText('Only tasks linked to you are shown.', { exact: false }).waitFor();
+  await p.getByText('No tasks are assigned to you.').waitFor();
+  await p.getByRole('radio', { name: 'All tasks' }).check();
+  await p.getByText(/^[1-9]\d* tasks?$/).waitFor();
   const firstStatus = p.getByLabel(/^Status of /).first();
   await firstStatus.selectOption('completed');
   await p.waitForTimeout(800);
   await p.getByLabel('Status', { exact: true }).selectOption('completed');
   await p.getByText(/^[1-9]\d* tasks?$/).waitFor();
-  ok('My Tasks: list, inline status change, status filter');
+  ok('Tasks: list, Assigned to me (no name yet), inline status change, status filter');
 
   // Settings
   await p.getByRole('link', { name: 'Settings' }).click();

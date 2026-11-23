@@ -14,7 +14,7 @@ type Item = { to: string; label: string; short?: string; icon: LucideIcon; end?:
 const NAV: Item[] = [
   { to: '/', label: 'Dashboard', short: 'Home', icon: LayoutDashboard, end: true, mobile: true },
   { to: '/meetings', label: 'Meetings', icon: FileText, mobile: true },
-  { to: '/tasks', label: 'My Tasks', short: 'Tasks', icon: ListChecks, mobile: true },
+  { to: '/tasks', label: 'Tasks', icon: ListChecks, mobile: true },
   { to: '/ask', label: 'Ask', icon: MessageCircleQuestionMark, mobile: true },
   { to: '/workspaces', label: 'Workspaces', icon: Users, mobile: false },
 ]

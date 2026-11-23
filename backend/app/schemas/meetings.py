@@ -223,6 +223,8 @@ class TaskOut(ActionItemOut):
     meeting_id: uuid.UUID
     meeting_title: str
     meeting_date: date
+    # S-08: why the task is the viewer's: linked to their account, or the owner name matches theirs
+    assignment: Literal["linked", "name"] | None = None
 
 
 class TaskList(BaseModel):

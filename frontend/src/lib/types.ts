@@ -117,7 +117,13 @@ export type Segment = {
   edited: boolean
 }
 
-export type Task = ActionItem & { meeting_id: string; meeting_title: string; meeting_date: string }
+export type Task = ActionItem & {
+  meeting_id: string
+  meeting_title: string
+  meeting_date: string
+  /** S-08: why the task is the viewer's (linked to their account, or the owner name matches theirs). */
+  assignment?: 'linked' | 'name' | null
+}
 
 // TEAM-01..04 (S-11)
 export type WorkspaceRole = 'admin' | 'member'
