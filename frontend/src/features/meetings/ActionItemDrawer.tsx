@@ -122,7 +122,7 @@ export function ActionItemDrawer({
             label="Linked member"
             value={linked}
             onChange={(e) => setLinked(e.target.value)}
-            hint="The linked member sees this task in My Tasks and can update its status."
+            hint="The linked member sees this task in Tasks and can update its status."
           >
             <option value="">Not linked</option>
             {members.map((m) => (

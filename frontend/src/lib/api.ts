@@ -485,7 +485,7 @@ export const updateRetention = (audio_retention_days: RetentionDays) =>
 export const deleteMe = () =>
   apiFetch<void>('/api/me', { method: 'DELETE', body: JSON.stringify({ confirm: 'DELETE' }) })
 
-export type TaskFilters = { status?: string; owner?: string; due?: string }
+export type TaskFilters = { status?: string; owner?: string; due?: string; assigned?: 'true' }
 export const listTasks = (filters: TaskFilters = {}) =>
   apiFetch<{ items: Task[] }>(`/api/action-items${query(filters)}`)
 

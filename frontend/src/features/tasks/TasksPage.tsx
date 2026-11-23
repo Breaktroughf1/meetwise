@@ -1,10 +1,10 @@
-import { ChevronDown, FileText, ListChecks, X } from 'lucide-react'
+import { ChevronDown, FileText, Link2, ListChecks, UserRound, X } from 'lucide-react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { NeedsReviewChip, NotSpecified } from '../../components/badges'
-import { Alert, Button, controlClasses, cx, EmptyState, Icon, LoadingRegion, Page, PageHeader, SelectField, Skeleton, TextField } from '../../components/ui'
-import { listTasks, updateActionItem } from '../../lib/api'
+import { Alert, Button, Chip, controlClasses, cx, EmptyState, Icon, LoadingRegion, Notice, Page, PageHeader, SegmentedControl, SelectField, Skeleton, TextField } from '../../components/ui'
+import { getMe, listTasks, updateActionItem } from '../../lib/api'
 import type { TaskStatus } from '../../lib/types'
 import { useDebounced } from '../../lib/useDebounced'
 import { DueCell } from '../meetings/ActionItemsSection'
@@ -22,18 +22,27 @@ const DUE_FILTERS = [
   { value: 'week', label: 'Next 7 days' },
   { value: 'none', label: 'No date' },
 ]
+const SHOW = [
+  { value: 'all', label: 'All tasks' },
+  { value: 'mine', label: 'Assigned to me' },
+] as const
+type Show = (typeof SHOW)[number]['value']
+
 const STATUSES: { value: TaskStatus; label: string }[] = [
   { value: 'pending', label: 'Pending' },
   { value: 'in_progress', label: 'In progress' },
   { value: 'completed', label: 'Completed' },
 ]
 
-/** S-08 My Tasks (TSK-02, T-17): tasks across all meetings with filters and inline status. */
+/** S-08 Tasks (TSK-02, T-17): tasks across all meetings with filters and inline status.
+ * "Assigned to me" keeps tasks linked to the viewer or whose owner name matches their display name. */
 export function TasksPage() {
   const queryClient = useQueryClient()
   const [params, setParams] = useSearchParams()
   const status = params.get('status') ?? 'open'
   const due = params.get('due') ?? 'all'
+  const show: Show = params.get('show') === 'mine' ? 'mine' : 'all'
+  const me = useQuery({ queryKey: ['me'], queryFn: getMe, enabled: show === 'mine' })
   const [owner, setOwner] = useState(params.get('owner') ?? '')
   const debouncedOwner = useDebounced(owner.trim())
 
@@ -49,7 +58,7 @@ export function TasksPage() {
     )
   useEffect(() => setParam('owner', debouncedOwner, ''), [debouncedOwner]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const filters = { status, due, owner: debouncedOwner || undefined }
+  const filters = { status, due, owner: debouncedOwner || undefined, assigned: show === 'mine' ? ('true' as const) : undefined }
   const tasks = useQuery({
     queryKey: ['tasks', filters],
     queryFn: () => listTasks(filters),
@@ -69,11 +78,27 @@ export function TasksPage() {
     setOwner('')
     setParams(new URLSearchParams(), { replace: true })
   }
-  const filtered = status !== 'open' || due !== 'all' || Boolean(debouncedOwner)
+  const filtered = show === 'mine' || status !== 'open' || due !== 'all' || Boolean(debouncedOwner)
+  const noName = show === 'mine' && me.data !== undefined && !me.data.display_name
 
   return (
     <Page labelledBy="tasks-title">
-      <PageHeader id="tasks-title" title="My Tasks" description="Action items from your meetings and the ones linked to you in workspaces." />
+      <PageHeader id="tasks-title" title="Tasks" description="Action items from your meetings and the ones linked to you in workspaces." />
+      <SegmentedControl
+        className="max-w-sm"
+        legend="Show"
+        hideLegend
+        name="task-show"
+        value={show}
+        onChange={(v) => setParam('show', v, 'all')}
+        options={SHOW.map((o) => ({ value: o.value, label: o.label }))}
+      />
+      {noName && (
+        <Notice tone="info" quiet>
+          Only tasks linked to you are shown. <Link to="/settings" className="font-medium text-accent underline">Add your name in Settings</Link> to
+          also see tasks whose owner is you by name.
+        </Notice>
+      )}
       <div className="grid gap-3 sm:grid-cols-[12rem_12rem_minmax(0,1fr)] sm:items-end">
         <SelectField id="task-status" label="Status" value={status} onChange={(e) => setParam('status', e.target.value, 'open')}>
           {STATUS_FILTERS.map((o) => (
@@ -117,8 +142,12 @@ export function TasksPage() {
         </div>
       )}
       {tasks.data && tasks.data.items.length === 0 && (
-        <EmptyState icon={ListChecks} title="No tasks match these filters.">
-          {filtered ? 'Try another status or due date, or clear the filters.' : 'Action items from your meetings appear here.'}
+        <EmptyState icon={ListChecks} title={show === 'mine' ? 'No tasks are assigned to you.' : 'No tasks match these filters.'}>
+          {show === 'mine'
+            ? 'Tasks linked to you, or whose owner matches your name, appear here.'
+            : filtered
+              ? 'Try another status or due date, or clear the filters.'
+              : 'Action items from your meetings appear here.'}
         </EmptyState>
       )}
       {tasks.data && tasks.data.items.length > 0 && (
@@ -147,6 +176,22 @@ export function TasksPage() {
                       <DueCell item={t} />
                     </dd>
                   </div>
+                  {t.assignment && (
+                    <div>
+                      <dt className="sr-only">Assigned to you</dt>
+                      <dd>
+                        {t.assignment === 'linked' ? (
+                          <Chip tone="accent" icon={Link2}>
+                            Linked to you
+                          </Chip>
+                        ) : (
+                          <Chip tone="accent" icon={UserRound}>
+                            Matches your name
+                          </Chip>
+                        )}
+                      </dd>
+                    </div>
+                  )}
                   {t.needs_review && !t.confirmed && (
                     <div>
                       <dt className="sr-only">Review</dt>

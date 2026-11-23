@@ -139,7 +139,7 @@ test('new meeting', async () => {
 
 test('my tasks and settings', async () => {
   renderApp(<App />, '/tasks')
-  await screen.findByRole('heading', { name: /My tasks/i })
+  await screen.findByRole('heading', { name: 'Tasks' })
   await expectNoAxeViolations()
 })
 

@@ -5,7 +5,7 @@ from datetime import timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import delete, or_, select
+from sqlalchemy import and_, delete, func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.meetings import (
@@ -34,6 +34,7 @@ from app.schemas.meetings import (
     TaskOut,
 )
 from app.services.analytics import track
+from app.services.assignment import assignment_for, name_keys
 
 router = APIRouter(prefix="/meetings/{meeting_id}", tags=["review"])
 EDIT_FIELDS = ("task_text", "owner", "due_date", "status")
@@ -307,17 +308,33 @@ async def list_tasks(
     ] = "open",
     owner: Annotated[str | None, Query(max_length=100)] = None,
     due: Annotated[Literal["all", "overdue", "week", "none"], Query()] = "all",
+    assigned: Annotated[bool, Query()] = False,
     user: CurrentUser = Depends(get_current_user),
     session: AsyncSession = Depends(get_user_session),
 ) -> TaskList:
-    """My Tasks (TSK-02, S-08): tasks of my meetings plus workspace tasks linked to me (TEAM-04),
-    due date ascending, undated last."""
+    """Tasks (TSK-02, S-08): tasks of my meetings plus workspace tasks linked to me (TEAM-04),
+    due date ascending, undated last. `assigned` keeps the ones that are mine: linked to me, or
+    (when not linked to anyone) owned by a name matching my display name."""
     today = today_ist()
+    display_name = (
+        await session.execute(
+            text("select display_name from profiles where id = :id"), {"id": user.id}
+        )
+    ).scalar_one_or_none()
+    keys = name_keys(display_name)
     query = (
         select(ActionItem, Meeting.title, Meeting.meeting_date)
         .join(Meeting, Meeting.id == ActionItem.meeting_id)
         .where(or_(Meeting.user_id == user.id, ActionItem.owner_user_id == user.id))
     )
+    if assigned:
+        normalized_owner = func.lower(
+            func.regexp_replace(func.btrim(ActionItem.owner), r"\s+", " ", "g")
+        )
+        mine = [ActionItem.owner_user_id == user.id]
+        if keys:
+            mine.append(and_(ActionItem.owner_user_id.is_(None), normalized_owner.in_(keys)))
+        query = query.where(or_(*mine))
     if status == "open":
         query = query.where(ActionItem.status.in_(("pending", "in_progress")))
     elif status != "all":
@@ -340,6 +357,7 @@ async def list_tasks(
                 meeting_id=item.meeting_id,
                 meeting_title=title,
                 meeting_date=mdate,
+                assignment=assignment_for(item.owner, item.owner_user_id, user.id, keys),
             )
             for item, title, mdate in rows.all()
         ]
