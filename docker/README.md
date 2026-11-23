@@ -63,10 +63,25 @@ With `STT_PROVIDER=faster-whisper` the worker transcribes recordings itself, wit
 - **First recording:** the model (`FASTER_WHISPER_MODEL`, default `large-v3-turbo`, about 1.6 GB) is
   downloaded once into the `whisper-models` volume. After that it runs offline. For an air-gapped
   machine, copy a Hugging Face cache containing the model into that volume first.
-- **GPU or CPU:** `FASTER_WHISPER_DEVICE=cuda` uses an NVIDIA GPU when the container can see one.
-  When it can't (no NVIDIA Container Toolkit, or no CUDA 12 / cuDNN 9 libraries in the image), the
-  worker logs "falling back to CPU" and transcribes on the CPU with `int8`. That is slower but
-  works. The image does not ship the CUDA libraries yet.
+- **GPU or CPU:** by default the worker transcribes on the CPU (`int8`). For an NVIDIA GPU, run
+  `./meetwise up --gpu` (remembered; `--no-gpu` turns it off). This rebuilds the image with the CUDA 12
+  cuBLAS and cuDNN 9 libraries (about 1.3 GB, from PyPI) and gives the worker the GPU. On start it
+  prints how many GPUs the worker sees. If it sees none, it warns and uses the CPU.
+
+  GPU mode needs, on the host:
+  1. **The NVIDIA driver** (`nvidia-smi` works). Version 525 or newer is enough for CUDA 12.
+  2. **The NVIDIA Container Toolkit**, so Docker can pass the GPU into containers. On Debian or Ubuntu,
+     add NVIDIA's repository (see "Installing the NVIDIA Container Toolkit" in NVIDIA's docs), then:
+
+     ```bash
+     sudo apt-get install -y nvidia-container-toolkit
+     sudo nvidia-ctk runtime configure --runtime=docker
+     sudo systemctl restart docker
+     ```
+  3. **A check:** `docker run --rm --gpus all ubuntu nvidia-smi` lists your GPU.
+
+  `large-v3-turbo` with `int8_float16` uses about 1.2 GB of VRAM, so it fits next to Ollama's
+  `qwen2.5:7b` (about 5 GB) on an 8 GB card.
 - **Check what happened:** `./meetwise logs worker`. A failed load is logged as
   "failed to load faster-whisper model" with the reason; the meeting shows E-STT-01.
 

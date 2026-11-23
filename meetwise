@@ -4,6 +4,7 @@
 #   ./meetwise up --https   also serve https://localhost:5443 (remembered; --http turns it off)
 #   ./meetwise cert      (re)create the local TLS certificate used by --https
 #   ./meetwise up --scan    also scan uploads with ClamAV (remembered; --no-scan turns it off)
+#   ./meetwise up --gpu     transcribe on the NVIDIA GPU (remembered; --no-gpu turns it off)
 #   ./meetwise status    show services
 #   ./meetwise logs [service]
 #   ./meetwise verify    security checks (RLS, storage, auth, headers, CORS)
@@ -16,6 +17,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 HTTPS_FLAG=docker/.https-enabled
 SCAN_FLAG=docker/.scan-enabled
+GPU_FLAG=docker/.gpu-enabled
 if [ "${1:-}" = "up" ]; then
   for opt in "${@:2}"; do
     case "$opt" in
@@ -23,6 +25,8 @@ if [ "${1:-}" = "up" ]; then
       --http) rm -f "$HTTPS_FLAG" ;;
       --scan) touch "$SCAN_FLAG" ;;
       --no-scan) rm -f "$SCAN_FLAG" ;;
+      --gpu) touch "$GPU_FLAG" ;;
+      --no-gpu) rm -f "$GPU_FLAG" ;;
       *) echo "unknown option: $opt" >&2; exit 1 ;;
     esac
   done
@@ -30,6 +34,7 @@ fi
 COMPOSE=(docker compose -f docker/docker-compose.yml)
 [ -f "$HTTPS_FLAG" ] && COMPOSE+=(-f docker/docker-compose.https.yml)
 [ -f "$SCAN_FLAG" ] && COMPOSE+=(-f docker/docker-compose.scan.yml)
+[ -f "$GPU_FLAG" ] && COMPOSE+=(-f docker/docker-compose.gpu.yml)
 WEB=http://localhost:5173
 [ -f "$HTTPS_FLAG" ] && WEB=https://localhost:5443
 
@@ -74,6 +79,11 @@ case "${1:-help}" in
       python3 docker/scripts/ollama_forwarder.py >/dev/null 2>&1 &
     fi
     if [ -f "$HTTPS_FLAG" ] && [ ! -s docker/certs/localhost.crt ]; then make_cert; fi
+    if [ -f "$GPU_FLAG" ] && ! command -v nvidia-ctk >/dev/null 2>&1 && ! command -v nvidia-container-cli >/dev/null 2>&1; then
+      echo "GPU mode needs the NVIDIA driver and the NVIDIA Container Toolkit on this machine." >&2
+      echo "Install them and restart Docker (see docker/README.md), or run ./meetwise up --no-gpu." >&2
+      exit 1
+    fi
     if ! "${COMPOSE[@]}" up -d --build --wait --remove-orphans; then
       echo >&2
       echo "Some services did not become healthy. Status:" >&2
@@ -86,6 +96,11 @@ case "${1:-help}" in
       done
       echo >&2; echo "Re-run ./meetwise up after fixing the cause; data is kept." >&2
       exit 1
+    fi
+    if [ -f "$GPU_FLAG" ]; then
+      gpus=$("${COMPOSE[@]}" exec -T worker python -c "import ctranslate2; print(ctranslate2.get_cuda_device_count())" 2>/dev/null || echo 0)
+      if [ "${gpus:-0}" -gt 0 ] 2>/dev/null; then echo "GPU: $gpus NVIDIA device(s) visible to the transcription worker."
+      else echo "Warning: GPU mode is on but the worker sees no NVIDIA GPU; transcription will use the CPU." >&2; fi
     fi
     urls
     ;;
