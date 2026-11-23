@@ -3,6 +3,7 @@
 import asyncio
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
+
 import pytest
 
 from app.services.providers.base import ProviderError
@@ -57,7 +58,7 @@ async def test_faster_whisper_load_failure() -> None:
         with pytest.raises(ProviderError) as exc_info:
             provider._load_model()
         assert exc_info.value.code == "E-STT-01"
-        assert "Could not load local faster-whisper model" in str(exc_info.value)
+        assert "not installed" in str(exc_info.value)
 
 
 async def test_faster_whisper_poll_unknown_job() -> None:
@@ -65,3 +66,53 @@ async def test_faster_whisper_poll_unknown_job() -> None:
     with pytest.raises(ProviderError) as exc_info:
         await provider.poll("unknown-job-id")
     assert exc_info.value.code == "E-STT-01"
+
+
+async def test_falls_back_to_cpu_when_the_gpu_is_unusable() -> None:
+    cpu_model = MagicMock()
+    loads: list[tuple[str, str]] = []
+
+    def load(model, device, compute_type):
+        loads.append((device, compute_type))
+        if device == "cuda":
+            raise RuntimeError("CUDA driver version is insufficient")
+        return cpu_model
+
+    provider = FasterWhisperProvider(device="cuda", compute_type="int8_float16")
+    with patch("app.services.providers.faster_whisper._load_whisper", side_effect=load):
+        assert provider._load_model() is cpu_model
+    assert loads == [("cuda", "int8_float16"), ("cpu", "int8")]
+
+
+async def test_cpu_load_failure_is_e_stt_01() -> None:
+    provider = FasterWhisperProvider(device="cpu", compute_type="int8")
+    with patch(
+        "app.services.providers.faster_whisper._load_whisper",
+        side_effect=RuntimeError("model files missing"),
+    ):
+        with pytest.raises(ProviderError) as exc_info:
+            provider._load_model()
+    assert exc_info.value.code == "E-STT-01"
+
+
+async def test_loaded_model_is_shared_between_providers() -> None:
+    from app.services.providers import faster_whisper as fw
+
+    built: list[str] = []
+
+    class FakeWhisperModel:
+        def __init__(self, model, device, compute_type):
+            built.append(model)
+
+    fake_module = SimpleNamespace(WhisperModel=FakeWhisperModel)
+    fw._MODELS.clear()
+    with patch.dict("sys.modules", {"faster_whisper": fake_module}):
+        a = FasterWhisperProvider(model_size_or_path="tiny", device="cpu", compute_type="int8")
+        b = FasterWhisperProvider(model_size_or_path="tiny", device="cpu", compute_type="int8")
+        assert a._load_model() is b._load_model()
+    assert built == ["tiny"]
+    fw._MODELS.clear()
+
+
+def test_local_jobs_are_not_resumable() -> None:
+    assert FasterWhisperProvider.resumable is False

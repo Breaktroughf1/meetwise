@@ -19,8 +19,29 @@ DEFAULT_DEVICE = "cuda"
 DEFAULT_COMPUTE_TYPE = "int8_float16"  # Fits in ~1.2 GB VRAM on RTX 3070
 
 
+# One loaded model per (model, device, compute type) per process: the worker builds a provider for
+# every job, and loading large-v3-turbo takes seconds and ~1.6 GB of memory.
+_MODELS: dict[tuple[str, str, str], object] = {}
+CPU_COMPUTE_TYPE = "int8"
+
+
+def _load_whisper(model: str, device: str, compute_type: str):
+    key = (model, device, compute_type)
+    if key not in _MODELS:
+        from faster_whisper import WhisperModel
+
+        log.info(
+            "loading faster-whisper model",
+            extra={"model": model, "device": device, "compute_type": compute_type},
+        )
+        _MODELS[key] = WhisperModel(model, device=device, compute_type=compute_type)
+    return _MODELS[key]
+
+
 class FasterWhisperProvider:
     name = "faster-whisper"
+    # Jobs live in this process only: after a worker restart they are submitted again, not resumed.
+    resumable = False
 
     def __init__(
         self,
@@ -32,31 +53,40 @@ class FasterWhisperProvider:
         self.device = device
         self.compute_type = compute_type
         self._model = None
-        self._tasks: dict[str, asyncio.Task[TranscriptionResult]] = {}
+        self._tasks: dict[str, asyncio.Future[TranscriptionResult]] = {}
 
     def _load_model(self):
-        if self._model is None:
-            try:
-                from faster_whisper import WhisperModel
-
-                log.info(
-                    "loading faster-whisper model",
-                    extra={"model": self.model_size, "device": self.device, "compute_type": self.compute_type},
-                )
-                self._model = WhisperModel(
-                    self.model_size,
-                    device=self.device,
-                    compute_type=self.compute_type,
-                )
-            except Exception as exc:
+        if self._model is not None:
+            return self._model
+        try:
+            import faster_whisper  # noqa: F401
+        except ImportError as exc:
+            log.error("faster-whisper is not installed in this image")
+            raise ProviderError("E-STT-01", "faster-whisper is not installed") from exc
+        try:
+            self._model = _load_whisper(self.model_size, self.device, self.compute_type)
+        except Exception as exc:
+            if self.device == "cpu":
                 log.error("failed to load faster-whisper model", extra={"error": str(exc)})
+                raise ProviderError("E-STT-01", "Could not load the local speech model") from exc
+            # No usable GPU (no NVIDIA runtime in the container, or missing CUDA/cuDNN libraries):
+            # transcribe on the CPU instead of failing every recording.
+            log.warning(
+                "faster-whisper could not use the GPU; falling back to CPU",
+                extra={"device": self.device, "error": str(exc)},
+            )
+            try:
+                self._model = _load_whisper(self.model_size, "cpu", CPU_COMPUTE_TYPE)
+            except Exception as cpu_exc:
+                log.error("failed to load faster-whisper model", extra={"error": str(cpu_exc)})
                 raise ProviderError(
-                    "E-STT-01",
-                    f"Could not load local faster-whisper model '{self.model_size}'. Ensure faster-whisper is installed.",
-                ) from exc
+                    "E-STT-01", "Could not load the local speech model"
+                ) from cpu_exc
         return self._model
 
-    def _transcribe_sync(self, audio_bytes: bytes, word_hints: list[str] | None = None) -> TranscriptionResult:
+    def _transcribe_sync(
+        self, audio_bytes: bytes, word_hints: list[str] | None = None
+    ) -> TranscriptionResult:
         model = self._load_model()
         initial_prompt = ", ".join(word_hints) if word_hints else None
 

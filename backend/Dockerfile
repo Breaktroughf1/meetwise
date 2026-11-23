@@ -12,13 +12,15 @@ RUN --mount=type=secret,id=ca_bundle,required=false \
  && uv sync --frozen --no-dev --no-install-project
 
 FROM python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b
-RUN useradd --system --uid 10001 --home /app --shell /usr/sbin/nologin app
+RUN useradd --system --uid 10001 --home /app --shell /usr/sbin/nologin app \
+ && mkdir -p /models && chown app:app /models
 WORKDIR /app
 COPY --from=build /app/.venv /app/.venv
 COPY backend/app ./app
 COPY backend/scripts ./scripts
+# HF_HOME: where faster-whisper keeps downloaded speech models (a volume on the worker).
 ENV PATH="/app/.venv/bin:$PATH" \
-    PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+    PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 HF_HOME=/models
 USER app
 EXPOSE 8000
 HEALTHCHECK --interval=5s --timeout=3s --retries=30 \

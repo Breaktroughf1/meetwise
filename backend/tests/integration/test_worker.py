@@ -313,6 +313,37 @@ async def test_interrupted_transcription_resumes_provider_job(
     assert (await meeting(mid)).status == "completed"
 
 
+async def test_interrupted_local_transcription_is_submitted_again(
+    api, two_users, auth_header, use_memory_storage, clean_queue, monkeypatch
+) -> None:
+    """Local faster-whisper jobs live in the dead process: resubmit instead of E-STT-01."""
+    a, _ = two_users
+    mid = await upload(api, auth_header(a), source_type="audio")
+    async with service_session() as s:
+        m = (await s.execute(select(Meeting).where(Meeting.id == uuid.UUID(mid)))).scalar_one()
+        m.status, m.stt_job_id = "transcribing", "job-from-dead-worker"
+    calls: list[str] = []
+
+    class LocalSTT:
+        name = "local"
+        resumable = False
+
+        async def submit(self, audio, *, word_hints=None):
+            calls.append("submit")
+            return "new-job"
+
+        async def poll(self, job_id):
+            calls.append(f"poll:{job_id}")
+            return TranscriptionResult(
+                [Utterance(0, 1000, "Speaker A", " ".join(["word"] * 60))], 60
+            )
+
+    monkeypatch.setattr(runner, "get_stt_provider", lambda settings: LocalSTT())
+    await drain(quick())
+    assert calls[:2] == ["submit", "poll:new-job"]
+    assert (await meeting(mid)).status == "completed"
+
+
 async def test_already_finished_stage_is_skipped(
     api, two_users, auth_header, clean_queue, monkeypatch
 ) -> None:
