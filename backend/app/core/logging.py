@@ -28,6 +28,8 @@ _SAFE_EXTRA = (
     "output_chars",
     "error_detail",
     "model",
+    "device",
+    "compute_type",
     "prompt_version",
 )
 

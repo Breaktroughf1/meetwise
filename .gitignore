@@ -46,6 +46,7 @@ docker/ca-bundle.local.crt
 docker/certs/
 docker/.https-enabled
 docker/.scan-enabled
+docker/.gpu-enabled
 
 # AI evaluation outputs (eval/README.md)
 eval/runs/

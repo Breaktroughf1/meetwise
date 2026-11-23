@@ -35,6 +35,10 @@ def _load_whisper(model: str, device: str, compute_type: str):
             extra={"model": model, "device": device, "compute_type": compute_type},
         )
         _MODELS[key] = WhisperModel(model, device=device, compute_type=compute_type)
+        log.info(
+            "faster-whisper model ready",
+            extra={"model": model, "device": device, "compute_type": compute_type},
+        )
     return _MODELS[key]
 
 
