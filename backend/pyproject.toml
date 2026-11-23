@@ -5,6 +5,7 @@ description = "MeetWise API: meeting recordings and transcripts to evidence-back
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "asyncpg>=0.32.0",
+    "av>=11,<19",
     "fastapi>=0.162.2",
     "faster-whisper>=1.1.1",
     "google-genai>=3.0.0",
