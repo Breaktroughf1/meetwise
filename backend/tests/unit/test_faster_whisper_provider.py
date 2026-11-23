@@ -116,3 +116,18 @@ async def test_loaded_model_is_shared_between_providers() -> None:
 
 def test_local_jobs_are_not_resumable() -> None:
     assert FasterWhisperProvider.resumable is False
+
+
+async def test_download_or_file_errors_do_not_fall_back_to_cpu() -> None:
+    loads: list[str] = []
+
+    def load(model, device, compute_type):
+        loads.append(device)
+        raise OSError(30, "Read-only file system: '/models/hub'")
+
+    provider = FasterWhisperProvider(device="cuda", compute_type="int8_float16")
+    with patch("app.services.providers.faster_whisper._load_whisper", side_effect=load):
+        with pytest.raises(ProviderError) as exc_info:
+            provider._load_model()
+    assert exc_info.value.code == "E-STT-01"
+    assert loads == ["cuda"]  # no pointless second download attempt on the CPU

@@ -11,7 +11,7 @@
 #   ./meetwise check-ai [--show-output]    test the configured AI provider and explain failures
 #   ./meetwise check-stt <audio-file>      test transcription of a recording (Faster-Whisper, AssemblyAI, or fake)
 #   ./meetwise down      stop (keeps data)
-#   ./meetwise reset     stop and DELETE all local data (asks first)
+#   ./meetwise reset     stop and DELETE all local data (asks first; keeps the speech model)
 set -euo pipefail
 cd "$(dirname "$0")"
 HTTPS_FLAG=docker/.https-enabled
@@ -106,10 +106,11 @@ case "${1:-help}" in
     python3 scripts/check_deploy.py --api http://localhost:8000 --web http://localhost:5173 --dev
     ;;
   check-stt)
-    # Streams a recording into the API container and transcribes it with the configured provider.
+    # Streams a recording into the worker container (it holds the speech-model cache volume) and
+    # transcribes it with the configured provider.
     [ $# -ge 2 ] && [ -f "$2" ] || { echo "usage: ./meetwise check-stt path/to/recording.m4a [--show-text]" >&2; exit 1; }
     file=$2; shift 2
-    "${COMPOSE[@]}" exec -T api python -m scripts.check_stt "$@" < "$file"
+    "${COMPOSE[@]}" exec -T worker python -m scripts.check_stt "$@" < "$file"
     ;;
   check-ai)
     # Runs the real AI pipeline on the bundled sample transcript and explains any failure.
@@ -122,7 +123,11 @@ case "${1:-help}" in
   reset)
     read -r -p "This deletes ALL local users, meetings and files. Type RESET to continue: " answer
     [ "$answer" = "RESET" ] || { echo "Cancelled."; exit 1; }
-    "${COMPOSE[@]}" down -v --remove-orphans
+    "${COMPOSE[@]}" down --remove-orphans
+    # Delete the data volumes but keep the downloaded speech model (meetwise_whisper-models).
+    docker volume ls -q --filter label=com.docker.compose.project=meetwise \
+      | grep -v -x 'meetwise_whisper-models' | xargs -r docker volume rm >/dev/null
+    echo "Local data deleted (the downloaded speech model is kept)."
     ;;
   *) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//' ;;
 esac
