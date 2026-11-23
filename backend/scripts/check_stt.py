@@ -26,15 +26,22 @@ POLL_S = 3.0
 LIMIT_S = 15 * 60  # same order as the worker's transcription timeout
 
 
-def model_cache_mb(model: str) -> int:
-    """Size of the faster-whisper model in the Hugging Face cache, partial downloads included."""
-    hub = Path(os.environ.get("HF_HOME", Path.home() / ".cache" / "huggingface")) / "hub"
-    total = 0
-    for repo in hub.glob(f"models--*--*{model}*"):
-        total += sum(
-            f.stat().st_size for f in repo.rglob("*") if f.is_file() and not f.is_symlink()
-        )
-    return total // 1_000_000
+def model_is_cached(model: str) -> bool:
+    """Ask faster-whisper whether the model is already downloaded (no network call)."""
+    try:
+        from faster_whisper.utils import download_model
+
+        download_model(model, local_files_only=True)
+        return True
+    except Exception:
+        return False
+
+
+def cache_mb() -> int:
+    """Size of the Hugging Face cache (HF_HOME), partial downloads included."""
+    root = Path(os.environ.get("HF_HOME", Path.home() / ".cache" / "huggingface"))
+    files = (f for f in root.rglob("*") if f.is_file() and not f.is_symlink())
+    return sum(f.stat().st_size for f in files) // 1_000_000
 
 
 def summary(result: TranscriptionResult) -> str:
@@ -61,8 +68,9 @@ async def check(audio: bytes, show_text: bool) -> int:
     stt = get_stt_provider(settings)
     local = settings.stt_provider in ("faster-whisper", "whisper")
     model = settings.faster_whisper_model
-    shown_mb = model_cache_mb(model) if local else 0
-    if local and shown_mb < 100:
+    downloading = local and not model_is_cached(model)
+    shown_mb = cache_mb() if downloading else 0
+    if downloading:
         print(
             f"First run: downloading the speech model '{model}' (large-v3-turbo is about 1.6 GB)"
             " into the whisper-models volume. Later runs skip this.",
@@ -73,8 +81,8 @@ async def check(audio: bytes, show_text: bool) -> int:
         job_id = await stt.submit(audio)
         print(f"Uploaded; waiting for the transcript (checking every {POLL_S:.0f}s)…", flush=True)
         while (result := await stt.poll(job_id)) is None:
-            if local:
-                mb = model_cache_mb(model)
+            if downloading:
+                mb = cache_mb()
                 if mb - shown_mb >= 50:
                     print(f"  model download: {mb} MB so far…", flush=True)
                     shown_mb = mb
