@@ -3,16 +3,19 @@
     ./meetwise check-stt path/to/recording.m4a        # the file is streamed in on stdin
     ./meetwise check-stt path/to/recording.m4a --show-text
 
-Uploads the recording to the configured provider (AssemblyAI, or the offline fake), waits for
-the transcript like the worker does, and prints the outcome: time taken, duration, number of
-utterances and speakers, word count. --show-text also prints the first lines of the transcript
+Uploads the recording to the configured provider (local faster-whisper, AssemblyAI or the fake),
+waits for the transcript like the worker does, and prints the outcome: time taken, duration,
+number of utterances and speakers, word count. On the first local run it also reports the
+speech-model download. --show-text also prints the first lines of the transcript
 to this terminal only (nothing is logged or stored).
 """
 
 import argparse
 import asyncio
+import os
 import sys
 import time
+from pathlib import Path
 
 from app.core.config import get_settings
 from app.core.logging import configure_logging
@@ -21,6 +24,17 @@ from app.services.providers.base import ProviderError, TranscriptionResult
 
 POLL_S = 3.0
 LIMIT_S = 15 * 60  # same order as the worker's transcription timeout
+
+
+def model_cache_mb(model: str) -> int:
+    """Size of the faster-whisper model in the Hugging Face cache, partial downloads included."""
+    hub = Path(os.environ.get("HF_HOME", Path.home() / ".cache" / "huggingface")) / "hub"
+    total = 0
+    for repo in hub.glob(f"models--*--*{model}*"):
+        total += sum(
+            f.stat().st_size for f in repo.rglob("*") if f.is_file() and not f.is_symlink()
+        )
+    return total // 1_000_000
 
 
 def summary(result: TranscriptionResult) -> str:
@@ -45,11 +59,25 @@ async def check(audio: bytes, show_text: bool) -> int:
         )
         return 1
     stt = get_stt_provider(settings)
+    local = settings.stt_provider in ("faster-whisper", "whisper")
+    model = settings.faster_whisper_model
+    shown_mb = model_cache_mb(model) if local else 0
+    if local and shown_mb < 100:
+        print(
+            f"First run: downloading the speech model '{model}' (large-v3-turbo is about 1.6 GB)"
+            " into the whisper-models volume. Later runs skip this.",
+            flush=True,
+        )
     started = time.monotonic()
     try:
         job_id = await stt.submit(audio)
         print(f"Uploaded; waiting for the transcript (checking every {POLL_S:.0f}s)…", flush=True)
         while (result := await stt.poll(job_id)) is None:
+            if local:
+                mb = model_cache_mb(model)
+                if mb - shown_mb >= 50:
+                    print(f"  model download: {mb} MB so far…", flush=True)
+                    shown_mb = mb
             if time.monotonic() - started > LIMIT_S:
                 print(f"FAIL  no transcript after {LIMIT_S // 60} minutes (the app shows E-STT-02)")
                 return 1
