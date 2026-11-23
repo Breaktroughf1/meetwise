@@ -200,11 +200,14 @@ async function createMeeting(p, title, mode, payload) {
   await p.getByRole('link', { name: 'Tasks', exact: true }).click();
   await p.getByRole('heading', { name: 'Tasks', exact: true }).waitFor();
   await p.getByText(/\d+ tasks?/).waitFor();
-  await p.getByRole('radio', { name: 'Assigned to me' }).check(); // registered as "Ravi Kumar"
+  const mine = p.waitForResponse((r) => r.url().includes('/api/action-items?') && r.url().includes('assigned=true'));
+  await p.getByRole('radio', { name: 'Assigned to me' }).click(); // registered as "Ravi Kumar"
+  await mine;
   await p.getByText('Matches your name').first().waitFor();
-  const others = await p.getByRole('listitem').filter({ hasText: /Owner\s*(Anita|Priya)/ }).count();
-  if (others) throw new Error('Assigned to me shows other people’s tasks');
-  await p.getByRole('radio', { name: 'All tasks' }).check();
+  const others = p.getByRole('listitem').filter({ hasText: /Owner\s*(Anita|Priya)/ });
+  for (let i = 0; (await others.count()) && i < 20; i++) await p.waitForTimeout(250);
+  if (await others.count()) throw new Error('Assigned to me shows other people’s tasks');
+  await p.getByRole('radio', { name: 'All tasks' }).click();
   await p.getByText(/^[1-9]\d* tasks?$/).waitFor();
   const firstStatus = p.getByLabel(/^Status of /).first();
   await firstStatus.selectOption('completed');
