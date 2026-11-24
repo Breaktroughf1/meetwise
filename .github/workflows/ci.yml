@@ -10,14 +10,14 @@ jobs:
     # A workflow GitHub cannot parse silently disables every job; fail loudly instead.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
       - run: uvx --from actionlint-py actionlint .github/workflows/*.yml
 
   secrets-scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
       # gitleaks-action needs a paid licence for organisation repos; the MIT-licensed CLI does not.
       # The tarball is pinned by the sha256 published in the release's checksums.txt.
@@ -36,8 +36,8 @@ jobs:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: backend } }
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
       - run: uv python install 3.12
       - run: uv sync --all-extras --dev
       - run: uv run ruff check .
@@ -54,10 +54,10 @@ jobs:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: frontend } }
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
         with: { package_json_file: frontend/package.json }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: pnpm, cache-dependency-path: frontend/pnpm-lock.yaml }
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
@@ -68,12 +68,12 @@ jobs:
   database:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: python3 docker/gen_env.py
       - run: docker compose -f docker/docker-compose.yml up -d --wait db auth storage gateway
       - run: docker compose -f docker/docker-compose.yml up migrate --exit-code-from migrate
       - run: docker/scripts/verify.sh
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v7
       - run: uv python install 3.12 && uv sync --dev
         working-directory: backend
       - run: uv run pytest -q tests/integration
@@ -82,14 +82,14 @@ jobs:
   dependency-audit:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
       - name: pip-audit (backend runtime dependencies)
         working-directory: backend
         run: |
           uv export --frozen --no-hashes --no-dev > /tmp/requirements.txt
           uvx pip-audit -r /tmp/requirements.txt --disable-pip --no-deps
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with: { package_json_file: frontend/package.json }
       - name: pnpm audit (fail on high or critical)
         working-directory: frontend
@@ -102,7 +102,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: [database]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: ./meetwise up
       - name: Export the OpenAPI document (docs stay disabled in the container)
         run: |
@@ -111,7 +111,7 @@ jobs:
           test -s zap-openapi.json
           chmod a+rw . zap-openapi.json
       - name: ZAP baseline (web origin)
-        uses: zaproxy/action-baseline@v0.14.0
+        uses: zaproxy/action-baseline@v0.15.0
         with:
           target: http://localhost:5173
           rules_file_name: .zap/rules.tsv
@@ -119,7 +119,7 @@ jobs:
           fail_action: false
           artifact_name: zap-frontend
       - name: ZAP API scan (OpenAPI through the web origin)
-        uses: zaproxy/action-api-scan@v0.9.0
+        uses: zaproxy/action-api-scan@v0.10.0
         with:
           target: zap-openapi.json
           format: openapi
@@ -135,7 +135,7 @@ jobs:
     # Builds the API and web images and runs the whole local stack exactly as ./meetwise up does.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: ./meetwise up
       - run: ./meetwise verify
       - name: Containers run as non-root on read-only filesystems
