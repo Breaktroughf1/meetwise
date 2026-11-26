@@ -150,8 +150,10 @@ jobs:
       - name: Containers run as non-root on read-only filesystems
         run: |
           for svc in api worker; do
-            test "$(docker compose -f docker/docker-compose.yml exec -T $svc id -u)" = "10001"
-            ! docker compose -f docker/docker-compose.yml exec -T $svc touch /app/probe
+            test "$(docker compose -f docker/docker-compose.yml exec -T "$svc" id -u)" = "10001"
+            if docker compose -f docker/docker-compose.yml exec -T "$svc" touch /app/probe; then
+              echo "$svc can write to /app"; exit 1
+            fi
           done
       # M3 accessibility pass: axe-core (from the frontend's dev dependencies) on the main screens
       # in a real browser, colour contrast included.
