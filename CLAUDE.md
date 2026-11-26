@@ -44,7 +44,7 @@ Read the relevant spec sections BEFORE writing code. If specs are unclear or con
 - Frontend: `cd frontend && pnpm dev` · `pnpm test` · `pnpm lint` · `pnpm typecheck` · `pnpm build`
 - Whole app locally (Docker, see `docker/README.md`): `./meetwise up` · `./meetwise test` ·
   `./meetwise verify` · `./meetwise check-ai` · `./meetwise logs api` · `./meetwise down` / `reset` ·
-  browser tests: `e2e/full-flow.cjs`, `e2e/auth-flows.cjs` ·
+  browser tests: `e2e/full-flow.cjs`, `e2e/auth-flows.cjs`, `e2e/test-kit.cjs` (owner test kit), `e2e/a11y.cjs` ·
   cloud later: `supabase db push` + `docs/security/cloud-deploy-checklist.md`
 Run the relevant lint/type/test commands before saying a task is done.
 
