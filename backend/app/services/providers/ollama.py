@@ -45,7 +45,7 @@ class OllamaProvider:
         return httpx.AsyncClient(timeout=httpx.Timeout(self.request_timeout_s, connect=10.0))
 
     async def generate_json(self, system: str, user: str, schema: type[BaseModel]) -> LLMResult:
-        """Call Ollama /api/chat with format=schema.model_json_schema() for guaranteed valid JSON."""
+        """Call Ollama /api/chat with format=<JSON schema> so the reply is valid JSON."""
         payload: dict[str, Any] = {
             "model": self.model,
             "messages": [
@@ -91,7 +91,11 @@ class OllamaProvider:
                     last_error = f"HTTP {res.status_code}"
                     log.warning(
                         "ollama request failed",
-                        extra={"status": res.status_code, "model": self.model, "attempt": attempt + 1},
+                        extra={
+                            "status": res.status_code,
+                            "model": self.model,
+                            "attempt": attempt + 1,
+                        },
                     )
                 except httpx.ConnectError as exc:
                     last_error = "ConnectError"
@@ -101,9 +105,10 @@ class OllamaProvider:
                     )
                     raise ProviderError(
                         "E-AI-01",
-                        f"Could not connect to Ollama at {self.base_url}. Ensure 'ollama serve' is running.",
+                        f"Could not connect to Ollama at {self.base_url}."
+                        " Ensure 'ollama serve' is running.",
                     ) from exc
-                except httpx.TimeoutException as exc:
+                except httpx.TimeoutException:
                     last_error = "Timeout"
                     log.warning(
                         "ollama timeout",
@@ -111,7 +116,9 @@ class OllamaProvider:
                     )
                 except Exception as exc:
                     last_error = type(exc).__name__
-                    log.warning("ollama exception", extra={"error_type": last_error, "attempt": attempt + 1})
+                    log.warning(
+                        "ollama exception", extra={"error_type": last_error, "attempt": attempt + 1}
+                    )
 
             raise ProviderError(
                 "E-AI-01",

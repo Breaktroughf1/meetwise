@@ -59,7 +59,8 @@ BUILTIN_TEMPLATES: list[dict[str, str]] = [
         "description": "Balanced summary, decisions, action items and open questions.",
         "instructions": (
             "Provide a balanced executive overview, clear key points grouped by topic, "
-            "explicit decisions, concrete action items with owners and deadlines, and open questions."
+            "explicit decisions, concrete action items with owners and deadlines, "
+            "and open questions."
         ),
     },
     {

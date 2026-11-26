@@ -19,7 +19,9 @@ MEETING_STATUS = ENUM(
     name="meeting_status",
     create_type=False,
 )
-SOURCE_TYPE = ENUM("audio", "video", "transcript_file", "pasted_text", name="source_type", create_type=False)
+SOURCE_TYPE = ENUM(
+    "audio", "video", "transcript_file", "pasted_text", name="source_type", create_type=False
+)
 TASK_STATUS = ENUM("pending", "in_progress", "completed", name="task_status", create_type=False)
 CONFIDENCE = ENUM("high", "medium", "low", name="confidence", create_type=False)
 

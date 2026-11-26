@@ -7,10 +7,10 @@
 
 import uuid
 from datetime import date
-from app.schemas.meetings import ActionItemOut, TaskExportRequest
+
+from app.schemas.meetings import ActionItemOut
 from app.services.prompts import (
     PromptSegment,
-    TEMPLATE_INSTRUCTIONS,
     build_messages,
     load_prompt,
 )

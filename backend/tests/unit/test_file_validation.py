@@ -161,7 +161,6 @@ def test_recording_over_the_limit_is_rejected_at_upload() -> None:  # TC-07 (dur
 
 
 # ---------- DD-02: checks before a direct upload URL is issued (no bytes yet) ----------
-from app.services.file_validation import check_audio_upload  # noqa: E402
 
 MB = 1024 * 1024
 

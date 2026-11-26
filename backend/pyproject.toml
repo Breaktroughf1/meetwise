@@ -52,6 +52,7 @@ ignore = ["B008"]  # FastAPI Depends() in defaults is idiomatic
 
 [tool.coverage.run]
 source = ["app"]
+concurrency = ["greenlet", "thread"]
 
 [tool.coverage.report]
 skip_empty = true

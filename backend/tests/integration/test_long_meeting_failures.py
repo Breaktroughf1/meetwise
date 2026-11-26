@@ -10,7 +10,7 @@ from sqlalchemy import select
 from app.core.db import service_session
 from app.models import ActionItem, Analysis, Meeting
 from app.services import processing
-from app.services.chunking import plan_chunks
+from app.services.chunking import CHUNK_THRESHOLD_TOKENS, estimate_tokens, plan_chunks
 from app.services.processing import analyze, process_meeting
 from app.services.prompts import PromptSegment
 from app.services.providers.base import ProviderError
@@ -20,7 +20,23 @@ from tests.integration.conftest import finish_jobs
 from tests.integration.test_analysis import make_text_meeting
 
 pytestmark = pytest.mark.asyncio
-LONG_TEXT = "\n".join([DEMO_TRANSCRIPT.read_text()] * 36)  # over the 25k-token threshold
+
+
+def long_text() -> str:
+    """The demo script repeated until it is over the chunking threshold (AI-08), whatever the
+    sample's length."""
+    demo, copies = DEMO_TRANSCRIPT.read_text(), 1
+    while True:
+        text = "\n".join([demo] * copies)
+        segs = [
+            PromptSegment(s.idx, s.start_ms, s.speaker, s.text) for s in parse_transcript_text(text)
+        ]
+        if estimate_tokens(segs) > CHUNK_THRESHOLD_TOKENS * 1.05:
+            return text
+        copies += 1
+
+
+LONG_TEXT = long_text()
 
 
 def n_parts() -> int:

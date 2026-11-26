@@ -1,9 +1,8 @@
 """Tests for Ollama local LLM provider (offline & air-gapped inference)."""
 
-from typing import Any
 import httpx
-from pydantic import BaseModel
 import pytest
+from pydantic import BaseModel
 
 from app.services.providers.base import ProviderError
 from app.services.providers.ollama import OllamaProvider
@@ -65,6 +64,7 @@ async def test_ollama_generate_json_success() -> None:
     assert len(transport.requests) == 1
     req = transport.requests[0]
     import json
+
     data = json.loads(req.content.decode("utf-8"))
     assert data["model"] == "qwen2.5:7b-instruct-q4_K_M"
     assert data["format"] == SampleSchema.model_json_schema()

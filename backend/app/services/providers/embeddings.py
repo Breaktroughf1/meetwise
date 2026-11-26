@@ -117,15 +117,22 @@ class OllamaEmbeddingProvider:
                     json={"model": self.model, "input": inputs},
                 )
                 if res.status_code != 200:
-                    raise ProviderError("E-AI-02", f"Ollama embedding failed with HTTP {res.status_code}")
+                    raise ProviderError(
+                        "E-AI-02", f"Ollama embedding failed with HTTP {res.status_code}"
+                    )
                 data = res.json()
             except ProviderError:
                 raise
             except Exception as exc:
-                raise ProviderError("E-AI-02", f"Ollama embedding connection error: {type(exc).__name__}") from exc
+                raise ProviderError(
+                    "E-AI-02", f"Ollama embedding connection error: {type(exc).__name__}"
+                ) from exc
 
             vectors = data.get("embeddings") or []
             if len(vectors) != len(batch) or any(len(v) != DIMENSIONS for v in vectors):
-                raise ProviderError("E-AI-01", f"Ollama embedding returned unexpected shape (expected {DIMENSIONS} dims)")
+                raise ProviderError(
+                    "E-AI-01",
+                    f"Ollama embedding returned unexpected shape (expected {DIMENSIONS} dims)",
+                )
             out.extend(normalise(v) for v in vectors)
         return out

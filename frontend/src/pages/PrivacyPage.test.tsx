@@ -14,12 +14,12 @@ beforeEach(() => vi.clearAllMocks())
 test('paid tier: says content is not used for training', async () => {
   getHealth.mockResolvedValue({ status: 'ok', version: 't', llm_tier: 'paid' })
   renderApp(<PrivacyPage />, '/privacy')
-  expect(await screen.findByText(/not used to train their models/)).toBeInTheDocument()
+  expect(await screen.findByText(/never used for model training/)).toBeInTheDocument()
 })
 
 test('free tier (AI-03): says Google may use the content, never the paid promise', async () => {
   getHealth.mockResolvedValue({ status: 'ok', version: 't', llm_tier: 'free' })
   renderApp(<PrivacyPage />, '/privacy')
   expect(await screen.findByText(/Google may use this content/)).toBeInTheDocument()
-  expect(screen.queryByText(/not used to train/)).not.toBeInTheDocument()
+  expect(screen.queryByText(/never used for model training/)).not.toBeInTheDocument()
 })

@@ -159,7 +159,8 @@ def validate_transcript_file(filename: str, mime: str | None, data: bytes, max_c
 def audio_duration_seconds(data: bytes, ext: str) -> float | None:
     """Duration from the file's own headers (pure Python, no subprocess). None if unknown."""
     if ext in ("webm", "mkv"):
-        return None  # MediaRecorder WebM / MKV has no duration header; the provider's is checked (DD-05)
+        # MediaRecorder WebM / MKV has no duration header; the provider's is checked (DD-05).
+        return None
     import io
 
     from tinytag import TinyTag, TinyTagException
