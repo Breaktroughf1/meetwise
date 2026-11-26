@@ -24,6 +24,7 @@ from app.models import (
     Decision,
     DeletionLog,
     Meeting,
+    MeetingTemplate,
     TranscriptSegment,
     Workspace,
     WorkspaceMember,
@@ -72,6 +73,7 @@ from app.services.file_validation import (
 from app.services.follow_up import build_follow_up
 from app.services.malware_scan import ScanUnavailable, scan_bytes
 from app.services.processing import RUNNING
+from app.services.prompts import TEMPLATE_INSTRUCTIONS
 from app.services.storage import (
     UPLOAD_URL_TTL_S,
     Storage,
@@ -181,7 +183,7 @@ async def create_meeting(
     text: Annotated[str | None, Form()] = None,
     file: Annotated[UploadFile | None, File()] = None,
     workspace_id: Annotated[uuid.UUID | None, Form()] = None,
-    template: Annotated[str, Form()] = "general",
+    template: Annotated[str, Form(max_length=64)] = "general",
     series_id: Annotated[uuid.UUID | None, Form()] = None,
     user: CurrentUser = Depends(get_current_user),
     session: AsyncSession = Depends(get_user_session),
@@ -190,6 +192,7 @@ async def create_meeting(
 ) -> MeetingCreated:
     title, names = _check_details(title, meeting_date, consent, participants or [])
     await check_workspace(session, user, workspace_id)  # TEAM-03
+    template = await check_template(session, user, template)
     # STT-05 names and terms: audio/video only (FSD S-04); checked before reading any upload.
     vocabulary = _clean_terms(terms or []) if source_type in ("audio", "video") else []
 
@@ -321,6 +324,7 @@ async def request_upload(
             body.filename, body.content_type, body.size_bytes, max_mb=settings.max_upload_mb
         )
     await check_workspace(session, user, body.workspace_id)  # TEAM-03
+    template = await check_template(session, user, body.template)
     await check_audio_cap(  # OPS-02: refuse early when this month's minutes are used up
         session, user.id, cap_minutes=settings.monthly_audio_minutes, today=today_ist()
     )
@@ -335,7 +339,7 @@ async def request_upload(
             meeting_date=body.meeting_date,
             participants=names,
             vocabulary=vocabulary,
-            template=body.template,
+            template=template,
             series_id=body.series_id,
             source_type=body.source_type,
             consent_confirmed_at=datetime.now(UTC),
@@ -449,6 +453,21 @@ async def get_owned_meeting(session: AsyncSession, user: CurrentUser, meeting_id
     if meeting is None:
         raise not_found()
     return meeting
+
+
+async def check_template(session: AsyncSession, user: CurrentUser, template: str | None) -> str:
+    """A meeting's template is a built-in one or one of the user's own custom templates."""
+    slug = (template or "general").strip() or "general"
+    if slug == "general" or slug in TEMPLATE_INSTRUCTIONS:
+        return slug
+    owned = await session.scalar(
+        select(MeetingTemplate.id).where(
+            MeetingTemplate.user_id == user.id, MeetingTemplate.slug == slug
+        )
+    )
+    if owned is None:
+        raise AppError("E-GEN-03", 422, fields=["template"])
+    return slug
 
 
 async def check_workspace(session: AsyncSession, user: CurrentUser, workspace_id) -> None:

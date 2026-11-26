@@ -143,9 +143,9 @@ export function DashboardPage() {
                   aria-pressed={!selectedTemplate}
                   onClick={() => setTemplateFilter('')}
                   className={cx(
-                    'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-small font-medium transition-colors',
+                    'inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-small font-medium transition-colors',
                     !selectedTemplate
-                      ? 'border-accent bg-accent text-white'
+                      ? 'border-accent bg-accent text-on-accent'
                       : 'border-border bg-surface text-muted hover:border-border-strong hover:text-text',
                   )}
                 >
@@ -162,9 +162,9 @@ export function DashboardPage() {
                       aria-pressed={active}
                       onClick={() => setTemplateFilter(active ? '' : slug)}
                       className={cx(
-                        'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-small font-medium transition-colors',
+                        'inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-small font-medium transition-colors',
                         active
-                          ? 'border-accent bg-accent text-white'
+                          ? 'border-accent bg-accent text-on-accent'
                           : 'border-border bg-surface text-muted hover:border-border-strong hover:text-text',
                       )}
                     >
