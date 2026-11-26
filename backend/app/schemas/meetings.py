@@ -26,7 +26,7 @@ class UploadRequest(BaseModel):
     size_bytes: int = Field(ge=0)
     workspace_id: uuid.UUID | None = None  # TEAM-03
     source_type: Literal["audio", "video"] = "audio"
-    template: str = "general"
+    template: str = Field(default="general", max_length=64)
     series_id: uuid.UUID | None = None
 
 

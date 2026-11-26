@@ -136,12 +136,16 @@ async def list_templates(
     """List built-in templates and the signed-in user's custom templates with meeting counts."""
     counts = await _counts_by_template(session, user)
     custom_rows = (
-        await session.execute(
-            select(MeetingTemplate)
-            .where(MeetingTemplate.user_id == user.id)
-            .order_by(MeetingTemplate.created_at.desc())
+        (
+            await session.execute(
+                select(MeetingTemplate)
+                .where(MeetingTemplate.user_id == user.id)
+                .order_by(MeetingTemplate.created_at.desc())
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
 
     items: list[TemplateOut] = [
         TemplateOut(
@@ -172,9 +176,7 @@ async def create_template(
         raise AppError("E-GEN-03", 422, fields=["name", "instructions"])
 
     existing_count = (
-        await session.execute(
-            select(func.count()).where(MeetingTemplate.user_id == user.id)
-        )
+        await session.execute(select(func.count()).where(MeetingTemplate.user_id == user.id))
     ).scalar_one()
     if existing_count >= MAX_CUSTOM_TEMPLATES:
         raise AppError("E-GEN-04", 400)
@@ -190,12 +192,17 @@ async def create_template(
                 await session.execute(
                     select(MeetingTemplate.slug).where(MeetingTemplate.user_id == user.id)
                 )
-            ).scalars().all()
+            )
+            .scalars()
+            .all()
         )
         slug = base_slug
         if slug in BUILTIN_SLUGS or slug in existing_slugs:
             suffix = 2
-            while f"{base_slug}_{suffix}" in BUILTIN_SLUGS or f"{base_slug}_{suffix}" in existing_slugs:
+            while (
+                f"{base_slug}_{suffix}" in BUILTIN_SLUGS
+                or f"{base_slug}_{suffix}" in existing_slugs
+            ):
                 suffix += 1
             slug = f"{base_slug}_{suffix}"[:64]
 

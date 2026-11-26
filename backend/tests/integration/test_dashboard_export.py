@@ -36,7 +36,7 @@ async def test_dashboard_counts_and_overdue(api, two_users, auth_header) -> None
     a, b = two_users
     h = auth_header(a)
     empty = (await api.get("/api/dashboard", headers=h)).json()
-    assert empty == {"meetings": 0, "open_tasks": 0, "overdue": 0, "recent": []}
+    assert empty == {"meetings": 0, "open_tasks": 0, "overdue": 0, "recent": [], "by_template": {}}
 
     mid = await completed(api, h)
     async with service_session() as s:  # TC-26: one task due yesterday, one completed+overdue
@@ -60,9 +60,10 @@ async def test_dashboard_counts_and_overdue(api, two_users, auth_header) -> None
     d = (await api.get("/api/dashboard", headers=h)).json()
     assert d["meetings"] == 1 and d["open_tasks"] == 3 and d["overdue"] == 1
     assert [m["id"] for m in d["recent"]] == [mid]
+    assert d["by_template"] == {"general": 1}
     # Another user sees nothing of A's.
     other = (await api.get("/api/dashboard", headers=auth_header(b))).json()
-    assert other["meetings"] == 0 and other["open_tasks"] == 0
+    assert other["meetings"] == 0 and other["open_tasks"] == 0 and other["by_template"] == {}
 
 
 async def test_markdown_export(api, two_users, auth_header) -> None:

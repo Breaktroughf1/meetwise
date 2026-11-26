@@ -10,6 +10,7 @@ import {
   Chip,
   Dialog,
   EmptyState,
+  Icon,
   IconButton,
   LoadingRegion,
   Notice,
@@ -191,9 +192,9 @@ function TemplateCard({
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2.5">
         <Link
           to={`/meetings?template=${encodeURIComponent(tpl.slug)}`}
-          className="inline-flex items-center gap-1.5 text-caption font-medium text-accent hover:underline"
+          className="inline-flex min-h-11 items-center gap-1.5 text-caption font-medium text-accent hover:underline"
         >
-          <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+          <Icon as={FileText} size="sm" />
           {tpl.meeting_count} {tpl.meeting_count === 1 ? 'meeting' : 'meetings'}
         </Link>
         <div className="flex items-center gap-1">
