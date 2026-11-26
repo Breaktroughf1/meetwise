@@ -73,6 +73,7 @@ async function check(page, name) {
   for (const [url, heading, name] of [
     ['/meetings', 'Meetings', 'meetings list'],
     ['/tasks', /^Tasks$/, 'tasks'],
+    ['/templates', 'Meeting templates', 'templates'],
     ['/settings', 'Settings', 'settings'],
     ['/pricing', 'Plans and pricing', 'pricing'],
   ]) {
