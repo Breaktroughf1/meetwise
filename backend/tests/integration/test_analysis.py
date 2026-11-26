@@ -109,9 +109,10 @@ async def test_rerun_keeps_confirmed_items(two_users) -> None:  # BR-14
 
 async def test_long_meeting_is_analysed_in_parts(two_users) -> None:  # AI-08, TC-23
     a, _ = two_users
-    demo = DEMO_TRANSCRIPT.read_text()
+    from tests.integration.test_long_meeting_failures import LONG_TEXT
+
     # Over the 25k-token threshold: the demo script repeated, plus a line at the very end.
-    text = "\n".join([demo] * 36) + "\n[54:50] Priya: Final call, we ship the beta on Friday."
+    text = LONG_TEXT + "\n[54:50] Priya: Final call, we ship the beta on Friday."
     mid = await make_text_meeting(a, text)
 
     async def step(meeting_id: uuid.UUID) -> None:

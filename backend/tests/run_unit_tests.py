@@ -8,8 +8,8 @@ import inspect
 import os
 import sys
 import time
-import types
 import traceback
+import types
 from pathlib import Path
 
 # Add backend directory to sys.path
@@ -30,7 +30,7 @@ os.environ.setdefault("AIRGAPPED", "false")
 # Pytest compatibility stub if pytest is not installed
 if "pytest" not in sys.modules:
     try:
-        import pytest
+        import pytest  # noqa: F401 - only probing whether pytest is installed
     except ImportError:
         import re
 
@@ -50,7 +50,9 @@ if "pytest" not in sys.modules:
                     self.value = exc_val
                     if self.match:
                         if not re.search(self.match, str(exc_val)):
-                            raise AssertionError(f"Pattern '{self.match}' does not match '{exc_val}'")
+                            raise AssertionError(
+                                f"Pattern '{self.match}' does not match '{exc_val}'"
+                            )
                     return True
                 return False
 
@@ -60,6 +62,7 @@ if "pytest" not in sys.modules:
                     if args and callable(args[0]):
                         return args[0]
                     return lambda fn: fn
+
                 return decorator
 
         class GenericType:
@@ -88,10 +91,10 @@ def run_tests(targets: list[str] | None = None) -> int:
     failed_tests = 0
     errors: list[tuple[str, str, str]] = []
 
-    print(f"\n==================== MeetWise Unit Test Suite ====================")
+    print("\n==================== MeetWise Unit Test Suite ====================")
     print(f"Directory: {unit_dir}")
     print(f"Target Modules: {len(test_files)}")
-    print(f"==================================================================\n")
+    print("==================================================================\n")
 
     start_suite = time.perf_counter()
 
@@ -143,9 +146,12 @@ def run_tests(targets: list[str] | None = None) -> int:
                 errors.append((test_file.name, name, traceback.format_exc()))
 
     total_time = time.perf_counter() - start_suite
-    print(f"\n======================== Test Summary ========================")
-    print(f"Total: {total_tests} | Passed: {passed_tests} | Failed: {failed_tests} | Time: {total_time:.2f}s")
-    print(f"==============================================================\n")
+    print("\n======================== Test Summary ========================")
+    print(
+        f"Total: {total_tests} | Passed: {passed_tests} | Failed: {failed_tests}"
+        f" | Time: {total_time:.2f}s"
+    )
+    print("==============================================================\n")
 
     if errors:
         print("Failures & Errors Details:")

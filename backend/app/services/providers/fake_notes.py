@@ -1,4 +1,5 @@
-"""Canned LLM output for automated tests and sample onboarding (backend/app/samples/sprint-planning.txt).
+"""Canned LLM output for automated tests and sample onboarding
+(backend/app/samples/sprint-planning.txt).
 
 Mirrors the reference notes at the bottom of the fixture. Quotes are verbatim from the script;
 relative dates are left as words for the date resolver, exactly as the real prompt requires.

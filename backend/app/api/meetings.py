@@ -53,6 +53,7 @@ from app.schemas.meetings import (
 )
 from app.services import jobs
 from app.services.analytics import duration_bucket, track
+from app.services.byte_range import Unsatisfiable, parse_byte_range
 from app.services.document_parser import parse_transcript_file
 from app.services.email import enabled as email_enabled
 from app.services.email import send_email
@@ -900,30 +901,22 @@ async def get_meeting_media(
     media_type = MEDIA_CONTENT_TYPE.get(ext, "application/octet-stream")
     file_size = len(data)
 
-    range_header = request.headers.get("range")
-    if range_header:
-        try:
-            unit, _, spec = range_header.partition("=")
-            if unit.strip().lower() == "bytes":
-                start_str, _, end_str = spec.partition("-")
-                start = int(start_str.strip()) if start_str.strip() else 0
-                end = int(end_str.strip()) if end_str.strip() else file_size - 1
-                if 0 <= start < file_size and end >= start:
-                    end = min(end, file_size - 1)
-                    content_length = end - start + 1
-                    headers = {
-                        "Content-Range": f"bytes {start}-{end}/{file_size}",
-                        "Accept-Ranges": "bytes",
-                        "Content-Length": str(content_length),
-                    }
-                    return Response(
-                        content=data[start : end + 1],
-                        status_code=206,
-                        headers=headers,
-                        media_type=media_type,
-                    )
-        except Exception:
-            pass
+    try:
+        byte_range = parse_byte_range(request.headers.get("range"), file_size)
+    except Unsatisfiable:
+        return Response(status_code=416, headers={"Content-Range": f"bytes */{file_size}"})
+    if byte_range:
+        start, end = byte_range
+        return Response(
+            content=data[start : end + 1],
+            status_code=206,
+            headers={
+                "Content-Range": f"bytes {start}-{end}/{file_size}",
+                "Accept-Ranges": "bytes",
+                "Content-Length": str(end - start + 1),
+            },
+            media_type=media_type,
+        )
 
     headers = {
         "Accept-Ranges": "bytes",
@@ -1224,7 +1217,9 @@ async def export_meeting_tasks(
     session: AsyncSession = Depends(get_user_session),
     settings: Settings = Depends(get_settings),
 ) -> TaskExportResponse:
-    """Format confirmed action items for external issue trackers (GitHub, Linear, Jira, Markdown)."""
+    """Format the meeting's action items for issue trackers (GitHub, Linear, Jira, Markdown).
+    Unconfirmed items and items that need review are labelled so they are not mistaken for
+    agreed work; the evidence quote is a Markdown blockquote."""
     detail = await get_meeting(meeting_id, user=user, session=session, settings=settings)
     items = detail.action_items
     if body.task_ids:
@@ -1236,7 +1231,11 @@ async def export_meeting_tasks(
 
     for item in items:
         title = item.task_text
-        labels = ["meetwise", f"priority:{item.confidence}"]
+        labels = ["meetwise", f"confidence:{item.confidence}"]
+        if not item.confirmed:
+            labels.append("unconfirmed")
+        if item.needs_review:
+            labels.append("needs-review")
         if item.status == "completed":
             labels.append("status:done")
         elif item.status == "in_progress":
@@ -1244,17 +1243,18 @@ async def export_meeting_tasks(
         else:
             labels.append("status:todo")
 
+        due = item.due_date.isoformat() if item.due_date else (item.due_date_text or "None")
         body_parts = [
             f"**Action Item:** {item.task_text}",
             f"- **Assignee:** {item.owner or 'Unassigned'}",
-            f"- **Due Date:** {item.due_date.isoformat() if item.due_date else (item.due_date_text or 'None')}",
+            f"- **Due Date:** {due}",
             f"- **Confidence:** {item.confidence}",
         ]
         if item.evidence:
-            body_parts.append(f"- **Evidence Quote:** > {item.evidence}")
-        body_parts.append(
-            f"\n*Source: MeetWise meeting [{detail.title}]({settings.frontend_origin}/meetings/{detail.id})*"
-        )
+            quote = "\n".join(f"> {line}" for line in item.evidence.splitlines() or [""])
+            body_parts.append(f"\n**Evidence (verbatim from the transcript):**\n{quote}")
+        link = f"{settings.frontend_origin}/meetings/{detail.id}"
+        body_parts.append(f"\n*Source: MeetWise meeting [{detail.title}]({link})*")
 
         rendered_body = "\n".join(body_parts)
         export_items.append(

@@ -68,23 +68,29 @@ def _fill(template: str, values: dict[str, str]) -> str:
 TEMPLATE_INSTRUCTIONS: dict[str, str] = {
     "sprint_planning": (
         "\n\nTemplate Focus (Sprint Planning):\n"
-        "- Emphasize sprint goals, committed user stories, estimations, technical dependencies, and blockers.\n"
-        "- Group key points under: Sprint Goals, Committed Scope, Architecture/Dependencies, and Risks/Blockers.\n"
+        "- Emphasize sprint goals, committed user stories, estimations, technical dependencies, "
+        "and blockers.\n"
+        "- Group key points under: Sprint Goals, Committed Scope, Architecture/Dependencies, and "
+        "Risks/Blockers.\n"
         "- Ensure all committed story tasks have clear owners and deadlines."
     ),
     "sales_bant": (
         "\n\nTemplate Focus (Sales Discovery & Demo - BANT):\n"
-        "- Specifically extract and highlight: Budget (pricing discussed), Authority (key stakeholders & buyers), Need (pains & requirements), and Timeline (go-live dates).\n"
-        "- Record competitor mentions, customer objections, and commitments for follow-up demos or contracts."
+        "- Specifically extract and highlight: Budget (pricing discussed), Authority (key "
+        "stakeholders & buyers), Need (pains & requirements), and Timeline (go-live dates).\n"
+        "- Record competitor mentions, customer objections, and commitments for follow-up demos "
+        "or contracts."
     ),
     "one_on_one": (
         "\n\nTemplate Focus (1-on-1 Check-in):\n"
-        "- Focus on employee feedback, performance, personal well-being/morale, career growth goals, and managerial support needed.\n"
+        "- Focus on employee feedback, performance, personal well-being/morale, career growth "
+        "goals, and managerial support needed.\n"
         "- Capture mutual action items between manager and direct report."
     ),
     "executive_brief": (
         "\n\nTemplate Focus (Executive Briefing):\n"
-        "- Keep overview concise, strategic, and metrics-oriented (business impact, ROI, headcount, deadlines).\n"
+        "- Keep overview concise, strategic, and metrics-oriented (business impact, ROI, "
+        "headcount, deadlines).\n"
         "- Highlight high-stakes decisions and strategic risks."
     ),
 }
