@@ -512,16 +512,17 @@ async def list_meetings(
     date_to: Annotated[date | None, Query(alias="to")] = None,
     content: bool = False,
     space: Annotated[str | None, Query(max_length=40)] = None,
+    template: Annotated[str | None, Query(max_length=64)] = None,
     user: CurrentUser = Depends(get_current_user),
     session: AsyncSession = Depends(get_user_session),
 ) -> MeetingList:
-    """Own meetings, newest first; optional title search and date range (HIS-02, T-18). With
-    content=true, `q` searches inside transcripts and notes instead, best match first, each
-    result with a snippet (HIS-03)."""
+    """Own meetings, newest first; optional title search, date range and template filter (HIS-02,
+    T-18). With content=true, `q` searches inside transcripts and notes instead, best match first,
+    each result with a snippet (HIS-03)."""
     if content and q and q.strip():
         # Full-text search is the heaviest read query: its own per-user limit (audit v3).
         await limits.limiter.acheck(f"search:{user.id}", SEARCH_LIMIT_PER_HOUR, 3600)
-        return await _content_search(session, user, q.strip(), date_from, date_to, space)
+        return await _content_search(session, user, q.strip(), date_from, date_to, space, template)
     open_tasks = (
         select(ActionItem.meeting_id, func.count().label("n"))
         .where(ActionItem.status.in_(OPEN_STATUSES))
@@ -531,7 +532,7 @@ async def list_meetings(
     rows = await session.execute(
         select(Meeting, func.coalesce(open_tasks.c.n, 0))
         .outerjoin(open_tasks, open_tasks.c.meeting_id == Meeting.id)
-        .where(*_meeting_filters(user, q, date_from, date_to, space))
+        .where(*_meeting_filters(user, q, date_from, date_to, space, template))
         .order_by(Meeting.meeting_date.desc(), Meeting.created_at.desc())
         .limit(200)
     )
@@ -548,6 +549,7 @@ async def list_meetings(
                 created_at=m.created_at,
                 workspace_id=m.workspace_id,
                 is_sample=m.is_sample,
+                template=m.template or "general",
             )
             for m, n in rows.all()
         ]
@@ -614,6 +616,7 @@ async def _content_search(
     date_from: date | None,
     date_to: date | None,
     space: str | None = None,
+    template: str | None = None,
 ) -> MeetingList:
     """HIS-03. Runs in the user's session, so RLS limits every table to their own rows; the
     meeting filters below are a second layer (and drop drafts)."""
@@ -632,7 +635,8 @@ async def _content_search(
         select(Meeting, func.coalesce(open_tasks.c.n, 0))
         .outerjoin(open_tasks, open_tasks.c.meeting_id == Meeting.id)
         .where(
-            Meeting.id.in_(list(order)), *_meeting_filters(user, None, date_from, date_to, space)
+            Meeting.id.in_(list(order)),
+            *_meeting_filters(user, None, date_from, date_to, space, template),
         )
     )
     found = sorted(rows.all(), key=lambda r: order[r[0].id])
@@ -650,6 +654,7 @@ async def _content_search(
                 snippet=snippets.get(m.id),
                 workspace_id=m.workspace_id,
                 is_sample=m.is_sample,
+                template=m.template or "general",
             )
             for m, n in found
         ]
@@ -662,6 +667,7 @@ def _meeting_filters(
     date_from: date | None,
     date_to: date | None,
     space: str | None = None,
+    template: str | None = None,
 ) -> list:
     filters = [visible_to(user), Meeting.status != "draft"]  # TEAM-02; DD-02 drafts
     if space == "personal":  # TEAM-03: "personal" or a workspace id
@@ -671,6 +677,8 @@ def _meeting_filters(
             filters.append(Meeting.workspace_id == uuid.UUID(space))
         except ValueError as exc:
             raise AppError("E-GEN-03", 422, fields=["space"]) from exc
+    if template and template.strip():
+        filters.append(func.coalesce(Meeting.template, "general") == template.strip())
     if q and q.strip():
         filters.append(Meeting.title.ilike(like_pattern(q.strip()), escape="\\"))
     if date_from:

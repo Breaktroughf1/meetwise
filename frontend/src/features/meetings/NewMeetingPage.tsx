@@ -24,7 +24,7 @@ import {
   TextArea,
   TextField,
 } from '../../components/ui'
-import { ApiError, createMeeting, getHealth, listWorkspaces } from '../../lib/api'
+import { ApiError, createMeeting, getHealth, listTemplates, listWorkspaces } from '../../lib/api'
 import { addDays, isoDate } from '../../lib/dates'
 import {
   CONSENT_LABEL,
@@ -90,6 +90,14 @@ export function NewMeetingPage() {
   const [space, setSpace] = useState('') // TEAM-03: '' = Personal
   const [template, setTemplate] = useState('general')
   const workspaces = useQuery({ queryKey: ['workspaces'], queryFn: listWorkspaces })
+  const templatesQuery = useQuery({ queryKey: ['templates'], queryFn: listTemplates, staleTime: 60_000 })
+  const templateOptions = templatesQuery.data?.items?.length
+    ? templatesQuery.data.items.map((t) => ({
+        value: t.slug,
+        label: t.is_builtin ? t.name : `${t.name} (Custom)`,
+        desc: t.description || 'Custom extraction template.',
+      }))
+    : TEMPLATES
 
   const {
     register,
@@ -240,19 +248,27 @@ export function NewMeetingPage() {
               ))}
             </SelectField>
           )}
-          <SelectField
-            id="meeting-template"
-            label="Meeting template"
-            value={template}
-            onChange={(e) => setTemplate(e.target.value)}
-            hint={TEMPLATES.find((t) => t.value === template)?.desc}
-          >
-            {TEMPLATES.map((t) => (
-              <option key={t.value} value={t.value}>
-                {t.label}
-              </option>
-            ))}
-          </SelectField>
+          <div className="space-y-1">
+            <SelectField
+              id="meeting-template"
+              label="Meeting template"
+              value={template}
+              onChange={(e) => setTemplate(e.target.value)}
+              hint={templateOptions.find((t) => t.value === template)?.desc}
+            >
+              {templateOptions.map((t) => (
+                <option key={t.value} value={t.value}>
+                  {t.label}
+                </option>
+              ))}
+            </SelectField>
+            <p className="text-caption text-muted">
+              Need a different structure?{' '}
+              <Link to="/templates" className="font-medium text-accent hover:underline">
+                Manage templates
+              </Link>
+            </p>
+          </div>
           <Controller
             control={control}
             name="participants"

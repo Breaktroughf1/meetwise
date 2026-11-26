@@ -74,9 +74,9 @@ case "${1:-help}" in
     need docker; need python3
     docker compose version >/dev/null 2>&1 || { echo "Docker Compose v2 is required" >&2; exit 1; }
     python3 docker/gen_env.py
-    # Ensure TCP bridge to local Ollama on host for Linux containers
+    # Ensure detached TCP bridge to local Ollama on host for Linux containers
     if ! pgrep -f "ollama_forwarder.py" >/dev/null 2>&1; then
-      python3 docker/scripts/ollama_forwarder.py >/dev/null 2>&1 &
+      nohup setsid python3 docker/scripts/ollama_forwarder.py </dev/null >/tmp/meetwise-ollama-bridge.log 2>&1 &
     fi
     if [ -f "$HTTPS_FLAG" ] && [ ! -s docker/certs/localhost.crt ]; then make_cert; fi
     if [ -f "$GPU_FLAG" ] && ! command -v nvidia-ctk >/dev/null 2>&1 && ! command -v nvidia-container-cli >/dev/null 2>&1; then

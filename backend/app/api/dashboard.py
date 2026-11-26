@@ -1,6 +1,8 @@
 """Dashboard stat cards and recent meetings (HIS-05, FSD S-03)."""
 
-from fastapi import APIRouter, Depends
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -19,18 +21,27 @@ class Dashboard(BaseModel):
     open_tasks: int
     overdue: int
     recent: list[MeetingSummary]
+    by_template: dict[str, int] = {}
 
 
 @router.get("/dashboard", response_model=Dashboard)
 async def dashboard(
+    template: Annotated[str | None, Query(max_length=64)] = None,
     user: CurrentUser = Depends(get_current_user),
     session: AsyncSession = Depends(get_user_session),
 ) -> Dashboard:
-    meetings = (
+    tpl_rows = (
         await session.execute(
-            select(func.count()).where(visible_to(user), Meeting.status != "draft")
+            select(Meeting.template, func.count())
+            .where(visible_to(user), Meeting.status != "draft")
+            .group_by(Meeting.template)
         )
-    ).scalar_one()
+    ).all()
+    by_template: dict[str, int] = {}
+    for slug, cnt in tpl_rows:
+        key = str(slug or "general")
+        by_template[key] = by_template.get(key, 0) + int(cnt)
+    meetings = sum(by_template.values())
     # Tasks: those of my own meetings, plus workspace tasks linked to me (TEAM-04).
     mine = select(Meeting.id).where(Meeting.user_id == user.id, Meeting.status != "draft")
     my_tasks = or_(ActionItem.meeting_id.in_(mine), ActionItem.owner_user_id == user.id)
@@ -48,5 +59,11 @@ async def dashboard(
             )
         )
     ).scalar_one()
-    recent = (await list_meetings(user=user, session=session)).items[:5]  # no filters
-    return Dashboard(meetings=meetings, open_tasks=open_tasks, overdue=overdue, recent=recent)
+    recent = (await list_meetings(template=template, user=user, session=session)).items[:5]
+    return Dashboard(
+        meetings=meetings,
+        open_tasks=open_tasks,
+        overdue=overdue,
+        recent=recent,
+        by_template=by_template,
+    )

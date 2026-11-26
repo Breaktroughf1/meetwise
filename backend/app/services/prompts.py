@@ -99,6 +99,8 @@ def build_messages(
     segments: list[PromptSegment],
     part_note: str = "",
     template_type: str = "general",
+    custom_template_name: str | None = None,
+    custom_template_instructions: str | None = None,
 ) -> tuple[str, str]:
     """System prompt: rules + the validated meeting date only. Everything user-supplied (title,
     participant names, transcript) goes in the user message inside delimiters (CLAUDE.md rule 4,
@@ -107,7 +109,17 @@ def build_messages(
         f"[{s.idx}] [{_mmss(s.start_ms)}] {_defang(s.speaker or 'Unknown')}: {_defang(s.text)}"
         for s in segments
     )
-    return _build(template, title, meeting_date, participants, lines, part_note, template_type)
+    return _build(
+        template,
+        title,
+        meeting_date,
+        participants,
+        lines,
+        part_note,
+        template_type,
+        custom_template_name=custom_template_name,
+        custom_template_instructions=custom_template_instructions,
+    )
 
 
 def build_combine_messages(
@@ -118,10 +130,22 @@ def build_combine_messages(
     participants: list[str],
     partial_notes: str,
     template_type: str = "general",
+    custom_template_name: str | None = None,
+    custom_template_instructions: str | None = None,
 ) -> tuple[str, str]:
     """AI-08 combine step: the per-part notes (AI output derived from the transcript, so still
     untrusted) go in the user message inside <partial_notes>."""
-    return _build(template, title, meeting_date, participants, _defang(partial_notes), "", template_type)
+    return _build(
+        template,
+        title,
+        meeting_date,
+        participants,
+        _defang(partial_notes),
+        "",
+        template_type,
+        custom_template_name=custom_template_name,
+        custom_template_instructions=custom_template_instructions,
+    )
 
 
 def _build(
@@ -132,6 +156,9 @@ def _build(
     lines: str,
     part_note: str,
     template_type: str = "general",
+    *,
+    custom_template_name: str | None = None,
+    custom_template_instructions: str | None = None,
 ) -> tuple[str, str]:
     user_values = {
         "title": _defang(" ".join(title.split())),
@@ -146,6 +173,14 @@ def _build(
     )
     if template_type in TEMPLATE_INSTRUCTIONS:
         system += TEMPLATE_INSTRUCTIONS[template_type]
+    elif custom_template_instructions and custom_template_instructions.strip():
+        label = _defang(" ".join((custom_template_name or template_type).split()))[:80]
+        guidance = _defang(custom_template_instructions.strip())[:4000]
+        system += (
+            f"\n\nTemplate Focus ({label}):\n"
+            f"{guidance}\n"
+            "(Always preserve core faithfulness, evidence-quote, owner, and date rules above.)"
+        )
     if any("{" + k + "}" in system for k in user_values):  # older prompt versions
         system = _fill(system, user_values)
     return system, _fill(template.user, user_values)

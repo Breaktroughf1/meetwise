@@ -7,6 +7,7 @@ import type {
   MeetingDetail,
   MeetingStatus,
   MeetingSummary,
+  MeetingTemplate,
   Segment,
   Task,
   TaskStatus,
@@ -294,7 +295,7 @@ export const retryMeeting = (id: string) =>
 /** AI-11: re-run the analysis; unconfirmed, unedited AI items are replaced (BR-14). */
 export const regenerateMeeting = (id: string) =>
   apiFetch<MeetingStatus>(`/api/meetings/${id}/regenerate`, { method: 'POST' })
-export type MeetingFilters = { q?: string; from?: string; to?: string; content?: string; space?: string }
+export type MeetingFilters = { q?: string; from?: string; to?: string; content?: string; space?: string; template?: string }
 
 function query(params: Record<string, string | undefined>): string {
   const usp = new URLSearchParams()
@@ -369,9 +370,42 @@ export type Dashboard = {
   open_tasks: number
   overdue: number
   recent: MeetingSummary[]
+  by_template?: Record<string, number>
 }
 
-export const getDashboard = () => apiFetch<Dashboard>('/api/dashboard')
+export const getDashboard = (template?: string) =>
+  apiFetch<Dashboard>(`/api/dashboard${query({ template })}`)
+
+export type TemplateInput = {
+  name: string
+  description?: string
+  instructions: string
+  slug?: string
+}
+
+export type TemplatePatch = Partial<{
+  name: string
+  description: string
+  instructions: string
+}>
+
+export const listTemplates = () =>
+  apiFetch<{ items: MeetingTemplate[] }>('/api/templates')
+
+export const createTemplate = (input: TemplateInput) =>
+  apiFetch<MeetingTemplate>('/api/templates', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
+
+export const updateTemplate = (id: string, patch: TemplatePatch) =>
+  apiFetch<MeetingTemplate>(`/api/templates/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(patch),
+  })
+
+export const deleteTemplate = (id: string) =>
+  apiFetch<void>(`/api/templates/${id}`, { method: 'DELETE' })
 
 export const deleteMeeting = (id: string) =>
   apiFetch<void>(`/api/meetings/${id}`, { method: 'DELETE' })

@@ -1,11 +1,12 @@
-import { CalendarDays, Clock, ListChecks, Trash } from 'lucide-react'
+import { CalendarDays, Clock, LayoutTemplate, ListChecks, Trash } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { StatusBadge } from '../../components/badges'
-import { Alert, Icon, IconButton } from '../../components/ui'
+import { Alert, Chip, Icon, IconButton } from '../../components/ui'
 import { duration, formatDate } from '../../lib/dates'
-import type { MeetingSummary } from '../../lib/types'
+import type { MeetingSummary, MeetingTemplate } from '../../lib/types'
+import { templateLabel } from '../templates/templateLabels'
 import { DELETE_BODY, useDeleteMeeting } from './useDeleteMeeting'
 
 /** HIS-03 snippet: hits arrive wrapped in ⟦ ⟧ and are shown as <mark>; all text stays plain. */
@@ -28,7 +29,15 @@ export function Snippet({ text }: { text: string }) {
 }
 
 /** Meeting rows: the title is the link (whole row is a generous target); delete is a separate control. */
-export function MeetingsList({ meetings, allowDelete = true }: { meetings: MeetingSummary[]; allowDelete?: boolean }) {
+export function MeetingsList({
+  meetings,
+  allowDelete = true,
+  templates,
+}: {
+  meetings: MeetingSummary[]
+  allowDelete?: boolean
+  templates?: MeetingTemplate[]
+}) {
   const [pending, setPending] = useState<MeetingSummary | null>(null)
   const remove = useDeleteMeeting(() => setPending(null))
   return (
@@ -59,6 +68,11 @@ export function MeetingsList({ meetings, allowDelete = true }: { meetings: Meeti
                   <Icon as={ListChecks} size="sm" />
                   {m.open_tasks} open {m.open_tasks === 1 ? 'task' : 'tasks'}
                 </span>
+                {m.template && (
+                  <Chip tone={m.template === 'general' ? 'neutral' : 'accent'} icon={LayoutTemplate}>
+                    {templateLabel(m.template, templates)}
+                  </Chip>
+                )}
                 <StatusBadge status={m.status} />
               </p>
               {m.snippet && <Snippet text={m.snippet} />}

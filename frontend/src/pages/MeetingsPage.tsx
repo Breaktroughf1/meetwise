@@ -2,19 +2,27 @@ import { FileText, Plus, Search, X } from 'lucide-react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { Alert, Button, buttonClasses, Checkbox, EmptyState, Icon, LoadingRegion, Page, PageHeader, Skeleton, TextField } from '../components/ui'
+import { Alert, Button, buttonClasses, Checkbox, EmptyState, Icon, LoadingRegion, Page, PageHeader, SelectField, Skeleton, TextField } from '../components/ui'
 import { MeetingsList } from '../features/meetings/MeetingsList'
-import { listMeetings } from '../lib/api'
+import { FALLBACK_TEMPLATES } from '../features/templates/templateLabels'
+import { listMeetings, listTemplates } from '../lib/api'
 import { useDebounced } from '../lib/useDebounced'
 
-/** S-07 Meetings: title or full-text search (300 ms debounce) and date range (HIS-02/03, T-18). */
+/** S-07 Meetings: title or full-text search (300 ms debounce), template and date range (HIS-02/03, T-18). */
 export function MeetingsPage() {
   const [params, setParams] = useSearchParams()
   const [q, setQ] = useState(params.get('q') ?? '')
   const from = params.get('from') ?? ''
   const to = params.get('to') ?? ''
+  const template = params.get('template') ?? ''
   const inside = params.get('content') === 'true'
   const debouncedQ = useDebounced(q.trim())
+
+  const templatesQuery = useQuery({ queryKey: ['templates'], queryFn: listTemplates, staleTime: 60_000 })
+  const templates = templatesQuery.data?.items
+  const templateOptions = templates?.length
+    ? templates.map((t) => ({ slug: t.slug, name: t.is_builtin ? t.name : `${t.name} (Custom)` }))
+    : FALLBACK_TEMPLATES.map((t) => ({ slug: t.slug, name: t.name }))
 
   useEffect(() => {
     setParams(
@@ -28,7 +36,7 @@ export function MeetingsPage() {
     )
   }, [debouncedQ, setParams])
 
-  const setDate = (key: 'from' | 'to', value: string) =>
+  const setParam = (key: 'from' | 'to' | 'template', value: string) =>
     setParams(
       (prev) => {
         const next = new URLSearchParams(prev)
@@ -43,9 +51,10 @@ export function MeetingsPage() {
     q: debouncedQ || undefined,
     from: from || undefined,
     to: to || undefined,
+    template: template || undefined,
     content: inside && debouncedQ ? 'true' : undefined,
   }
-  const filtered = Boolean(filters.q || filters.from || filters.to)
+  const filtered = Boolean(filters.q || filters.from || filters.to || filters.template)
   const { data, isLoading, error, isFetching } = useQuery({
     queryKey: ['meetings', filters],
     queryFn: () => listMeetings(filters),
@@ -56,7 +65,7 @@ export function MeetingsPage() {
     <Page labelledBy="meetings-title">
       <PageHeader id="meetings-title" title="Meetings" />
       <form role="search" onSubmit={(e) => e.preventDefault()} className="space-y-3">
-        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10.5rem_10.5rem] sm:items-end">
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem_9.5rem_9.5rem] sm:items-end">
           <TextField
             id="meeting-search"
             type="search"
@@ -65,8 +74,21 @@ export function MeetingsPage() {
             maxLength={100}
             onChange={(e) => setQ(e.target.value)}
           />
-          <TextField id="date-from" type="date" label="From" value={from} max={to || undefined} onChange={(e) => setDate('from', e.target.value)} />
-          <TextField id="date-to" type="date" label="To" value={to} min={from || undefined} onChange={(e) => setDate('to', e.target.value)} />
+          <SelectField
+            id="meeting-template-filter"
+            label="Template"
+            value={template}
+            onChange={(e) => setParam('template', e.target.value)}
+          >
+            <option value="">All templates</option>
+            {templateOptions.map((t) => (
+              <option key={t.slug} value={t.slug}>
+                {t.name}
+              </option>
+            ))}
+          </SelectField>
+          <TextField id="date-from" type="date" label="From" value={from} max={to || undefined} onChange={(e) => setParam('from', e.target.value)} />
+          <TextField id="date-to" type="date" label="To" value={to} min={from || undefined} onChange={(e) => setParam('to', e.target.value)} />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Checkbox
@@ -136,7 +158,7 @@ export function MeetingsPage() {
             </EmptyState>
           )
         ) : (
-          <MeetingsList meetings={data.items} />
+          <MeetingsList meetings={data.items} templates={templates} />
         ))}
     </Page>
   )

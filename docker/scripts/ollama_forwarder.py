@@ -3,10 +3,29 @@
 Zero external dependencies, runs as non-root user.
 """
 
+import re
 import select
+import signal
 import socket
+import subprocess
 import sys
 import threading
+
+
+def discover_docker_hosts() -> list[str]:
+    """Auto-discover IPv4 addresses of docker0 and br-* bridge interfaces."""
+    hosts: list[str] = []
+    try:
+        out = subprocess.check_output(["ip", "-4", "-o", "addr", "show"], text=True)
+        for line in out.splitlines():
+            parts = line.split()
+            if len(parts) >= 4 and (parts[1] == "docker0" or parts[1].startswith("br-")):
+                ip = parts[3].split("/")[0]
+                if re.match(r"^\d+\.\d+\.\d+\.\d+$", ip) and ip not in hosts:
+                    hosts.append(ip)
+    except Exception:
+        pass
+    return hosts or ["172.17.0.1", "172.18.0.1", "172.19.0.1"]
 
 
 def _pipe(source: socket.socket, destination: socket.socket) -> None:
@@ -68,7 +87,9 @@ def run_bridge(listen_hosts: list[str], port: int = 11434, target_host: str = "1
 
 
 if __name__ == "__main__":
-    hosts = sys.argv[1:] if len(sys.argv) > 1 else ["172.17.0.1", "172.19.0.1"]
+    if hasattr(signal, "SIGHUP"):
+        signal.signal(signal.SIGHUP, signal.SIG_IGN)
+    hosts = sys.argv[1:] if len(sys.argv) > 1 else discover_docker_hosts()
     try:
         run_bridge(hosts)
     except KeyboardInterrupt:

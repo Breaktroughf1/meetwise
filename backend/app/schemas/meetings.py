@@ -48,6 +48,7 @@ class MeetingSummary(BaseModel):
     snippet: str | None = None  # HIS-03: matching text, hits wrapped in ⟦ ⟧ (plain text)
     workspace_id: uuid.UUID | None = None  # TEAM-03
     is_sample: bool = False  # ENG-04
+    template: str = "general"
 
 
 class MeetingList(BaseModel):

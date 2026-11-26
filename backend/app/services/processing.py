@@ -17,7 +17,7 @@ from sqlalchemy import delete, insert, select, text, update
 
 from app.core.config import get_settings
 from app.core.db import service_session
-from app.models import ActionItem, Analysis, Decision, Meeting, TranscriptSegment
+from app.models import ActionItem, Analysis, Decision, Meeting, MeetingTemplate, TranscriptSegment
 from app.services import providers
 from app.services.analysis_pipeline import (
     AnalysisInvalid,
@@ -152,6 +152,18 @@ async def analyze(meeting_id: uuid.UUID, *, llm: LLMProvider | None = None) -> N
             meeting.participants,
         )
         template_type = getattr(meeting, "template", "general") or "general"
+        custom_tpl_name: str | None = None
+        custom_tpl_instructions: str | None = None
+        if template_type != "general":
+            custom_tpl = await s.scalar(
+                select(MeetingTemplate).where(
+                    MeetingTemplate.user_id == meeting.user_id,
+                    MeetingTemplate.slug == template_type,
+                )
+            )
+            if custom_tpl:
+                custom_tpl_name = custom_tpl.name
+                custom_tpl_instructions = custom_tpl.instructions
     await _set(meeting_id, status="analyzing", error_code=None, error_stage=None)
 
     if sum(len(seg.text.split()) for seg in segments) < MIN_WORDS_ANALYSIS:
@@ -165,6 +177,8 @@ async def analyze(meeting_id: uuid.UUID, *, llm: LLMProvider | None = None) -> N
                 participants=list(participants),
                 segments=segments,
                 template_type=template_type,
+                custom_template_name=custom_tpl_name,
+                custom_template_instructions=custom_tpl_instructions,
             ),
             timeout=LLM_TIMEOUT_S * planned_calls(segments),
         )

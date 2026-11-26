@@ -24,6 +24,19 @@ export type MeetingSummary = {
   snippet?: string | null
   workspace_id?: string | null
   is_sample?: boolean
+  template?: string
+}
+
+export type MeetingTemplate = {
+  id: string
+  slug: string
+  name: string
+  description: string
+  instructions: string
+  is_builtin: boolean
+  meeting_count: number
+  created_at?: string | null
+  updated_at?: string | null
 }
 
 export type Topic = { topic: string; points: string[] }

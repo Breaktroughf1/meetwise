@@ -6,10 +6,11 @@ import { Tabs } from '../../components/Tabs'
 import { CalendarDays, Clock, LayoutTemplate, Paperclip, RotateCw, Users } from 'lucide-react'
 import { Alert, Button, Chip, cx, Icon, LoadingRegion, Notice, PageHeader, Progress, Skeleton } from '../../components/ui'
 import { useMediaQuery } from '../../lib/useMediaQuery'
-import { ApiError, getMeeting, getMeetingStatus, retryMeeting } from '../../lib/api'
+import { ApiError, getMeeting, getMeetingStatus, listTemplates, retryMeeting } from '../../lib/api'
 import { duration, formatDate } from '../../lib/dates'
 import type { MeetingDetail } from '../../lib/types'
 import { NotFoundPage } from '../../pages/NotFoundPage'
+import { templateLabel } from '../templates/templateLabels'
 import { ActionItemsSection, DecisionConfirm } from './ActionItemsSection'
 import { MediaPlayer, type MediaPlayerHandle } from './MediaPlayer'
 import { MeetingActions } from './MeetingActions'
@@ -73,6 +74,8 @@ export function MeetingPage({ slots = {} }: { slots?: MeetingPageSlots }) {
       void queryClient.invalidateQueries({ queryKey: ['meeting', id] })
     },
   })
+
+  const templatesQuery = useQuery({ queryKey: ['templates'], queryFn: listTemplates, staleTime: 60_000 })
 
   if (meeting.isLoading)
     return (
@@ -181,8 +184,8 @@ export function MeetingPage({ slots = {} }: { slots?: MeetingPageSlots }) {
             )}
             <StatusBadge status={completed ? 'completed' : current.status} />
             {m.template && m.template !== 'general' && (
-              <Chip tone="accent" icon={LayoutTemplate} className="capitalize">
-                {m.template.replace(/_/g, ' ')}
+              <Chip tone="accent" icon={LayoutTemplate}>
+                {templateLabel(m.template, templatesQuery.data?.items)}
               </Chip>
             )}
             {m.workspace_name && (

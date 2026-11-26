@@ -19,6 +19,7 @@ import { MeetingPage } from './features/meetings/MeetingPage'
 import { NewMeetingPage } from './features/meetings/NewMeetingPage'
 import { SettingsPage } from './features/settings/SettingsPage'
 import { TasksPage } from './features/tasks/TasksPage'
+import { TemplatesPage } from './features/templates/TemplatesPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { MeetingsPage } from './pages/MeetingsPage'
 import { NotFoundPage } from './pages/NotFoundPage'
@@ -48,6 +49,7 @@ export default function App() {
           <Route path="/meetings/new" element={<NewMeetingPage />} />
           <Route path="/meetings/:id" element={<MeetingPage />} />
           <Route path="/tasks" element={<TasksPage />} />
+          <Route path="/templates" element={<TemplatesPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/ask" element={<AskPage />} />
           <Route path="/workspaces" element={<WorkspacesPage />} />

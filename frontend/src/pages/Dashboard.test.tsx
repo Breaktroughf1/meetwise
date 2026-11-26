@@ -14,6 +14,7 @@ vi.mock('../lib/supabase', async () => {
 const api = vi.hoisted(() => ({
   getDashboard: vi.fn(),
   listMeetings: vi.fn(),
+  listTemplates: vi.fn(),
   deleteMeeting: vi.fn(),
   getMeeting: vi.fn(),
   getTranscript: vi.fn(),
@@ -25,12 +26,14 @@ vi.mock('../lib/api', async (orig) => ({ ...(await orig<typeof import('../lib/ap
 const summary = {
   id: 'm1', title: 'Capstone sprint planning', meeting_date: '2026-11-14', status: 'completed' as const,
   source_type: 'audio' as const, duration_seconds: 300, open_tasks: 3, created_at: '2026-11-14T10:00:00Z',
+  template: 'sprint_planning',
 }
 
 beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
   setSession(fakeSession)
+  api.listTemplates.mockResolvedValue({ items: [] })
 })
 
 test('dashboard shows the three stat cards and recent meetings', async () => {
@@ -84,7 +87,15 @@ test('meetings search is debounced and sent to the API', async () => {
   const user = userEvent.setup()
   renderApp(<App />, '/meetings')
   await user.type(await screen.findByLabelText('Search by title'), 'sprint')
-  await waitFor(() => expect(api.listMeetings).toHaveBeenLastCalledWith({ q: 'sprint', from: undefined, to: undefined, content: undefined }))
+  await waitFor(() =>
+    expect(api.listMeetings).toHaveBeenLastCalledWith({
+      q: 'sprint',
+      from: undefined,
+      to: undefined,
+      template: undefined,
+      content: undefined,
+    }),
+  )
   expect(api.listMeetings).not.toHaveBeenCalledWith(expect.objectContaining({ q: 's' }))
   expect(screen.getByRole('button', { name: 'Clear filters' })).toBeInTheDocument()
 })
@@ -98,7 +109,13 @@ test('search inside meetings shows highlighted snippets (HIS-03)', async () => {
   await user.click(await screen.findByRole('checkbox', { name: /Search inside meetings/ }))
   await user.type(screen.getByLabelText('Search inside meetings'), 'harder')
   await waitFor(() =>
-    expect(api.listMeetings).toHaveBeenLastCalledWith({ q: 'harder', from: undefined, to: undefined, content: 'true' }),
+    expect(api.listMeetings).toHaveBeenLastCalledWith({
+      q: 'harder',
+      from: undefined,
+      to: undefined,
+      template: undefined,
+      content: 'true',
+    }),
   )
   const mark = await screen.findByText('harder', { selector: 'mark' })
   expect(mark.parentElement).toHaveTextContent('Firebase makes that harder for us <b>x</b>') // plain text

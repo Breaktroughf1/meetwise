@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react'
-import { FileText, LayoutDashboard, ListChecks, LogOut, Menu as MenuIcon, MessageCircleQuestionMark, Plus, Settings, Tag, UserRound, Users } from 'lucide-react'
+import { FileText, LayoutDashboard, LayoutTemplate, ListChecks, LogOut, Menu as MenuIcon, MessageCircleQuestionMark, Plus, Settings, Tag, UserRound, Users } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../features/auth/authContext'
@@ -16,9 +16,11 @@ const NAV: Item[] = [
   { to: '/meetings', label: 'Meetings', icon: FileText, mobile: true },
   { to: '/tasks', label: 'Tasks', icon: ListChecks, mobile: true },
   { to: '/ask', label: 'Ask', icon: MessageCircleQuestionMark, mobile: true },
+  { to: '/templates', label: 'Templates', icon: LayoutTemplate, mobile: false },
   { to: '/workspaces', label: 'Workspaces', icon: Users, mobile: false },
 ]
 const MORE: { to: string; label: string; icon: LucideIcon }[] = [
+  { to: '/templates', label: 'Templates', icon: LayoutTemplate },
   { to: '/workspaces', label: 'Workspaces', icon: Users },
   { to: '/settings', label: 'Settings', icon: Settings },
   { to: '/pricing', label: 'Plans and pricing', icon: Tag },
