@@ -3,10 +3,25 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
 ## [Unreleased]
-Milestones M1–M8 of the post-beta roadmap plus the offline air-gapped local AI engine and next-level
-multimedia/workflow features, built on `develop`.
+
+## [v1.0.0] — 2026-11-26 (production release)
+Milestones M1–M8 of the post-beta roadmap, the offline air-gapped local AI engine, multimedia and
+workflow features, the UI/UX overhaul and a pre-release audit. Runs in Docker (`./meetwise up`,
+`--gpu` for NVIDIA transcription).
 
 ### Added
+- **User-managed meeting templates:** create, edit, duplicate and delete custom templates
+  (`/templates`), pick one when creating a meeting, filter meetings and the dashboard by template.
+- **Tasks page:** "My Tasks" renamed "Tasks"; *Assigned to me* filter (linked to you, or owner name
+  matching your display name) with "Linked to you" / "Matches your name" chips.
+- **Name at sign-up** (and on the Google Welcome step), used to match tasks to you.
+- **GPU transcription in Docker** (`./meetwise up --gpu`, CUDA 12.4 cuBLAS + cuDNN 9) with automatic
+  CPU fallback; speech-model cache volume kept across `reset`; `check-stt` reports the first-run
+  model download.
+- **UI/UX overhaul:** one design-token source with dark mode, shared primitives, evidence "receipts",
+  rebuilt navigation and every screen (`docs/ui-overhaul/README.md`).
+- **Tests:** the owner's test kit (`test-kit/`) runs in backend integration tests and in a new browser
+  script (`e2e/test-kit.cjs`); both browser flows run in CI.
 - **100% Offline & Air-Gapped Local AI Engine:**
   - `OllamaProvider` (`qwen2.5:7b-instruct-q4_K_M`, 16k context window, strict Pydantic JSON schema enforcement, automatic retries).
   - `FasterWhisperProvider` (`large-v3-turbo` on CUDA in `int8_float16` for local GPU speech-to-text).
@@ -38,10 +53,25 @@ multimedia/workflow features, built on `develop`.
 
 ### Changed & Removed
 - Removed legacy demo artifacts (`docs/demo/`, `spike/`, `fixtures/`, `backend/scripts/seed_demo.py`, `./meetwise seed`, demo-mode UI banner, and superseded `analysis-v1.1.md` prompt).
-- Updated Docker stack images (`supabase/storage-api:v1.95.0`, `kong:3.9.4`).
+- Updated Docker stack images (GoTrue 2.198, Storage API 1.98.5, Mailpit 1.34, Kong 3.9.5) and
+  dependencies (FastAPI 0.165, Vite 8.3, Vitest 5.1 and others); Python stays 3.12, Node 24 LTS,
+  TypeScript 6 (TypeScript 7 waits for typescript-eslint).
+
+### Fixed
+- Local faster-whisper transcription (E-STT-01): missing package, read-only model cache, PyAV 19 API
+  break (pinned below 19), lost in-process jobs after a worker restart.
+- Media Range requests: suffix ranges, 416 for unsatisfiable ranges.
+- Issue-tracker export: honest `confidence:` label, `unconfirmed` / `needs-review` labels, real
+  evidence blockquotes.
+- CI back to green (secrets scan allowlist for a test placeholder, lint, long-meeting tests, coverage
+  now counts async code: 94.7%).
 
 ### Security
 - Audits v3 (M1–M3) and v4 (M5–M8): no high or medium findings; all low findings fixed.
+- Pre-release audit (2026-11-26): custom template instructions kept out of the system prompt
+  (delimited in the user message); meetings accept only built-in or own templates; follow-up email
+  returns plain text with an escaped HTML email; dependency audits (pip-audit, pnpm audit) and full
+  gitleaks history scan clean.
 
 ## [v0.1.0-beta.1] — 2026-11-14 (MVP demo build, first beta)
 Pre-release of R0, presented on 14 Nov 2026. Runs fully locally in Docker (`./meetwise up`).

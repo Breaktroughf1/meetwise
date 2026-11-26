@@ -58,12 +58,13 @@ Then open **http://localhost:5173**, create an account, and upload an audio/vide
 | Command | What it does |
 | --- | --- |
 | `./meetwise up` | Build and start everything (first run creates random local secrets in git-ignored `.env` files) |
+| `./meetwise up --gpu` | Transcribe on an NVIDIA GPU (needs the NVIDIA Container Toolkit; remembered, `--no-gpu` turns it off). See `docker/README.md` |
 | `./meetwise test` | Run the backend unit test suite inside the API container |
 | `./meetwise verify` | Security checks: RLS, storage lockdown, signup rules, DB deploy checks, HTTP headers and CORS |
 | `./meetwise check-ai` | Run the production analysis pipeline against the configured LLM and report diagnostics |
 | `./meetwise check-stt <file>` | Test transcription of an audio/video file with the configured STT provider |
 | `./meetwise logs api` | Follow a service's logs (`api`, `worker`, `web`, …) |
-| `./meetwise down` / `./meetwise reset` | Stop (keeps data) / stop and delete all local data |
+| `./meetwise down` / `./meetwise reset` | Stop (keeps data) / stop and delete all local data (keeps the downloaded speech model) |
 
 **AI providers.** Configure in `backend/.env` (see `backend/.env.example`):
 - **100% Offline Air-Gapped (recommended):** `AIRGAPPED=true`, `LLM_PROVIDER=ollama`, `STT_PROVIDER=faster-whisper`, `OLLAMA_BASE_URL=http://host.docker.internal:11434`, `OLLAMA_MODEL=qwen2.5:7b-instruct-q4_K_M`, `EMBEDDING_MODEL=nomic-embed-text`.
