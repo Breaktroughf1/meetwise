@@ -141,7 +141,7 @@ export const MediaPlayer = forwardRef<MediaPlayerHandle, MediaPlayerProps>(funct
   }
 
   return (
-    <div
+    <section
       aria-label="Meeting media player"
       className="sticky top-2 z-20 rounded-lg border border-border bg-surface p-3 shadow-2 backdrop-blur-sm transition-all"
     >
@@ -289,6 +289,6 @@ export const MediaPlayer = forwardRef<MediaPlayerHandle, MediaPlayerProps>(funct
           />
         </div>
       </div>
-    </div>
+    </section>
   )
 })
