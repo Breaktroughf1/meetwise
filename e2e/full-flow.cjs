@@ -10,9 +10,12 @@ const results = []; const errors = [];
 const ok = (name) => { results.push('PASS ' + name); };
 function psql(sql) { return execSync(`docker compose -f ${repo}/docker/docker-compose.yml exec -T db psql -q -t -A -U postgres -d postgres -c "${sql}"`).toString().trim(); }
 
+const pages = [];
+
 async function newUser(browser, label) {
   const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 1280, height: 900 } });
   const p = await ctx.newPage();
+  pages.push(p); // for the failure report
   p.on('console', m => { if (m.type() === 'error') errors.push(`${label}: ${m.text()}`); });
   p.on('pageerror', e => errors.push(`${label} pageerror: ${e.message}`));
   const email = `${label}-${Date.now()}@example.test`;
@@ -262,4 +265,16 @@ async function createMeeting(p, title, mode, payload) {
   const real = errors.filter(e => !/401|Failed to load resource/.test(e));
   console.log(real.length ? 'CONSOLE ERRORS:\n' + real.join('\n') : 'no console or CSP errors');
   if (real.length) process.exit(1);
-})().catch(e => { console.log(results.join('\n')); console.error('FAIL', e.message, '\n', errors.join('\n')); process.exit(1); });
+})().catch(async (e) => {
+  console.log(results.join('\n'));
+  console.error('FAIL', e.message, '\n', errors.join('\n'));
+  // Failure report: where each open page was and what it showed (no secrets; fake meeting data).
+  for (const pg of pages) {
+    try {
+      if (pg.isClosed()) continue;
+      console.error(`--- page ${pg.url()}`);
+      console.error((await pg.locator('main').innerText({ timeout: 2000 })).slice(0, 4000));
+    } catch { /* page gone */ }
+  }
+  process.exit(1);
+});
