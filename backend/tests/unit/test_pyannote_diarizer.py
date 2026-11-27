@@ -163,3 +163,31 @@ def test_settings_wire_the_diarizer() -> None:
     assert isinstance(on.diarizer, pd.PyannoteDiarizer)
     assert (on.diarizer.token, on.diarizer.offline) == ("hf-test", True)
     assert on.diarizer.model == "pyannote/speaker-diarization-community-1"
+
+
+def test_noisy_library_warnings_are_hidden() -> None:
+    """The torchcodec warning starts with a newline; the filters must still match it."""
+    import warnings
+
+    def noisy_pyannote():
+        class Pipeline:
+            @staticmethod
+            def from_pretrained(model, token=None):
+                def run(file):
+                    warnings.warn("std(): degrees of freedom is <= 0.", UserWarning)
+                    return FakeAnnotation([])
+
+                return run
+
+        m = ModuleType("pyannote.audio")
+        m.Pipeline = Pipeline
+        return {"pyannote": ModuleType("pyannote"), "pyannote.audio": m}
+
+    with warnings.catch_warnings(record=True) as seen:
+        warnings.simplefilter("always")
+        with patch.dict(sys.modules, noisy_pyannote()):
+            if torch is not None:
+                pd.PyannoteDiarizer().diarize(np.zeros(10, dtype=np.float32))
+        warnings.filterwarnings("ignore", message=r"(?s).*torchcodec")
+        warnings.warn("\ntorchcodec is not installed correctly", UserWarning)
+    assert not [w for w in seen if "torchcodec" in str(w.message) or "degrees" in str(w.message)]
