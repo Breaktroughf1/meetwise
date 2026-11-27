@@ -27,7 +27,7 @@ services:
     # Postgres 16 with pgvector (SRCH-01 semantic search), as Supabase cloud offers. Debian-based:
     # a data volume created by the earlier postgres:16-alpine image should be reset once
     # (./meetwise reset), because text sort order (collation) differs between the two.
-    image: pgvector/pgvector:0.8.1-pg16@sha256:33198da2828a14c30348d2ccb4750833d5ed9a44c88d840a0e523d7417120337
+    image: pgvector/pgvector:0.8.7-pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f
     restart: unless-stopped
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run docker/gen_env.py first}
@@ -115,7 +115,7 @@ services:
       start_period: 30s
 
   storage:
-    image: supabase/storage-api:v1.98.5@sha256:5ea9f4f15d38efe5ae0a07a6f4a649fc7f4a2b2de5dbff4bc8b8fdc0cfc222c2
+    image: supabase/storage-api:v1.98.7@sha256:4d72e2a446855a8c5e9c91b5772b39a28e9f492ef032bb30f2bb9e9749efca6f
     restart: unless-stopped
     depends_on:
       db: { condition: service_healthy }
