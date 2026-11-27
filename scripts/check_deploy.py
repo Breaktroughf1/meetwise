@@ -101,6 +101,11 @@ def main() -> int:
     check(status == 200 and b'id="root"' in body, "frontend SPA routes resolve")
 
     if not args.dev:
+        connect = next((d for d in csp.split(";") if d.strip().startswith("connect-src")), "")
+        check(
+            "*" not in connect and ".invalid" not in connect,
+            "frontend CSP lists exact hosts (no wildcards or placeholders)",
+        )
         check(api.startswith("https://") and web.startswith("https://"), "both served over https")
         check(
             "max-age" in request(f"{api}/api/health")[1].get("strict-transport-security", ""),

@@ -1,9 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { z } from 'zod'
-import { Alert, Button, Checkbox, TextField } from '../../components/ui'
+import { Alert, Button, Checkbox, RequirementHint, TextField } from '../../components/ui'
+import { GoogleSignIn } from './GoogleSignIn'
 import {
   ACCOUNT_DELETED,
   ACCOUNT_DELETED_KEY,
@@ -50,12 +51,14 @@ export function LoginPage() {
   const {
     register,
     handleSubmit,
+    control,
     formState: { errors, isSubmitting, isValid },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     mode: 'onChange',
     defaultValues: { keep: keepSignedIn() },
   })
+  const [emailValue, passwordValue] = useWatch({ control, name: ['email', 'password'] })
 
   const onSubmit = handleSubmit(async (values) => {
     setError(null)
@@ -109,26 +112,43 @@ export function LoginPage() {
           error={errors.password?.message}
           {...register('password')}
         />
-        <Checkbox label="Keep me signed in on this device" {...register('keep')} />
-        <p className="-mt-2 text-xs text-slate-600">
-          Leave unticked on shared computers: you are signed out when you close the tab or after 30
-          minutes without activity.
-        </p>
-        <Button type="submit" className="w-full" disabled={!isValid || isSubmitting}>
-          {isSubmitting ? 'Signing in…' : 'Sign in'}
-        </Button>
+        <Checkbox
+          label="Keep me signed in on this device"
+          hint="Leave unticked on shared computers: you are signed out when you close the tab or after 30 minutes without activity."
+          {...register('keep')}
+        />
+        <div>
+          <Button
+            type="submit"
+            className="w-full"
+            disabled={!isValid || isSubmitting}
+            aria-describedby={!isValid ? 'signin-missing' : undefined}
+          >
+            {isSubmitting ? 'Signing in…' : 'Sign in'}
+          </Button>
+          {!isSubmitting && (
+            <RequirementHint
+              id="signin-missing"
+              missing={[
+                ...(!/^\S+@\S+\.\S+$/.test(emailValue ?? '') ? ['enter your email'] : []),
+                ...(!passwordValue ? ['enter your password'] : []),
+              ]}
+            />
+          )}
+        </div>
       </form>
-      <p className="mt-4 text-sm">
-        <Link to="/reset" className="font-medium text-indigo-700 underline">
+      <GoogleSignIn />
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-border pt-4 text-small">
+        <Link to="/reset" className="inline-flex min-h-11 items-center font-medium text-accent underline underline-offset-2">
           Forgot password?
         </Link>
-      </p>
-      <p className="mt-2 text-sm text-slate-600">
-        New to MeetWise?{' '}
-        <Link to="/register" className="font-medium text-indigo-700 underline">
-          Create an account
-        </Link>
-      </p>
+        <p className="text-muted">
+          New to MeetWise?{' '}
+          <Link to="/register" className="inline-flex min-h-11 items-center font-medium text-accent underline underline-offset-2">
+            Create an account
+          </Link>
+        </p>
+      </div>
     </AuthLayout>
   )
 }

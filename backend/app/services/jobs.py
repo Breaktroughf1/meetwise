@@ -166,7 +166,8 @@ async def sweep(lease_seconds: int, max_attempts: int) -> SweepResult:
                 text(
                     """
                     insert into public.jobs (meeting_id, type)
-                    select m.id, case when m.status = 'uploaded' and m.source_type = 'audio'
+                    select m.id, case when m.status = 'uploaded'
+                                       and m.source_type in ('audio', 'video')
                                       then 'transcribe' when m.status = 'transcribing'
                                       then 'transcribe' else 'analyze' end
                     from public.meetings m

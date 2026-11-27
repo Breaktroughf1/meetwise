@@ -1,18 +1,17 @@
 # MeetWise: project rules for Claude Code
 
 ## Current focus (read first)
-**ACTIVE PLAN: `docs/demo/00-mvp-demo-plan.md`.** The MVP is demoed on **Sat 14 Nov 2026**.
-- Build ONLY what that plan lists in the "IN for 14 Nov" column. If a task needs something from the
-  "CUT" column, stop and ask.
-- Tasks are numbered D-01 … D-15. Each GitHub issue or task brief names one.
-- Demo shortcuts that the plan allows (record each one in `docs/decisions.md` → "Demo debt"):
-  FastAPI BackgroundTasks instead of the jobs-table worker; audio uploaded through the API (≤ 25 MB)
-  instead of signed direct upload; single LLM call, no chunking (≤ 30 min audio); TXT/paste only.
-- These shortcuts are NOT allowed even for the demo: skipping RLS, logging transcript content,
+**PLAN: `docs/17-roadmap-post-beta.md`.** Milestones M1–M8 plus the **100% offline air-gapped local AI
+engine** (Ollama + Faster-Whisper + `nomic-embed-text`), video uploads, interactive click-to-seek media
+playback, GitHub/Linear/Jira task exports, follow-up email drafter, and meeting domain templates are
+built on `develop`.
+- All work lands on `develop` (feature branches merged with `--no-ff`); `main` only moves at a
+  milestone tag, merged and signed by the owner.
+- These shortcuts are NOT allowed: skipping RLS, logging transcript content,
   committing secrets, letting code invent owners or dates, or using the Gemini free tier with real recordings
-  without saying so. (Owner decision AI-03: the free tier is allowed for the MVP and college use only when
-  set explicitly with `GEMINI_TIER=free`; the UI then tells users Google may use the content. Production
-  requires the paid tier.)
+  without saying so. (Owner decision AI-03: the free tier is allowed only when set explicitly with
+  `GEMINI_TIER=free`; the UI then tells users Google may use the content. Production requires either
+  100% offline local providers or paid cloud tiers.)
 
 ## What this is
 MeetWise turns meeting recordings/transcripts into evidence-backed notes: overview, key points,
@@ -36,18 +35,17 @@ Read the relevant spec sections BEFORE writing code. If specs are unclear or con
   `python -m app.worker`). Browser roles have no direct table access.
   The service-role key is used only for storage admin.
 - `supabase/migrations/`: all schema changes as SQL migrations. Never change schema any other way.
-- Providers: speech-to-text (AssemblyAI) and LLM (Gemini 3.5 Flash, paid tier, fallback 3.1 Flash-Lite; decision AI-01) ONLY via
-  `backend/app/services/providers/`. `FakeProvider` for tests and offline demos.
+- Providers: local offline GPU speech-to-text (`FasterWhisperProvider` — `large-v3-turbo`), local LLM (`OllamaProvider` — `qwen2.5:7b-instruct-q4_K_M`), and local embeddings (`OllamaEmbeddingProvider` — `nomic-embed-text`), plus optional cloud providers (AssemblyAI, Gemini 3.5 Flash) ONLY via `backend/app/services/providers/`. `FakeProvider` for automated tests only.
 - Prompts: `backend/app/prompts/` with a version header; any change bumps the version.
 
 ## Commands
-- Backend: `cd backend && uv run uvicorn app.main:app --reload` · `uv run pytest` ·
+- Backend: `cd backend && uv run uvicorn app.main:app --reload` · `./meetwise test` · `uv run pytest` ·
   `uv run ruff check . && uv run ruff format --check .`
 - Frontend: `cd frontend && pnpm dev` · `pnpm test` · `pnpm lint` · `pnpm typecheck` · `pnpm build`
-- Whole app locally (Docker, see `docker/README.md`): `./meetwise up` · `./meetwise verify` ·
-  `./meetwise logs api` · `./meetwise down` / `reset` · browser tests: `e2e/full-flow.cjs`, `e2e/auth-flows.cjs` ·
+- Whole app locally (Docker, see `docker/README.md`): `./meetwise up` · `./meetwise test` ·
+  `./meetwise verify` · `./meetwise check-ai` · `./meetwise logs api` · `./meetwise down` / `reset` ·
+  browser tests: `e2e/full-flow.cjs`, `e2e/auth-flows.cjs`, `e2e/test-kit.cjs` (owner test kit), `e2e/a11y.cjs` ·
   cloud later: `supabase db push` + `docs/security/cloud-deploy-checklist.md`
-- Smoke test of providers: `cd spike && uv run smoke.py ../fixtures/transcripts/demo-sprint-planning.txt`
 Run the relevant lint/type/test commands before saying a task is done.
 
 ## Non-negotiable rules
@@ -76,6 +74,37 @@ Run the relevant lint/type/test commands before saying a task is done.
 - Python: type hints everywhere; pure functions in `services/`; FastAPI dependencies for auth/db.
 - TS: feature folders `src/features/<area>/`; API calls in `src/lib/api.ts`; server state via TanStack Query.
 - Env vars: see `backend/.env.example` and `frontend/.env.example`. Add new ones there with placeholders.
+
+## Design system (frontend UI)
+Reference: `docs/ui-overhaul/README.md`. Direction: "the receipt". A calm document; evidence quotes
+hang off a rule that turns dashed when an item needs review.
+- **One token source:** `frontend/src/styles/tokens.css`. Colours, type scale, radius, shadow,
+  springs, durations and z-layers live there only, with light and dark values and the
+  reduced-motion and more-contrast variants. Add a token there before using a new value.
+- **Use the semantic utilities.** Write `bg-canvas`, `bg-surface`, `bg-sunken`, `text-text`,
+  `text-muted`, `bg-accent`, `text-evidence`, the `success`, `warning` and `danger` pairs,
+  `text-caption`, `text-small`, `text-body`, `text-heading`, `text-title`, `text-display`,
+  `shadow-1` to `shadow-3`, `rounded-sm`, `rounded-md` and `rounded-lg`, and the
+  `ease-spring-*` easings. Never hard-code palette classes (`bg-slate-*`), hex colours, `[Npx]`
+  arbitrary values, Tailwind's default `text-xs` to `text-2xl` sizes, or emoji icons.
+  `src/design-system.test.ts` fails the build if you do.
+- **Primitives:** import from `src/components/ui.tsx` and don't hand-roll a copy. That covers
+  Button, IconButton, TextField, SelectField, TextArea, Checkbox, RadioGroup, SegmentedControl,
+  Chip, Receipt, Card, SectionHeader, Notice, Dialog (`variant="sheet"` for side and bottom
+  sheets), Menu, Toast, EmptyState, Skeleton, Progress, Page, PageHeader and Icon. Also use
+  ConfirmDialog, Tabs and badges. Extend a primitive rather than forking it.
+- **Icons:** Lucide only, through `<Icon>` (one stroke width). Icon-only buttons use `IconButton`
+  with a `label`.
+- **Rules:**
+  - At most one primary button per view.
+  - Every state has an icon or text as well as colour; Chip requires an icon.
+  - Targets are at least 44 px; no horizontal scroll at 320 px.
+  - Skeletons where the shape is known.
+  - Destructive actions use the danger variants plus a ConfirmDialog.
+- **Check UI changes:**
+  - `pnpm test` (includes the guard) and `node e2e/a11y.cjs` (0 axe violations).
+  - The dev gallery: `pnpm dev`, then `/primitives.html?theme=light|dark`.
+  - Screenshots at 1440 and 390 px, in light and dark.
 
 ## How to finish every task
 Reply with: (1) summary of changes, (2) how to test manually, (3) tests added/run and results,

@@ -6,11 +6,11 @@
     ./meetwise check-ai --model gemini-x-flash # try another model without editing backend/.env
     ./meetwise check-ai --probe [--model M]    # which request setting does this model reject?
 
-Runs the exact production pipeline (prompt, schema, validation, repair retry) on the bundled demo
-script (fixtures/transcripts/demo-sprint-planning.txt: sample text, not user data) and prints what
+Runs the exact production pipeline (prompt, schema, validation, repair retry) on the bundled sample
+transcript (backend/app/samples/sprint-planning.txt: sample text, not user data) and prints what
 went wrong: provider API errors, finish reason (e.g. MAX_TOKENS, SAFETY), token counts and the
 schema paths that failed validation. --show-output also prints the model's raw reply for the
-demo script to this terminal (nothing is written to logs or stored).
+sample transcript to this terminal (nothing is written to logs or stored).
 """
 
 import argparse
@@ -27,8 +27,11 @@ from app.services.processing import LLM_TIMEOUT_S
 from app.services.prompts import PromptSegment
 from app.services.providers import get_llm_provider
 from app.services.providers.base import LLMResult, ProviderError
+from app.services.providers.fake import SAMPLE_TRANSCRIPT
 from app.services.transcript_text import parse_transcript_text
-from scripts.seed_demo import DEMO_TRANSCRIPT, PARTICIPANTS, TITLE
+
+TITLE = "Sprint planning"
+PARTICIPANTS = ["Priya", "Ravi", "Anita"]
 
 
 class Recorder:
@@ -213,15 +216,25 @@ async def check(show_output: bool, meeting_date: date, model_override: str | Non
     settings = get_settings()
     if model_override:  # test exactly this model: no fallback for this run
         settings = settings.model_copy(
-            update={"llm_model": model_override, "llm_fallback_model": ""}
+            update={
+                "llm_model": model_override,
+                "ollama_model": model_override,
+                "llm_fallback_model": "",
+            }
         )
-    provider, model, tier = settings.llm_provider, settings.llm_model, settings.gemini_tier
-    fallback = settings.llm_fallback_model or "off"
-    print(f"LLM provider: {provider}  model: {model}  fallback: {fallback}  tier: {tier}")
+    if settings.llm_provider == "ollama":
+        print(
+            f"LLM provider: ollama  model: {settings.ollama_model}  "
+            f"base_url: {settings.ollama_base_url}  airgapped: {settings.airgapped}"
+        )
+    else:
+        provider, model, tier = settings.llm_provider, settings.llm_model, settings.gemini_tier
+        fallback = settings.llm_fallback_model or "off"
+        print(f"LLM provider: {provider}  model: {model}  fallback: {fallback}  tier: {tier}")
     if settings.llm_provider == "gemini" and not settings.gemini_api_key.get_secret_value():
         print("FAIL  GEMINI_API_KEY is empty in backend/.env (run ./meetwise up after setting it)")
         return 1
-    spoken = [s for s in parse_transcript_text(DEMO_TRANSCRIPT.read_text()) if s.speaker]
+    spoken = [s for s in parse_transcript_text(SAMPLE_TRANSCRIPT.read_text()) if s.speaker]
     segments = [PromptSegment(i, i * 8000, s.speaker, s.text) for i, s in enumerate(spoken)]
     llm = Recorder(get_llm_provider(settings))
     print(

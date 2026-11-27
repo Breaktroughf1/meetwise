@@ -1,0 +1,22 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:09.500
+Priya: Welcome back to Weekly Engineering Sync number two. Let us follow up on last week's commitments.
+
+00:00:10.000 --> 00:00:21.000
+Ravi: I completed the GPU VRAM guide on Wednesday as promised. Average memory usage stays under 5.5 gigabytes.
+
+00:00:22.000 --> 00:00:33.500
+Anita: The export dialog accessibility check is also done, and I added GitHub and Linear issue copy buttons.
+
+00:00:34.000 --> 00:00:46.000
+Priya: Awesome! Decision: we will ship version 0.2.0 to our internal pilot group next Tuesday.
+
+00:00:47.000 --> 00:00:59.000
+Priya: Ravi, can you run a 20-job concurrent load test before Monday?
+
+00:01:00.000 --> 00:01:08.500
+Ravi: Yes, I will execute the 20-job load test by Monday afternoon.
+
+00:01:09.000 --> 00:01:20.000
+Anita: Open question: do we want automated Slack notifications in the next sprint or interactive meeting chat first?

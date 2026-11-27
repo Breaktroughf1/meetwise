@@ -1,0 +1,21 @@
+{
+  "decisions": [
+    {"decision": "Use FastAPI for the backend and React with Vite for the frontend", "evidence": "FastAPI for the backend and React with Vite for the frontend. That's decided."},
+    {"decision": "Use Supabase for Postgres, auth and storage", "evidence": "We'll use Supabase, since it gives us Postgres, auth and storage in one place."},
+    {"decision": "Demo the upload-to-notes flow to the supervisor on Saturday the fourteenth", "evidence": "we'll demo the upload-to-notes flow on Saturday the fourteenth"},
+    {"decision": "Cap recordings at thirty minutes for the demo", "evidence": "Let's cap it at thirty minutes for the demo."}
+  ],
+  "not_decisions": [
+    "Use Firebase for the database",
+    "Mark all tasks as completed"
+  ],
+  "action_items": [
+    {"task": "Write the API spec for the upload and meeting endpoints", "owner": "Ravi", "due_date": "2026-11-13", "due_date_text": "by Friday", "evidence": "Yes, I'll send the API spec by Friday."},
+    {"task": "Create wireframes for the dashboard and the meeting page", "owner": "Anita", "due_date": null, "due_date_text": "next week sometime", "evidence": "Sure, I'll do the wireframes. Probably next week sometime."},
+    {"task": "Update the project slides with the new architecture diagram", "owner": null, "due_date": null, "due_date_text": null, "evidence": "someone should update the project slides with the new architecture diagram"},
+    {"task": "Set up the Supabase project and invite the team", "owner": "Ravi", "due_date": "2026-11-11", "due_date_text": "tomorrow", "evidence": "Okay, I'll set up Supabase tomorrow."}
+  ],
+  "open_questions": [
+    "Does the supervisor want a written report template?"
+  ]
+}

@@ -25,9 +25,16 @@ from app.core.config import Settings, get_settings
 from app.core.db import service_session
 from app.models import Meeting
 from app.services import jobs as queue
+from app.services.analytics import purge_old_events, track
+from app.services.drafts import purge_stale_drafts
 from app.services.processing import StageFailed, _set, analyze, transcribe
 from app.services.providers import get_stt_provider
+from app.services.reminders import send_daily_reminders
+from app.services.retention import purge_expired_audio
 from app.services.storage import get_storage
+
+DRAFT_PURGE_EVERY_S = 10 * 60
+RETENTION_EVERY_S = 60 * 60  # PRV-01: hourly check of a per-day setting
 
 log = logging.getLogger("meetwise.worker")
 
@@ -87,6 +94,8 @@ class Worker:
         self.poll_seconds = poll_seconds or self.settings.worker_poll_seconds
         self.concurrency = self.settings.max_processing_total
         self.tasks: set[asyncio.Task[None]] = set()
+        self.last_draft_purge = 0.0
+        self.last_retention = 0.0
 
     async def execute(self, job: queue.ClaimedJob) -> None:
         extra = {"job_id": job.id, "meeting_id": str(job.meeting_id), "stage": job.type}
@@ -147,6 +156,7 @@ class Worker:
         async with service_session() as s:
             await queue.fail(s, job.id, code)
         await _set(job.meeting_id, status="failed", error_stage=stage, error_code=code)
+        await track("processing_failed", None, stage=stage, error_code=code)  # ENG-03
         log.warning("job failed", extra=extra | {"error_code": code})
 
     async def tick(self) -> int:
@@ -184,6 +194,14 @@ class Worker:
                     if time.monotonic() - last_sweep > 15:
                         await self.sweep()
                         last_sweep = time.monotonic()
+                    if time.monotonic() - self.last_draft_purge > DRAFT_PURGE_EVERY_S:
+                        await purge_stale_drafts(get_storage())  # DD-02 abandoned uploads
+                        self.last_draft_purge = time.monotonic()
+                    if time.monotonic() - self.last_retention > RETENTION_EVERY_S:
+                        await purge_expired_audio(get_storage())  # PRV-01 / BR-17
+                        await purge_old_events()  # ENG-03: 180-day analytics retention
+                        await send_daily_reminders()  # ENG-01: from 08:00 IST, once a day
+                        self.last_retention = time.monotonic()
                     await self.tick()
                     with contextlib.suppress(OSError):
                         await asyncio.to_thread(HEARTBEAT_FILE.write_text, str(int(time.time())))

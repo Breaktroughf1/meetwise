@@ -6,6 +6,12 @@ updates:
     directories: ["/backend", "/frontend"]
     schedule: { interval: weekly }
     groups: { base-images: { patterns: ["*"] } }
+    # Stay on supported lines (issue #29): Python 3.12 until every dependency ships wheels for a
+    # newer one; Node LTS releases only (even majors); nginx stable (even minors).
+    ignore:
+      - { dependency-name: python, versions: [">=3.13"] }
+      - { dependency-name: node, versions: [">=25"] }
+      - { dependency-name: nginxinc/nginx-unprivileged, versions: ["1.31.x", "1.33.x"] }
   - package-ecosystem: docker-compose
     directory: /docker
     schedule: { interval: weekly }
@@ -18,6 +24,10 @@ updates:
     directory: /frontend
     schedule: { interval: weekly }
     groups: { frontend: { patterns: ["*"] } }
+    ignore:
+      # Deferred (issue #29): typescript-eslint supports TypeScript < 6.1 only; lint crashes on 7.
+      # Remove once typescript-eslint declares support for TypeScript 7.
+      - { dependency-name: typescript, versions: [">=7"] }
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }

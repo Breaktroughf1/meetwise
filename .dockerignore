@@ -8,6 +8,6 @@
 **/.pytest_cache
 **/.ruff_cache
 frontend/dist
-fixtures/audio
+test-kit
 .git
 docker/db

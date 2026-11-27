@@ -1,0 +1,9 @@
+[00:00] Priya: Welcome to Weekly Engineering Sync number one. Let us review the release milestones.
+[00:12] Ravi: The Ollama Qwen 2.5 integration is running at 590 tokens per second on the RTX 3070 GPU.
+[00:24] Anita: The media player karaoke transcript highlighting is ready for QA testing.
+[00:35] Priya: Decision: we will freeze new schema migrations starting next Monday so QA can sign off.
+[00:48] Priya: Ravi, please document the GPU VRAM requirements by Wednesday.
+[00:58] Ravi: Sure, I will write the GPU VRAM guide by Wednesday.
+[01:08] Priya: Anita, can you verify keyboard accessibility on the export dialog by Thursday?
+[01:19] Anita: Yes, I will finish the accessibility check on the export dialog by Thursday.
+[01:30] Ravi: Open question: should we bundle a 14B model option for users with 16 GB VRAM?

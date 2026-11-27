@@ -3,8 +3,7 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useNavigate } from 'react-router'
 import { z } from 'zod'
-import { Spinner } from '../../components/Spinner'
-import { Alert, Button, TextField } from '../../components/ui'
+import { Alert, Button, Spinner, TextField } from '../../components/ui'
 import { message, PASSWORD_CHANGED_KEY, RESET_LINK_INVALID } from '../../lib/messages'
 import { supabase } from '../../lib/supabase'
 import { AuthLayout } from './AuthLayout'
@@ -59,8 +58,8 @@ export function UpdatePasswordPage() {
     return (
       <AuthLayout title="Choose a new password">
         <Alert kind="error">{RESET_LINK_INVALID}</Alert>
-        <p className="mt-4 text-sm">
-          <Link to="/reset" className="font-medium text-indigo-700 underline">
+        <p className="mt-4 text-small">
+          <Link to="/reset" className="font-medium text-accent underline">
             Request a new link
           </Link>
         </p>

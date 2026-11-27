@@ -1,0 +1,1 @@
+Phase 6 capture, light 1440/390/320 and dark 1440/390: 195 screenshots, every screen captured, no horizontal overflow at any width (scrollWidth == innerWidth).

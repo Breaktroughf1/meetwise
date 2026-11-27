@@ -1,8 +1,9 @@
-// Full-feature browser test of the demo build (all D-01..D-15 features + security checks).
-// Needs: the Docker stack (./meetwise up, fake providers): the web container on :5173 serves the
+// Full-feature browser test (end-to-end flow + security checks).
+// Needs: the Docker stack (./meetwise up): the web container on :5173 serves the
 // production build with the real CSP and proxies /api and /auth/v1. Playwright (Apache-2.0).
-// Usage: node e2e/full-flow.cjs <out-dir> fixtures/transcripts/demo-sprint-planning.txt <file.mp3> "$PWD"
+// Usage: node e2e/full-flow.cjs <out-dir> backend/app/samples/sprint-planning.txt <file.mp3> "$PWD"
 const { chromium } = require('playwright');
+const { confirmSignup } = require('./mailpit.cjs');
 const fs = require('fs'); const path = require('path'); const { execSync } = require('child_process');
 const [dir, fixture, mp3, repo] = process.argv.slice(2);
 const results = []; const errors = [];
@@ -16,6 +17,7 @@ async function newUser(browser, label) {
   p.on('pageerror', e => errors.push(`${label} pageerror: ${e.message}`));
   const email = `${label}-${Date.now()}@example.test`;
   await p.goto('http://localhost:5173/register');
+  await p.getByLabel('Your name').fill(label === 'usera' ? 'Ravi Kumar' : `E2E ${label}`);
   await p.getByLabel('Email').fill(email);
   await p.getByLabel('Password', { exact: true }).fill('long-enough-pass');
   await p.getByLabel('Confirm password').fill('long-enough-pass');
@@ -23,8 +25,15 @@ async function newUser(browser, label) {
   if (!(await p.getByRole('button', { name: 'Create account' }).isDisabled())) throw new Error('18+ gate not enforced');
   await p.getByLabel('I am 18 or older').check();
   await p.getByRole('button', { name: 'Create account' }).click();
+  await confirmSignup(p, email); // DD-06: confirmation email from Mailpit
   await p.getByRole('heading', { name: 'Dashboard' }).waitFor();
   return { ctx, p, email };
+}
+
+// From 1280 px the transcript sits beside the notes (no tabs); below that, Notes/Transcript tabs.
+async function showTab(p, name) {
+  const tab = p.getByRole('tab', { name });
+  if (await tab.count()) await tab.click();
 }
 
 async function createMeeting(p, title, mode, payload) {
@@ -72,12 +81,10 @@ async function createMeeting(p, title, mode, payload) {
   if (!(await p.getByText('Transcribing', { exact: false }).count()) && false) {}
   const txtId = await createMeeting(p, 'TXT meeting', 'txt', fixture); ok('TXT transcript upload -> completed');
   const pasteId = await createMeeting(p, 'Capstone sprint planning', 'paste', fs.readFileSync(fixture, 'utf8')); ok('paste text -> completed');
-  if (!(await p.getByRole('note').innerText()).includes('Demo mode')) throw new Error('demo banner');
-  ok('demo-mode notice shown with simulated providers');
   const vttId = await createMeeting(p, 'VTT call', 'txt', path.join(repo, 'e2e/files/sample-call.vtt'));
-  await p.getByRole('tab', { name: 'Transcript' }).click();
+  await showTab(p, 'Transcript');
   await p.getByText('00:05').first().waitFor();
-  await p.getByRole('tab', { name: 'Notes' }).click();
+  await showTab(p, 'Notes');
   ok('VTT upload keeps cue timestamps in the transcript (TC-11)');
   await createMeeting(p, 'DOCX design review', 'txt', path.join(repo, 'e2e/files/sample-notes.docx'));
   ok('DOCX upload -> completed (TC-10)');
@@ -87,11 +94,11 @@ async function createMeeting(p, title, mode, payload) {
   const body = await p.locator('main').innerText();
   for (const s of ['Overview', 'Key points', 'Decisions', 'Open questions', 'Not specified', 'Needs review', 'AI-generated notes may contain errors']) if (!body.includes(s)) throw new Error('missing ' + s);
   ok('notes sections, Not specified, Needs review, AI banner');
-  await p.getByRole('button', { name: /Go to transcript/ }).first().click();
-  await p.locator('li.bg-yellow-100').waitFor(); ok('evidence link highlights transcript segment');
+  await p.getByRole('button', { name: /Show in transcript/ }).first().click();
+  await p.locator('li[data-highlighted]').waitFor(); ok('evidence link highlights transcript segment');
   await p.getByLabel('Search transcript').fill('Supabase');
   await p.getByText(/\d+ match/).waitFor(); ok('transcript search highlights matches');
-  await p.getByRole('tab', { name: 'Notes' }).click();
+  await showTab(p, 'Notes');
 
   // edit + confirm + add + delete task, decision confirm
   await p.getByRole('button', { name: /^Edit: Update the project slides/ }).click();
@@ -105,7 +112,8 @@ async function createMeeting(p, title, mode, payload) {
   await p.getByRole('button', { name: /^Edit: Book the demo room/ }).click();
   d = p.getByRole('dialog'); await d.getByRole('button', { name: 'Delete' }).click(); await d.getByRole('button', { name: 'Confirm delete' }).click(); await d.waitFor({ state: 'detached' });
   await p.reload(); await p.getByRole('heading', { name: 'Action items' }).waitFor();
-  const row = await p.getByRole('row', { name: /Update the project slides/ }).innerText();
+  const itemsSection = p.locator('section', { has: p.getByRole('heading', { name: 'Action items' }) });
+  const row = await itemsSection.getByRole('listitem').filter({ hasText: 'Update the project slides' }).first().innerText();
   if (!/Anita/.test(row) || !/In progress/.test(row) || !/Confirmed/.test(row)) throw new Error('edit not persisted: ' + row);
   if (await p.getByText('Book the demo room').count()) throw new Error('task not deleted');
   if ((await p.getByText('Confirmed').count()) < 2) throw new Error('decision confirm not persisted');
@@ -113,14 +121,50 @@ async function createMeeting(p, title, mode, payload) {
   await p.getByRole('button', { name: /Confirm all/ }).click();
   await p.waitForFunction(() => !document.body.innerText.includes('Confirm all')); ok('Confirm all');
 
-  // export + print
-  const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: /Download Markdown/ }).click()]);
+  // export preview (S-09) + print
+  await p.getByRole('button', { name: /^.?\s*Export$/ }).click();
+  const exportDialog = p.getByRole('dialog', { name: 'Export notes' });
+  const [dl] = await Promise.all([p.waitForEvent('download'), exportDialog.getByRole('button', { name: /Download Markdown/ }).click()]);
   const md = fs.readFileSync(await dl.path(), 'utf8');
   const tasks = md.split('## Action items')[1].split('## Open questions')[0];
   if (!dl.suggestedFilename().startsWith('meetwise-')) throw new Error('filename ' + dl.suggestedFilename());
   if (!md.includes('Please review the transcript')) throw new Error('disclaimer');
   if (tasks.includes('(unconfirmed)') || !md.split('## Decisions')[1].includes('(unconfirmed)')) throw new Error('confirmation markers');
   ok('Markdown download (server filename, disclaimer, confirmed tasks unmarked, unconfirmed decisions marked)');
+  const [pdfDl] = await Promise.all([p.waitForEvent('download'), exportDialog.getByRole('button', { name: /Download PDF/ }).click()]);
+  const pdfBytes = fs.readFileSync(await pdfDl.path());
+  if (!/^meeting-notes-\d{4}-\d{2}-\d{2}-.+\.pdf$/.test(pdfDl.suggestedFilename())) throw new Error('pdf filename ' + pdfDl.suggestedFilename());
+  if (pdfBytes.subarray(0, 5).toString() !== '%PDF-') throw new Error('not a PDF');
+  ok('PDF download (EXP-01 filename, valid PDF)');
+  await p.keyboard.press('Escape');
+
+  // REV-02 edit the overview (autosave), REV-05 edit the transcript, AI-11 regenerate
+  await p.getByRole('button', { name: 'Edit overview' }).click();
+  const overviewBox = p.getByRole('textbox', { name: 'Overview' });
+  await overviewBox.fill('Our own overview, written by the team.');
+  await p.getByText('All changes saved').waitFor({ timeout: 5000 });
+  await p.getByRole('button', { name: 'Done' }).click();
+  await p.reload(); await p.getByRole('heading', { name: 'Action items' }).waitFor();
+  if (!(await p.getByText('Our own overview, written by the team.').count())) throw new Error('overview edit not saved');
+  if (!(await p.getByRole('region', { name: 'Overview' }).getByText('Edited').count())) throw new Error('Edited chip');
+  ok('overview edit autosaves and shows Edited (REV-02)');
+  await showTab(p, 'Transcript');
+  await p.getByRole('button', { name: /Edit transcript/ }).click();
+  const firstSeg = p.locator('textarea[id^="seg-edit-"]').first();
+  const originalText = await firstSeg.inputValue();
+  await firstSeg.fill('Edited first line of the meeting.');
+  await p.getByRole('button', { name: 'Save changes' }).click();
+  await p.getByText('Edited first line of the meeting.').waitFor();
+  await p.getByRole('checkbox', { name: 'View original' }).check();
+  await p.getByText(originalText.slice(0, 30)).first().waitFor();
+  ok('transcript edit keeps the original (REV-05, TC-25)');
+  await showTab(p, 'Notes');
+  await p.getByRole('button', { name: 'More actions' }).click();
+  await p.getByRole('menuitem', { name: 'Regenerate analysis' }).click();
+  await p.getByRole('button', { name: 'Regenerate', exact: true }).click();
+  await p.getByRole('heading', { name: 'Action items' }).waitFor({ timeout: 30000 });
+  if (!(await p.getByText('Our own overview, written by the team.').count())) throw new Error('edited overview lost on regenerate');
+  ok('regenerate completes and keeps the edited overview (AI-11)');
   await p.emulateMedia({ media: 'print' }); await p.pdf({ path: path.join(dir, 'e2e-notes.pdf') }); await p.emulateMedia({ media: 'screen' }); ok('print to PDF renders');
 
   // failure + retry
@@ -152,23 +196,33 @@ async function createMeeting(p, title, mode, payload) {
   if (!(await p.getByRole('link', { name: 'DOCX design review' }).count())) throw new Error('search');
   ok('meetings search by title (debounced)');
 
-  // My Tasks (T-17)
-  await p.getByRole('link', { name: 'My Tasks' }).click();
-  await p.getByRole('heading', { name: 'My Tasks' }).waitFor();
+  // Tasks (T-17, S-08)
+  await p.getByRole('link', { name: 'Tasks', exact: true }).click();
+  await p.getByRole('heading', { name: 'Tasks', exact: true }).waitFor();
   await p.getByText(/\d+ tasks?/).waitFor();
+  const mine = p.waitForResponse((r) => r.url().includes('/api/action-items?') && r.url().includes('assigned=true'));
+  await p.getByRole('radio', { name: 'Assigned to me' }).click(); // registered as "Ravi Kumar"
+  await mine;
+  await p.getByText('Matches your name').first().waitFor();
+  const others = p.getByRole('listitem').filter({ hasText: /Owner\s*(Anita|Priya)/ });
+  for (let i = 0; (await others.count()) && i < 20; i++) await p.waitForTimeout(250);
+  if (await others.count()) throw new Error('Assigned to me shows other people’s tasks');
+  await p.getByRole('radio', { name: 'All tasks' }).click();
+  await p.getByText(/^[1-9]\d* tasks?$/).waitFor();
   const firstStatus = p.getByLabel(/^Status of /).first();
   await firstStatus.selectOption('completed');
   await p.waitForTimeout(800);
   await p.getByLabel('Status', { exact: true }).selectOption('completed');
   await p.getByText(/^[1-9]\d* tasks?$/).waitFor();
-  ok('My Tasks: list, inline status change, status filter');
+  ok('Tasks: list, Assigned to me by registered name, inline status change, status filter');
 
   // Settings
   await p.getByRole('link', { name: 'Settings' }).click();
+  await p.getByLabel('Display name').and(p.locator('[value="Ravi Kumar"]')).waitFor(); // from registration
   await p.getByLabel('Display name').fill('Priya Sharma');
   await p.getByRole('button', { name: 'Save' }).click();
   await p.getByText('Saved').waitFor();
-  ok('Settings: display name saved');
+  ok('Settings: registered name shown; display name saved');
 
   // isolation
   const B = await newUser(browser, 'userb');

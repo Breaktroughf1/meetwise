@@ -141,6 +141,48 @@ do $$ begin
   if (select count(*) from storage.objects) <> 0 then raise exception 'FAIL: storage readable without the service role'; end if;
 end $$;
 
+-- TEAM-02 (DB side): workspace membership. As the migration owner: workspace W with A as admin,
+-- A's meeting moved into it.
+reset role;
+insert into public.workspaces (id, name, created_by)
+values ('20000000-0000-0000-0000-000000000001', 'W', '00000000-0000-0000-0000-00000000000a');
+insert into public.workspace_members (workspace_id, user_id, role)
+values ('20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a', 'admin');
+update public.meetings set workspace_id = '20000000-0000-0000-0000-000000000001'
+ where id = '10000000-0000-0000-0000-00000000000a';
+set local role meetwise_api;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true);
+do $$ begin
+  if (select count(*) from public.meetings) <> 0 then raise exception 'FAIL: non-member sees a workspace meeting'; end if;
+  if (select count(*) from public.workspaces) <> 0 then raise exception 'FAIL: non-member sees the workspace'; end if;
+  begin
+    insert into public.workspace_members (workspace_id, user_id, role)
+    values ('20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000b', 'admin');
+    raise exception 'FAIL: B joined a workspace without an invite';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+insert into public.workspace_members (workspace_id, user_id, role)
+values ('20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000b', 'member');
+set local role meetwise_api;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true);
+do $$ begin
+  if (select count(*) from public.meetings) <> 1 then raise exception 'FAIL: member cannot see the workspace meeting'; end if;
+  if (select count(*) from public.action_items) <> 1 then raise exception 'FAIL: member cannot see its tasks'; end if;
+  update public.action_items set task_text = 'hacked';
+  if exists (select 1 from public.action_items where task_text = 'hacked') then
+    raise exception 'FAIL: member edited the owner''s task';
+  end if;
+  delete from public.meetings;
+  if (select count(*) from public.meetings) <> 1 then raise exception 'FAIL: member deleted the owner''s meeting'; end if;
+  update public.workspace_members set role = 'admin';
+  if exists (select 1 from public.workspace_members where role = 'admin'
+              and user_id = '00000000-0000-0000-0000-00000000000b') then
+    raise exception 'FAIL: member promoted themselves';
+  end if;
+end $$;
+
 reset role;
 rollback;
 \echo 'RLS checks passed'

@@ -21,7 +21,7 @@ from tests.integration.conftest import active_jobs, admin_session
 
 pytestmark = pytest.mark.asyncio
 MP3 = b"ID3\x04\x00\x00\x00\x00\x00\x00" + b"\x00" * 200
-DEMO = open("../fixtures/transcripts/demo-sprint-planning.txt").read()
+DEMO = open("app/samples/sprint-planning.txt").read()
 
 
 async def upload(api, headers, **extra) -> str:
@@ -310,6 +310,37 @@ async def test_interrupted_transcription_resumes_provider_job(
     monkeypatch.setattr(runner, "get_stt_provider", lambda settings: CountingSTT())
     await drain(quick())
     assert calls[0] == "poll:provider-job-42" and "submit" not in calls
+    assert (await meeting(mid)).status == "completed"
+
+
+async def test_interrupted_local_transcription_is_submitted_again(
+    api, two_users, auth_header, use_memory_storage, clean_queue, monkeypatch
+) -> None:
+    """Local faster-whisper jobs live in the dead process: resubmit instead of E-STT-01."""
+    a, _ = two_users
+    mid = await upload(api, auth_header(a), source_type="audio")
+    async with service_session() as s:
+        m = (await s.execute(select(Meeting).where(Meeting.id == uuid.UUID(mid)))).scalar_one()
+        m.status, m.stt_job_id = "transcribing", "job-from-dead-worker"
+    calls: list[str] = []
+
+    class LocalSTT:
+        name = "local"
+        resumable = False
+
+        async def submit(self, audio, *, word_hints=None):
+            calls.append("submit")
+            return "new-job"
+
+        async def poll(self, job_id):
+            calls.append(f"poll:{job_id}")
+            return TranscriptionResult(
+                [Utterance(0, 1000, "Speaker A", " ".join(["word"] * 60))], 60
+            )
+
+    monkeypatch.setattr(runner, "get_stt_provider", lambda settings: LocalSTT())
+    await drain(quick())
+    assert calls[:2] == ["submit", "poll:new-job"]
     assert (await meeting(mid)).status == "completed"
 
 

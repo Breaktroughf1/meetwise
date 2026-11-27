@@ -3,24 +3,29 @@
 # Optional build secret `ca_bundle`: extra CA certificates for networks with a TLS-inspecting
 # proxy. It is only mounted while downloading and never stored in the image.
 FROM python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b AS build
+# STT_GPU=1 (./meetwise up --gpu) adds the CUDA 12 cuBLAS and cuDNN 9 libraries (~1.3 GB) that
+# faster-whisper needs on an NVIDIA GPU. Without them it transcribes on the CPU.
+ARG STT_GPU=0
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 WORKDIR /app
 COPY backend/pyproject.toml backend/uv.lock ./
 RUN --mount=type=secret,id=ca_bundle,required=false \
     if [ -s /run/secrets/ca_bundle ]; then export PIP_CERT=/run/secrets/ca_bundle SSL_CERT_FILE=/run/secrets/ca_bundle; fi; \
     pip install --no-cache-dir uv==0.11.32 \
- && uv sync --frozen --no-dev --no-install-project
+ && uv sync --frozen --no-dev --no-install-project $([ "$STT_GPU" = "1" ] && echo --extra gpu)
 
 FROM python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b
-RUN useradd --system --uid 10001 --home /app --shell /usr/sbin/nologin app
+RUN useradd --system --uid 10001 --home /app --shell /usr/sbin/nologin app \
+ && mkdir -p /models && chown app:app /models
 WORKDIR /app
 COPY --from=build /app/.venv /app/.venv
 COPY backend/app ./app
 COPY backend/scripts ./scripts
-COPY fixtures/transcripts ./fixtures/transcripts
+# HF_HOME: where faster-whisper keeps downloaded speech models (a volume on the worker).
+# LD_LIBRARY_PATH: where CTranslate2 finds the pip-installed CUDA libraries (absent without STT_GPU).
 ENV PATH="/app/.venv/bin:$PATH" \
-    PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
-    FIXTURES_DIR=/app/fixtures
+    PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 HF_HOME=/models \
+    LD_LIBRARY_PATH=/app/.venv/lib/python3.12/site-packages/nvidia/cublas/lib:/app/.venv/lib/python3.12/site-packages/nvidia/cudnn/lib:/app/.venv/lib/python3.12/site-packages/nvidia/cuda_nvrtc/lib
 USER app
 EXPOSE 8000
 HEALTHCHECK --interval=5s --timeout=3s --retries=30 \

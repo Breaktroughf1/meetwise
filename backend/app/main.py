@@ -9,7 +9,20 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
-from app.api import action_items, dashboard, health, me, meetings
+from app.api import (
+    action_items,
+    admin,
+    dashboard,
+    health,
+    me,
+    meetings,
+    reminders,
+    search,
+    sharing,
+    templates,
+    waitlist,
+    workspaces,
+)
 from app.core.config import Settings, get_settings
 from app.core.errors import install_error_handlers
 from app.core.limits import BodySizeLimitMiddleware
@@ -44,7 +57,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()  # fails fast on invalid production config (TC-30)
     configure_logging()
     init_sentry(settings.sentry_dsn.get_secret_value(), settings.app_env, __version__)
-    production = settings.app_env == "production"
+    production = settings.hardened  # staging and production (no API explorer, HSTS)
     app = FastAPI(
         title="MeetWise API",
         version=__version__,
@@ -72,6 +85,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(action_items.tasks_router, prefix="/api")
     app.include_router(dashboard.router, prefix="/api")
     app.include_router(me.router, prefix="/api")
+    app.include_router(workspaces.router, prefix="/api")
+    app.include_router(search.router, prefix="/api")
+    app.include_router(sharing.router, prefix="/api")
+    app.include_router(reminders.router, prefix="/api")
+    app.include_router(waitlist.router, prefix="/api")
+    app.include_router(admin.router, prefix="/api")
+    app.include_router(templates.router, prefix="/api")
+    app.include_router(workspaces.invites_router, prefix="/api")
     return app
 
 

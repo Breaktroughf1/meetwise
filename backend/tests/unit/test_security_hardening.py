@@ -6,7 +6,7 @@ import pytest
 from fastapi import Depends, Request
 from fastapi.testclient import TestClient
 
-from app.core.config import Settings
+from app.core.config import Settings, get_settings
 from app.core.errors import AppError
 from app.core.limits import RateLimiter
 from app.core.security import CurrentUser, get_current_user
@@ -58,15 +58,16 @@ def client() -> TestClient:
 
 
 def test_oversized_upload_is_rejected_before_parsing(client: TestClient, auth_header) -> None:
+    limit = get_settings().max_upload_mb  # backend/.env may override the default
     headers = auth_header(U) | {
-        "Content-Length": str(27 * 1024 * 1024),
+        "Content-Length": str((limit + 2) * 1024 * 1024),
         "Content-Type": "multipart/form-data; boundary=x",
     }
     res = client.post("/api/meetings", headers=headers, content=b"x")  # SA-02
     assert res.status_code == 413
     assert res.json()["error"] == {
         "code": "E-UPL-02",
-        "message": "This file is larger than 25 MB.",
+        "message": f"This file is larger than {limit} MB.",
         "request_id": "-",
     }
 

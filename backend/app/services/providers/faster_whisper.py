@@ -1,0 +1,175 @@
+"""Faster-Whisper local speech-to-text provider for 100% offline air-gapped transcription.
+
+Runs CTranslate2-accelerated Whisper models (default: large-v3-turbo) on the local NVIDIA GPU.
+No network calls, zero data egress.
+"""
+
+import asyncio
+import logging
+import tempfile
+import uuid
+from pathlib import Path
+
+from app.services.providers.base import ProviderError, TranscriptionResult, Utterance
+
+log = logging.getLogger("meetwise.providers.faster_whisper")
+
+DEFAULT_MODEL = "large-v3-turbo"
+DEFAULT_DEVICE = "cuda"
+DEFAULT_COMPUTE_TYPE = "int8_float16"  # Fits in ~1.2 GB VRAM on RTX 3070
+
+
+# One loaded model per (model, device, compute type) per process: the worker builds a provider for
+# every job, and loading large-v3-turbo takes seconds and ~1.6 GB of memory.
+_MODELS: dict[tuple[str, str, str], object] = {}
+CPU_COMPUTE_TYPE = "int8"
+
+
+def _load_whisper(model: str, device: str, compute_type: str):
+    key = (model, device, compute_type)
+    if key not in _MODELS:
+        from faster_whisper import WhisperModel
+
+        log.info(
+            "loading faster-whisper model",
+            extra={"model": model, "device": device, "compute_type": compute_type},
+        )
+        _MODELS[key] = WhisperModel(model, device=device, compute_type=compute_type)
+        log.info(
+            "faster-whisper model ready",
+            extra={"model": model, "device": device, "compute_type": compute_type},
+        )
+    return _MODELS[key]
+
+
+class FasterWhisperProvider:
+    name = "faster-whisper"
+    # Jobs live in this process only: after a worker restart they are submitted again, not resumed.
+    resumable = False
+
+    def __init__(
+        self,
+        model_size_or_path: str = DEFAULT_MODEL,
+        device: str = DEFAULT_DEVICE,
+        compute_type: str = DEFAULT_COMPUTE_TYPE,
+    ) -> None:
+        self.model_size = model_size_or_path
+        self.device = device
+        self.compute_type = compute_type
+        self._model = None
+        self._tasks: dict[str, asyncio.Future[TranscriptionResult]] = {}
+
+    def _load_model(self):
+        if self._model is not None:
+            return self._model
+        try:
+            import faster_whisper  # noqa: F401
+        except ImportError as exc:
+            log.error("faster-whisper is not installed in this image")
+            raise ProviderError("E-STT-01", "faster-whisper is not installed") from exc
+        try:
+            self._model = _load_whisper(self.model_size, self.device, self.compute_type)
+        except OSError as exc:
+            # Download, network or file-system problems (e.g. no network to Hugging Face, a
+            # read-only cache): the CPU would fail the same way, so report it.
+            log.error(
+                "failed to load faster-whisper model",
+                extra={"error_type": type(exc).__name__, "stage": "model download or files"},
+            )
+            raise ProviderError("E-STT-01", "Could not load the local speech model") from exc
+        except Exception as exc:
+            if self.device == "cpu":
+                log.error(
+                    "failed to load faster-whisper model",
+                    extra={"error_type": type(exc).__name__},
+                )
+                raise ProviderError("E-STT-01", "Could not load the local speech model") from exc
+            # No usable GPU (no NVIDIA runtime in the container, or missing CUDA/cuDNN libraries):
+            # transcribe on the CPU instead of failing every recording.
+            log.warning(
+                "faster-whisper could not use the GPU; falling back to CPU",
+                extra={"error_type": type(exc).__name__},
+            )
+            try:
+                self._model = _load_whisper(self.model_size, "cpu", CPU_COMPUTE_TYPE)
+            except Exception as cpu_exc:
+                log.error(
+                    "failed to load faster-whisper model",
+                    extra={"error_type": type(cpu_exc).__name__},
+                )
+                raise ProviderError(
+                    "E-STT-01", "Could not load the local speech model"
+                ) from cpu_exc
+        return self._model
+
+    def _transcribe_sync(
+        self, audio_bytes: bytes, word_hints: list[str] | None = None
+    ) -> TranscriptionResult:
+        model = self._load_model()
+        initial_prompt = ", ".join(word_hints) if word_hints else None
+
+        # Write to temporary file for libsndfile / ffmpeg decoding
+        with tempfile.NamedTemporaryFile(suffix=".audio", delete=False) as tmp:
+            tmp.write(audio_bytes)
+            tmp_path = Path(tmp.name)
+
+        try:
+            segments, info = model.transcribe(
+                str(tmp_path),
+                beam_size=5,
+                initial_prompt=initial_prompt,
+                word_timestamps=True,
+                vad_filter=True,
+                vad_parameters=dict(min_silence_duration_ms=500),
+            )
+
+            utterances: list[Utterance] = []
+            speaker_idx = 1
+            for seg in segments:
+                text = seg.text.strip()
+                if not text:
+                    continue
+                start_ms = int(seg.start * 1000)
+                end_ms = int(seg.end * 1000)
+                utterances.append(
+                    Utterance(
+                        start_ms=start_ms,
+                        end_ms=end_ms,
+                        speaker=f"Speaker {speaker_idx}",
+                        text=text,
+                    )
+                )
+
+            duration = int(info.duration) if info and info.duration else 0
+            return TranscriptionResult(utterances=utterances, duration_seconds=duration)
+        except Exception as exc:
+            log.error("local transcription failed", extra={"error": str(exc)})
+            raise ProviderError("E-STT-01", f"Local transcription failed: {exc}") from exc
+        finally:
+            tmp_path.unlink(missing_ok=True)
+
+    async def submit(self, audio: bytes, *, word_hints: list[str] | None = None) -> str:
+        """Enqueue local transcription in a background thread."""
+        job_id = str(uuid.uuid4())
+        loop = asyncio.get_running_loop()
+        task = loop.run_in_executor(None, self._transcribe_sync, audio, word_hints)
+        self._tasks[job_id] = task
+        return job_id
+
+    async def poll(self, job_id: str) -> TranscriptionResult | None:
+        """Check if background transcription task completed."""
+        task = self._tasks.get(job_id)
+        if task is None:
+            raise ProviderError("E-STT-01", f"Unknown job id: {job_id}")
+
+        if not task.done():
+            return None
+
+        # Task finished: clean up and return or raise
+        self._tasks.pop(job_id, None)
+        try:
+            return await task
+        except ProviderError:
+            raise
+        except Exception as exc:
+            raise ProviderError("E-STT-01", f"Local transcription failed: {exc}") from exc

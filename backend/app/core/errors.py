@@ -16,13 +16,17 @@ MESSAGES: dict[str, str] = {
     "E-AUTH-03": "Too many attempts. Try again in a few minutes.",
     "E-AUTH-04": "Your session has expired. Please sign in again.",
     "E-AUTH-05": "Enter the code from your authenticator app to continue.",
+    "E-AUTH-09": (
+        "Confirm your age and accept the Privacy Notice to finish setting up your account."
+    ),
     "E-UPL-01": (
         "This file type isn't supported. Use MP3, WAV or M4A audio, "
-        "or a TXT, DOCX, VTT or SRT transcript."
+        "MP4, WebM, MOV or MKV video, or a TXT, DOCX, VTT or SRT transcript."
     ),
     "E-UPL-02": "This file is larger than {limit} MB.",
     "E-UPL-03": "Recordings can be up to {limit} minutes.",
     "E-UPL-04": "We couldn't read this file. It may be damaged.",
+    "E-UPL-05": "You've used this month's processing minutes. They reset on {reset}.",
     "E-UPL-06": "This file was blocked by our malware scan.",
     "E-STT-01": "Transcription failed because of a service problem.",
     "E-STT-02": "Transcription is taking too long.",

@@ -1,6 +1,6 @@
 # 11 · Project Management Plan (Master Plan)
 
-> Snapshot of the planning pack, 10 Nov 2026. **CR-001: demo sprint 10–14 Nov** (see `docs/demo/00-mvp-demo-plan.md`) is inserted before S1; S1 now starts by paying down demo debt.
+> Snapshot of the planning pack, 10 Nov 2026 (post-beta milestones tracked in `docs/17-roadmap-post-beta.md`).
 
 MeetWise runs as a hybrid project: four fixed gates give predictability, and eight 2-week sprints inside them give agility. The plan below covers schedule, cost, change, configuration and reporting. Risk, quality, stakeholders and scope live in their own documents and are linked here.
 

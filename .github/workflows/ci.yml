@@ -10,14 +10,14 @@ jobs:
     # A workflow GitHub cannot parse silently disables every job; fail loudly instead.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
       - run: uvx --from actionlint-py actionlint .github/workflows/*.yml
 
   secrets-scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
       # gitleaks-action needs a paid licence for organisation repos; the MIT-licensed CLI does not.
       # The tarball is pinned by the sha256 published in the release's checksums.txt.
@@ -36,15 +36,16 @@ jobs:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: backend } }
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
       - run: uv python install 3.12
       - run: uv sync --all-extras --dev
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - name: App imports with runtime dependencies only
         run: uv sync --frozen --no-dev && uv run --no-dev python -c "import app.main" && uv sync --all-extras --dev
-      - run: uv run pytest -q
+      # NFR-08: unit-test coverage floor (the database job measures the full suite).
+      - run: uv run pytest -q --cov --cov-report=term --cov-report=markdown-append:"$GITHUB_STEP_SUMMARY" --cov-fail-under=70
         env:
           APP_ENV: test
           STT_PROVIDER: fake
@@ -54,42 +55,50 @@ jobs:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: frontend } }
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
         with: { package_json_file: frontend/package.json }
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: pnpm, cache-dependency-path: frontend/pnpm-lock.yaml }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: pnpm, cache-dependency-path: frontend/pnpm-lock.yaml }
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm test -- --run
+      - name: Tests with coverage (NFR-08 floors in vite.config.ts)
+        run: |
+          pnpm exec vitest run --coverage
+          node -e "const t=require('./coverage/coverage-summary.json').total; console.log('### Frontend coverage\n\n| metric | % |\n| --- | --- |\n' + ['lines','statements','functions','branches'].map(k => '| ' + k + ' | ' + t[k].pct + ' |').join('\n'))" >> "$GITHUB_STEP_SUMMARY"
       - run: pnpm build
 
   database:
     runs-on: ubuntu-latest
+    env:
+      # Only db/auth/storage/gateway run here: no Mailpit or web (email templates), so sign-ups skip
+      # email confirmation. The containers job runs the full stack with confirmation on (DD-06).
+      MAILER_AUTOCONFIRM: "true"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: python3 docker/gen_env.py
       - run: docker compose -f docker/docker-compose.yml up -d --wait db auth storage gateway
       - run: docker compose -f docker/docker-compose.yml up migrate --exit-code-from migrate
       - run: docker/scripts/verify.sh
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v7
       - run: uv python install 3.12 && uv sync --dev
         working-directory: backend
-      - run: uv run pytest -q tests/integration
+      # Full suite (unit + integration against the real database): NFR-08 floor 85%.
+      - run: uv run pytest -q --cov --cov-report=term --cov-report=markdown-append:"$GITHUB_STEP_SUMMARY" --cov-fail-under=85
         working-directory: backend
 
   dependency-audit:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
       - name: pip-audit (backend runtime dependencies)
         working-directory: backend
         run: |
           uv export --frozen --no-hashes --no-dev > /tmp/requirements.txt
           uvx pip-audit -r /tmp/requirements.txt --disable-pip --no-deps
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with: { package_json_file: frontend/package.json }
       - name: pnpm audit (fail on high or critical)
         working-directory: frontend
@@ -102,7 +111,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: [database]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: ./meetwise up
       - name: Export the OpenAPI document (docs stay disabled in the container)
         run: |
@@ -111,7 +120,7 @@ jobs:
           test -s zap-openapi.json
           chmod a+rw . zap-openapi.json
       - name: ZAP baseline (web origin)
-        uses: zaproxy/action-baseline@v0.14.0
+        uses: zaproxy/action-baseline@v0.15.0
         with:
           target: http://localhost:5173
           rules_file_name: .zap/rules.tsv
@@ -119,7 +128,7 @@ jobs:
           fail_action: false
           artifact_name: zap-frontend
       - name: ZAP API scan (OpenAPI through the web origin)
-        uses: zaproxy/action-api-scan@v0.9.0
+        uses: zaproxy/action-api-scan@v0.10.0
         with:
           target: zap-openapi.json
           format: openapi
@@ -135,12 +144,33 @@ jobs:
     # Builds the API and web images and runs the whole local stack exactly as ./meetwise up does.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: ./meetwise up
       - run: ./meetwise verify
       - name: Containers run as non-root on read-only filesystems
         run: |
-          test "$(docker compose -f docker/docker-compose.yml exec -T api id -u)" = "10001"
-          ! docker compose -f docker/docker-compose.yml exec -T api touch /app/probe
+          for svc in api worker; do
+            test "$(docker compose -f docker/docker-compose.yml exec -T "$svc" id -u)" = "10001"
+            if docker compose -f docker/docker-compose.yml exec -T "$svc" touch /app/probe; then
+              echo "$svc can write to /app"; exit 1
+            fi
+          done
+      # M3 accessibility pass: axe-core (from the frontend's dev dependencies) on the main screens
+      # in a real browser, colour contrast included.
+      - uses: pnpm/action-setup@v6
+        with: { package_json_file: frontend/package.json }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: pnpm, cache-dependency-path: frontend/pnpm-lock.yaml }
+      - run: pnpm install --frozen-lockfile
+        working-directory: frontend
+      - name: Accessibility (axe) on the running stack
+        run: |
+          npm install --prefix e2e --no-save --no-package-lock playwright@1.63.0
+          npx --prefix e2e playwright install --with-deps chromium
+          node e2e/a11y.cjs
+      - name: End-to-end flows (main flow and the owner's test kit, fake AI providers)
+        run: |
+          node e2e/full-flow.cjs "$RUNNER_TEMP/e2e" backend/app/samples/sprint-planning.txt test-kit/01-sprint-planning.mp3 "$PWD"
+          node e2e/test-kit.cjs "$PWD"
       - if: failure()
         run: docker compose -f docker/docker-compose.yml logs --tail 200

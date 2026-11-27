@@ -5,11 +5,12 @@ export const MESSAGES = {
   'E-AUTH-03': 'Too many attempts. Try again in a few minutes.',
   'E-AUTH-04': 'Your session has expired. Please sign in again.',
   'E-AUTH-05': 'Enter the code from your authenticator app to continue.',
+  'E-AUTH-09': 'Confirm your age and accept the Privacy Notice to finish setting up your account.',
   'E-AUTH-06': 'This password has appeared in a data breach. Choose a different one.',
   'E-AUTH-08': "That code didn't work. Check your authenticator app and try again.",
   'E-AUTH-07': 'You were signed out after 30 minutes without activity.',
   'E-UPL-01':
-    "This file type isn't supported. Use MP3, WAV or M4A audio, or a TXT, DOCX, VTT or SRT transcript.",
+    "This file type isn't supported. Use MP3, WAV or M4A audio, MP4, WebM, MOV or MKV video, or a TXT, DOCX, VTT or SRT transcript.",
   'E-UPL-02': 'This file is larger than {limit} MB.',
   'E-UPL-03': 'Recordings can be up to {limit} minutes.',
   'E-UPL-04': "We couldn't read this file. It may be damaged.",
@@ -28,17 +29,21 @@ export function message(code: MessageCode, params: Record<string, string> = {}):
 }
 
 export const SIGNUP_SUCCESS = 'Check your inbox to verify your email.'
-export const PRIVACY_NOTICE_VERSION = 'v0.1'
+export const PRIVACY_NOTICE_VERSION = 'v0.3'
 
-// Demo limits (docs/demo/00-mvp-demo-plan.md §2); the server re-checks everything (BR-01..04).
-export const LIMITS = { audioMb: 25, audioMin: 30, transcriptMb: 2, transcriptChars: 120_000 }
+// Client-side upload limits; the server re-checks everything (BR-01..04).
+export const LIMITS = { audioMb: 50, audioMin: 60, transcriptMb: 2, transcriptChars: 120_000 }
 
 export const PROVIDER_NOTICE =
-  'Audio is transcribed by AssemblyAI and analysed by Google Gemini (paid API; your content is not used to train their models).'
+  'Meetings are transcribed and analysed locally on-device (100% offline via Faster-Whisper and Ollama) or by the configured AI provider; your content is never used for model training.'
 
 // AI-03: shown instead when Gemini runs on its free tier (GEMINI_TIER=free; MVP/college use only).
 export const PROVIDER_NOTICE_FREE =
   'Audio is transcribed by AssemblyAI and analysed by Google Gemini on its free tier: Google may use this content to improve its products. Use sample recordings, or recordings everyone has agreed to share.'
+
+// STT-05 names and terms field (FSD S-04).
+export const TERMS_HELP = 'Helps the transcript spell names and jargon correctly.'
+export const TERMS_INVALID = 'Use up to 50 names or terms, each up to 50 characters and 6 words.'
 
 export const CONSENT_LABEL =
   'Everyone in this recording knows it is being processed by MeetWise and its AI providers'
@@ -50,5 +55,3 @@ export const RESET_SENT =
 export const RESET_LINK_INVALID = 'This reset link is invalid or has expired. Request a new one.'
 export const PASSWORD_CHANGED = 'Your password has been changed. Sign in with your new password.'
 export const PASSWORD_CHANGED_KEY = 'meetwise.passwordChanged'
-export const DEMO_MODE =
-  'Demo mode: transcription and notes are simulated with sample data. Add AssemblyAI and Gemini keys in backend/.env for real results.'

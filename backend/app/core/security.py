@@ -54,7 +54,10 @@ async def get_current_user(
     header = request.headers.get("Authorization", "")
     scheme, _, token = header.partition(" ")
     if scheme.lower() != "bearer" or not token:
-        raise AppError("E-AUTH-04", 401)
+        # Also allow access token via query parameter (e.g. for HTML5 audio/video media streaming)
+        token = request.query_params.get("token", "")
+        if not token:
+            raise AppError("E-AUTH-04", 401)
     try:
         claims = decode_token(token, settings)
         user_id = UUID(str(claims["sub"]))

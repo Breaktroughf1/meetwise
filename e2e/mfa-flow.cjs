@@ -2,6 +2,7 @@
 // with a TOTP code, API refuses the password-only token, turn it off. TOTP codes are computed here
 // with Node's crypto (RFC 6238), so no extra dependency. Usage: node e2e/mfa-flow.cjs
 const { chromium } = require('playwright');
+const { confirmSignup } = require('./mailpit.cjs');
 const crypto = require('crypto');
 const WEB = process.env.WEB || 'http://localhost:5173';
 
@@ -29,6 +30,7 @@ const ok = (m) => console.log('PASS ' + m);
   await p.getByLabel('Confirm password').fill(password);
   await p.getByLabel('I am 18 or older').check(); await p.getByRole('checkbox', { name: /Privacy Notice/ }).check();
   await p.getByRole('button', { name: 'Create account' }).click();
+  await confirmSignup(p, email);
   await p.getByRole('heading', { name: 'Dashboard' }).waitFor();
 
   await p.goto(`${WEB}/settings`);

@@ -11,5 +11,13 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     css: false,
+    // NFR-08: CI fails below these floors (set just under the 14 Nov measurement; R1 target 50%).
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: ['src/**/*.test.{ts,tsx}', 'src/test/**', 'src/dev/**', 'src/main.tsx', 'src/vite-env.d.ts'],
+      reporter: ['text-summary', 'json-summary'],
+      thresholds: { lines: 75, statements: 75, functions: 70, branches: 65 },
+    },
   },
 })

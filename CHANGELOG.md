@@ -4,6 +4,75 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [v1.0.0] — 2026-11-26 (production release)
+Milestones M1–M8 of the post-beta roadmap, the offline air-gapped local AI engine, multimedia and
+workflow features, the UI/UX overhaul and a pre-release audit. Runs in Docker (`./meetwise up`,
+`--gpu` for NVIDIA transcription).
+
+### Added
+- **User-managed meeting templates:** create, edit, duplicate and delete custom templates
+  (`/templates`), pick one when creating a meeting, filter meetings and the dashboard by template.
+- **Tasks page:** "My Tasks" renamed "Tasks"; *Assigned to me* filter (linked to you, or owner name
+  matching your display name) with "Linked to you" / "Matches your name" chips.
+- **Name at sign-up** (and on the Google Welcome step), used to match tasks to you.
+- **GPU transcription in Docker** (`./meetwise up --gpu`, CUDA 12.4 cuBLAS + cuDNN 9) with automatic
+  CPU fallback; speech-model cache volume kept across `reset`; `check-stt` reports the first-run
+  model download.
+- **UI/UX overhaul:** one design-token source with dark mode, shared primitives, evidence "receipts",
+  rebuilt navigation and every screen (`docs/ui-overhaul/README.md`).
+- **Tests:** the owner's test kit (`test-kit/`) runs in backend integration tests and in a new browser
+  script (`e2e/test-kit.cjs`); both browser flows run in CI.
+- **100% Offline & Air-Gapped Local AI Engine:**
+  - `OllamaProvider` (`qwen2.5:7b-instruct-q4_K_M`, 16k context window, strict Pydantic JSON schema enforcement, automatic retries).
+  - `FasterWhisperProvider` (`large-v3-turbo` on CUDA in `int8_float16` for local GPU speech-to-text).
+  - `OllamaEmbeddingProvider` (`nomic-embed-text`, 768-dim local embeddings for semantic search & Ask AI).
+  - `AIRGAPPED=true` configuration mode, Linux Docker-to-host Ollama TCP bridge (`docker/scripts/ollama_forwarder.py`), and `./meetwise test` unit test runner.
+- **Video Meeting Upload:** support for MP4, WebM, MOV, and MKV video uploads with magic-byte sniffing, container duration validation, and dedicated Video upload tab in `NewMeetingPage` (`20261122000019_add_video_source_type.sql`).
+- **Interactive Multimedia Playback & Karaoke Sync:** `GET /api/meetings/{id}/media` with HTTP 206 Partial Content byte-range streaming, sticky `MediaPlayer` (audio/video, 0.75x–2x speed, ±10s skip, volume), real-time karaoke transcript highlighting, and click-to-seek evidence/action-item timestamps.
+- **Workflow Task Exports & Follow-Up Email Drafter:** `POST /api/meetings/{id}/export-tasks` (GitHub Issues, Linear, Jira Markdown with evidence blockquotes), `POST /api/meetings/{id}/follow-up`, and `FollowUpDialog` with one-click copy and `mailto:` launcher.
+- **Meeting Domain Templates & Series Continuity:** `template_type` (`general`, `sprint_planning`, `sales_bant`, `one_on_one`, `executive_brief`) and `series_id` (`20261122000020_add_meeting_templates_and_series.sql`) with persona-specific prompt guidance.
+- **M1 Foundation:** Render, Vercel and Supabase deploy configuration with automated checks; direct
+  signed uploads to storage; email confirmation on by default with branded templates; names and terms
+  as transcription hints; coverage floors in CI.
+- **M2 Trusted notes:** long meetings (chunk and merge, up to 60 minutes and 50 MB); regenerate; edit
+  overview, key points, open questions and decisions; edit the transcript (original kept, evidence
+  re-checked); PDF and chat-text export.
+- **M3 Hardening:** rename speakers; full-text search inside transcripts and notes; audio retention
+  setting with an automatic purge; accessibility checks (axe) in unit and browser tests;
+  failure-injection tests.
+- **M4 Proof:** gold-set evaluation scoring (`backend/app/evaluation`) and security audit v3.
+- **M5 Teams:** workspaces with email-bound invitations, shared meetings and tasks assigned to
+  members; monthly audio usage cap; Google sign-in with a welcome step.
+- **M6 Share and find:** read-only share links; feedback on notes; semantic search and "Ask your
+  meetings" with sources; privacy-friendly product analytics.
+- **M7 Pilot readiness:** daily due-task email reminders with one-click unsubscribe; record audio in
+  the browser; draft privacy notice, terms and grievance contact; load test (20 concurrent jobs);
+  uptime monitoring.
+- **M8 Pilot tools:** download my data (JSON); first-run guide and sample meeting; pricing page with
+  a waitlist (no payments); admin metrics dashboard (aggregates only).
+
+### Changed & Removed
+- Removed legacy demo artifacts (`docs/demo/`, `spike/`, `fixtures/`, `backend/scripts/seed_demo.py`, `./meetwise seed`, demo-mode UI banner, and superseded `analysis-v1.1.md` prompt).
+- Updated Docker stack images (GoTrue 2.198, Storage API 1.98.5, Mailpit 1.34, Kong 3.9.5) and
+  dependencies (FastAPI 0.165, Vite 8.3, Vitest 5.1 and others); Python stays 3.12, Node 24 LTS,
+  TypeScript 6 (TypeScript 7 waits for typescript-eslint).
+
+### Fixed
+- Local faster-whisper transcription (E-STT-01): missing package, read-only model cache, PyAV 19 API
+  break (pinned below 19), lost in-process jobs after a worker restart.
+- Media Range requests: suffix ranges, 416 for unsatisfiable ranges.
+- Issue-tracker export: honest `confidence:` label, `unconfirmed` / `needs-review` labels, real
+  evidence blockquotes.
+- CI back to green (secrets scan allowlist for a test placeholder, lint, long-meeting tests, coverage
+  now counts async code: 94.7%).
+
+### Security
+- Audits v3 (M1–M3) and v4 (M5–M8): no high or medium findings; all low findings fixed.
+- Pre-release audit (2026-11-26): custom template instructions kept out of the system prompt
+  (delimited in the user message); meetings accept only built-in or own templates; follow-up email
+  returns plain text with an escaped HTML email; dependency audits (pip-audit, pnpm audit) and full
+  gitleaks history scan clean.
+
 ## [v0.1.0-beta.1] — 2026-11-14 (MVP demo build, first beta)
 Pre-release of R0, presented on 14 Nov 2026. Runs fully locally in Docker (`./meetwise up`).
 

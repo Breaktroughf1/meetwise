@@ -1,5 +1,7 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { Alert, Button, TextField } from '../../components/ui'
+import { Trash } from 'lucide-react'
+import { Evidence } from './Evidence'
+import { useId, useRef, useState, type FormEvent } from 'react'
+import { Alert, Button, Dialog, SegmentedControl, SelectField, TextArea, TextField } from '../../components/ui'
 import type { ActionItemPatch } from '../../lib/api'
 import type { ActionItem, TaskStatus } from '../../lib/types'
 
@@ -9,7 +11,9 @@ const STATUSES: { value: TaskStatus; label: string }[] = [
   { value: 'completed', label: 'Completed' },
 ]
 
-export type DrawerValues = Required<Omit<ActionItemPatch, 'confirmed'>>
+export type DrawerValues = Required<Omit<ActionItemPatch, 'confirmed' | 'owner_user_id'>> &
+  Pick<ActionItemPatch, 'owner_user_id'>
+export type LinkableMember = { user_id: string; label: string }
 
 /** S-06 action-item editor. `item` null = new task. */
 export function ActionItemDrawer({
@@ -21,9 +25,12 @@ export function ActionItemDrawer({
   onDelete,
   onClose,
   onOpenEvidence,
+  members,
 }: {
   item: ActionItem | null
   suggestions: string[]
+  /** TEAM-04: workspace members the owner can be linked to (workspace meetings only). */
+  members?: LinkableMember[]
   saving: boolean
   error: string | null
   onSave: (values: DrawerValues) => void
@@ -33,147 +40,133 @@ export function ActionItemDrawer({
 }) {
   const titleId = useId()
   const listId = useId()
-  const panel = useRef<HTMLDivElement>(null)
+  const taskRef = useRef<HTMLTextAreaElement>(null)
   const [task, setTask] = useState(item?.task_text ?? '')
   const [owner, setOwner] = useState(item?.owner ?? '')
   const [due, setDue] = useState(item?.due_date ?? '')
   const [status, setStatus] = useState<TaskStatus>(item?.status ?? 'pending')
+  const [linked, setLinked] = useState(item?.owner_user_id ?? '')
+  const linkId = useId()
   const [confirmDelete, setConfirmDelete] = useState(false)
-
-  useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null
-    panel.current?.querySelector<HTMLElement>('input, textarea, button')?.focus()
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('keydown', onKey)
-      previous?.focus?.()
-    }
-  }, [onClose])
 
   const taskError = task.trim() === '' ? 'Enter the task.' : task.length > 300 ? 'Use 300 characters or fewer.' : undefined
 
   function submit(e: FormEvent) {
     e.preventDefault()
     if (taskError) return
-    onSave({ task_text: task.trim(), owner: owner.trim() || null, due_date: due || null, status })
+    onSave({
+      task_text: task.trim(),
+      owner: owner.trim() || null,
+      due_date: due || null,
+      status,
+      ...(members ? { owner_user_id: linked || null } : {}),
+    })
   }
 
+  const formId = `${titleId}-form`
   return (
-    <div className="fixed inset-0 z-30 flex justify-end bg-slate-900/40" onClick={onClose}>
-      <div
-        ref={panel}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        onClick={(e) => e.stopPropagation()}
-        className="h-full w-full max-w-md overflow-y-auto bg-white p-6 shadow-xl"
-      >
-        <h2 id={titleId} className="text-lg font-semibold">
-          {item ? 'Edit action item' : 'New action item'}
-        </h2>
-        <form onSubmit={submit} className="mt-4 space-y-4" noValidate>
-          {error && <Alert kind="error">{error}</Alert>}
-          <div>
-            <label htmlFor={`${titleId}-task`} className="block text-sm font-medium">
-              Task
-            </label>
-            <textarea
-              id={`${titleId}-task`}
-              value={task}
-              maxLength={300}
-              rows={3}
-              onChange={(e) => setTask(e.target.value)}
-              aria-invalid={taskError ? true : undefined}
-              className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-            />
-            {taskError && <p className="mt-1 text-sm text-red-700">⚠ {taskError}</p>}
-          </div>
-          <TextField
-            label="Owner"
-            value={owner}
-            maxLength={100}
-            list={listId}
-            onChange={(e) => setOwner(e.target.value)}
-            hint="Leave empty if nobody was assigned."
-          />
-          <datalist id={listId}>
-            {suggestions.map((s) => (
-              <option key={s} value={s} />
+    <Dialog
+      variant="sheet"
+      title={item ? 'Edit action item' : 'New action item'}
+      onClose={onClose}
+      initialFocus={taskRef}
+      footer={
+        <>
+          {item && onDelete && (
+            <Button
+              variant={confirmDelete ? 'danger' : 'danger-quiet'}
+              icon={Trash}
+              className="mr-auto"
+              onClick={() => (confirmDelete ? onDelete() : setConfirmDelete(true))}
+            >
+              {confirmDelete ? 'Confirm delete' : 'Delete'}
+            </Button>
+          )}
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" form={formId} disabled={Boolean(taskError)} loading={saving}>
+            {saving ? 'Saving…' : 'Save'}
+          </Button>
+        </>
+      }
+    >
+      <form id={formId} onSubmit={submit} className="space-y-5" noValidate>
+        {error && <Alert kind="error">{error}</Alert>}
+        <TextArea
+          ref={taskRef}
+          id={`${titleId}-task`}
+          label="Task"
+          value={task}
+          maxLength={300}
+          rows={3}
+          onChange={(e) => setTask(e.target.value)}
+          error={taskError}
+        />
+        <TextField
+          label="Owner"
+          value={owner}
+          maxLength={100}
+          list={listId}
+          onChange={(e) => setOwner(e.target.value)}
+          hint="Leave empty if nobody was assigned."
+        />
+        <datalist id={listId}>
+          {suggestions.map((sg) => (
+            <option key={sg} value={sg} />
+          ))}
+        </datalist>
+        {members && (
+          <SelectField
+            id={linkId}
+            label="Linked member"
+            value={linked}
+            onChange={(e) => setLinked(e.target.value)}
+            hint="The linked member sees this task in Tasks and can update its status."
+          >
+            <option value="">Not linked</option>
+            {members.map((m) => (
+              <option key={m.user_id} value={m.user_id}>
+                {m.label}
+              </option>
             ))}
-          </datalist>
-          <TextField
-            label="Due date"
-            type="date"
-            value={due}
-            onChange={(e) => setDue(e.target.value)}
-            trailing={
-              <Button variant="secondary" onClick={() => setDue('')} disabled={!due}>
-                Clear
-              </Button>
-            }
-          />
-          {item?.due_date_text && (
-            <p className="text-sm text-slate-600">
-              Original wording: <span className="italic">“{item.due_date_text}”</span>
-            </p>
-          )}
-          <fieldset>
-            <legend className="text-sm font-medium">Status</legend>
-            <div className="mt-1 flex flex-wrap gap-4">
-              {STATUSES.map((s) => (
-                <label key={s.value} className="flex items-center gap-2 text-sm">
-                  <input
-                    type="radio"
-                    name="status"
-                    value={s.value}
-                    checked={status === s.value}
-                    onChange={() => setStatus(s.value)}
-                  />
-                  {s.label}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          {item?.evidence && (
-            <div className="text-sm text-slate-600">
-              <p className="font-medium text-slate-800">Evidence</p>
-              <p className="italic">“{item.evidence}”</p>
-              {item.segment_idx !== null && onOpenEvidence && (
-                <button
-                  type="button"
-                  className="mt-1 text-indigo-700 underline"
-                  onClick={() => {
-                    onClose()
-                    onOpenEvidence(item.segment_idx!)
-                  }}
-                >
-                  Go to transcript
-                </button>
-              )}
-            </div>
-          )}
-          <div className="flex flex-wrap gap-2 pt-2">
-            <Button type="submit" disabled={saving || Boolean(taskError)}>
-              {saving ? 'Saving…' : 'Save'}
+          </SelectField>
+        )}
+        <TextField
+          label="Due date"
+          type="date"
+          value={due}
+          onChange={(e) => setDue(e.target.value)}
+          hint={item?.due_date_text ? <>Original wording: <span className="italic">“{item.due_date_text}”</span></> : undefined}
+          trailing={
+            <Button variant="secondary" onClick={() => setDue('')} disabled={!due}>
+              Clear
             </Button>
-            <Button variant="secondary" onClick={onClose}>
-              Cancel
-            </Button>
-            {item && onDelete && (
-              <Button
-                variant="danger"
-                className="ml-auto"
-                onClick={() => (confirmDelete ? onDelete() : setConfirmDelete(true))}
-              >
-                {confirmDelete ? 'Confirm delete' : 'Delete'}
-              </Button>
-            )}
+          }
+        />
+        <SegmentedControl
+          legend="Status"
+          name={`${titleId}-status`}
+          value={status}
+          onChange={setStatus}
+          options={STATUSES.map((st) => ({ value: st.value, label: st.label }))}
+        />
+        {item?.evidence && (
+          <div>
+            <p className="text-small font-medium">Evidence</p>
+            <Evidence
+              quote={item.evidence}
+              segmentIdx={item.segment_idx}
+              startMs={item.start_ms ?? null}
+              needsReview={item.needs_review && !item.confirmed}
+              onOpen={(idx) => {
+                onClose()
+                onOpenEvidence?.(idx)
+              }}
+            />
           </div>
-        </form>
-      </div>
-    </div>
+        )}
+      </form>
+    </Dialog>
   )
 }

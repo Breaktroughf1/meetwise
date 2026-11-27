@@ -9,3 +9,9 @@ regexes = ['''eyJhbGciOiJIUzI1NiJ9\.eyJzdWIiOiIxIn0\.sig''']
 [[allowlists]]
 description = "Fake TOTP secret in the two-step verification Settings test (RR-5)"
 regexes = ['''^ABCDEF123456$''']
+
+[[allowlists]]
+description = "Placeholder settings in the offline unit-test runner (values start with test-)"
+condition = "AND"
+paths = ['''^backend/tests/run_unit_tests\.py$''']
+regexes = ['''^test-[A-Za-z0-9-]+$''']

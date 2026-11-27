@@ -24,6 +24,7 @@ export function meetingFixture(overrides: Partial<MeetingDetail> = {}): MeetingD
       model: 'fake-llm',
       prompt_version: 'analysis-v1.0',
       created_at: '2026-11-14T10:02:00Z',
+      edited_sections: [],
     },
     decisions: [
       {
@@ -72,16 +73,25 @@ export function meetingFixture(overrides: Partial<MeetingDetail> = {}): MeetingD
         source: 'ai',
       },
     ],
+    speaker_names: {},
+    workspace_id: null,
+    workspace_name: null,
+    is_owner: true,
+    can_delete: true,
     ...overrides,
   }
 }
 
+const seg = (idx: number, start_ms: number, end_ms: number, speaker: string, text: string) => ({
+  idx, start_ms, end_ms, speaker, speaker_label: speaker, text, original_text: text, edited: false,
+})
+
 export const transcriptFixture = {
   segments: [
-    { idx: 0, start_ms: 0, end_ms: 7500, speaker: 'Priya', text: "Okay, let's start." },
-    { idx: 1, start_ms: 48000, end_ms: 55000, speaker: 'Priya', text: 'Final answer: Supabase.' },
-    { idx: 2, start_ms: 72000, end_ms: 79000, speaker: 'Ravi', text: "Yes, I'll send the API spec by Friday." },
-    { idx: 3, start_ms: 96000, end_ms: 99000, speaker: 'Priya', text: 'Also, someone should update the project slides.' },
+    seg(0, 0, 7500, 'Priya', "Okay, let's start."),
+    seg(1, 48000, 55000, 'Priya', 'Final answer: Supabase.'),
+    seg(2, 72000, 79000, 'Ravi', "Yes, I'll send the API spec by Friday."),
+    seg(3, 96000, 99000, 'Priya', 'Also, someone should update the project slides.'),
   ],
 }
 

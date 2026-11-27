@@ -55,8 +55,10 @@ class AssemblyAIProvider:
         up = await self._request("POST", f"{API}/upload", content=audio)
         if up.status_code >= 300:
             raise ProviderError("E-STT-01", f"upload rejected: HTTP {up.status_code}")
-        # Word hints are cut for the demo (demo plan §2); the argument is accepted but unused.
-        body = {"audio_url": up.json()["upload_url"], "speaker_labels": True}
+        body: dict[str, object] = {"audio_url": up.json()["upload_url"], "speaker_labels": True}
+        if word_hints:  # STT-05: names and terms, already bounded by services/stt_hints.py
+            body["word_boost"] = list(word_hints)
+            body["boost_param"] = "default"
         job = await self._request("POST", f"{API}/transcript", json=body)
         if job.status_code >= 300:
             raise ProviderError("E-STT-01", f"submit rejected: HTTP {job.status_code}")

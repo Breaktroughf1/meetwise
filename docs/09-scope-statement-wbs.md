@@ -1,6 +1,6 @@
 # 09 · Project Scope Statement & WBS
 
-> Snapshot of the planning pack, 10 Nov 2026. Demo-week scope (CR-001) is in `docs/demo/00-mvp-demo-plan.md` §2.
+> Snapshot of the planning pack, 10 Nov 2026 (extended with offline air-gapped AI and multimedia workflow features on `develop`).
 
 The project delivers 14 deliverables across four releases (plus the 14 Nov demo build). The work is broken into 8 work packages totalling about 360 hours. Anything not listed as in scope here is out of scope, and changes go through the change process in doc 11.
 

@@ -1,0 +1,81 @@
+/* Shared mockup primitives, built only on tokens.css. */
+*, *::before, *::after { box-sizing: border-box; }
+html { color-scheme: light dark; }
+body {
+  margin: 0; background: var(--color-canvas); color: var(--color-text);
+  font: var(--weight-regular) var(--text-body) / var(--leading-body) var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+}
+:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+h1, h2, h3, p, ul, ol { margin: 0; }
+.icon { width: 18px; height: 18px; flex: none; }
+.icon-sm { width: 16px; height: 16px; flex: none; }
+
+/* Type roles */
+.t-display { font-size: var(--text-display); line-height: var(--leading-display); letter-spacing: var(--tracking-display); font-weight: var(--weight-semibold); }
+.t-title { font-size: var(--text-title); line-height: var(--leading-title); letter-spacing: var(--tracking-title); font-weight: var(--weight-semibold); }
+.t-heading { font-size: var(--text-heading); line-height: var(--leading-heading); letter-spacing: var(--tracking-heading); font-weight: var(--weight-semibold); }
+.t-small { font-size: var(--text-small); line-height: var(--leading-small); }
+.t-caption { font-size: var(--text-caption); line-height: var(--leading-caption); letter-spacing: var(--tracking-caption); }
+.muted { color: var(--color-text-muted); }
+.num { font-variant-numeric: tabular-nums; }
+
+/* Buttons */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+  min-height: var(--target-min); padding: 0 var(--space-4); border-radius: var(--radius-md);
+  font: var(--weight-medium) var(--text-small) / 1 var(--font-ui); border: 1px solid transparent;
+  cursor: pointer; transition: transform var(--duration-press) var(--ease-press), background-color var(--duration-fade);
+  white-space: nowrap;
+}
+.btn:active { transform: scale(var(--scale-press)); }
+.btn-primary { background: var(--color-accent); color: var(--color-on-accent); }
+.btn-primary:hover { background: var(--color-accent-hover); }
+.btn-secondary { background: var(--color-surface); color: var(--color-text); border-color: var(--color-border-strong); }
+.btn-secondary:hover { background: var(--color-sunken); }
+.btn-ghost { background: transparent; color: var(--color-text); }
+.btn-ghost:hover { background: var(--color-sunken); }
+.btn-icon { width: var(--target-min); padding: 0; }
+.btn-sm { min-height: 36px; padding: 0 var(--space-3); }
+
+/* Chips: always icon + text, never colour alone */
+.chip { display: inline-flex; align-items: center; gap: var(--space-1); padding: 2px var(--space-2); border-radius: var(--radius-full); font-size: var(--text-caption); line-height: var(--leading-caption); font-weight: var(--weight-medium); white-space: nowrap; }
+.chip-success { background: var(--color-success-bg); color: var(--color-success); }
+.chip-warning { background: var(--color-warning-bg); color: var(--color-warning); }
+.chip-danger { background: var(--color-danger-bg); color: var(--color-danger); }
+.chip-neutral { background: var(--color-sunken); color: var(--color-text-muted); }
+
+/* Signature: the receipt. Every AI item's source quote hangs off a solid evidence rule; when the
+   item needs review (unknown owner or date, or an unmatched quote) the rule turns dashed and warm.
+   Shape and colour both carry the state, and the item also shows a "Needs review" chip. */
+.receipt { margin-top: var(--space-2); padding: var(--space-1) 0 var(--space-1) var(--space-3); border-left: 2px solid var(--color-evidence); }
+.receipt q { font-family: var(--font-quote); font-style: italic; font-size: var(--text-body); line-height: var(--leading-body); color: var(--color-text); quotes: "“" "”"; }
+.receipt .src { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin-top: var(--space-1); font-size: var(--text-caption); line-height: var(--leading-caption); color: var(--color-text-muted); }
+.receipt a { color: var(--color-evidence); text-decoration: underline; text-underline-offset: 2px; }
+.receipt.unverified { border-left-style: dashed; border-left-color: var(--color-warning); } /* item needs review (any reason) */
+
+/* Shell */
+.app { display: grid; grid-template-columns: 232px 1fr; min-height: 100vh; }
+.side { position: sticky; top: 0; height: 100vh; padding: var(--space-5) var(--space-3); border-right: 1px solid var(--color-border); display: flex; flex-direction: column; gap: var(--space-1); }
+.brand { display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-3) var(--space-5); font-weight: var(--weight-semibold); font-size: var(--text-heading); letter-spacing: var(--tracking-heading); }
+.brand-mark { width: 22px; height: 22px; border-radius: 6px; background: var(--color-accent); position: relative; }
+.brand-mark::after { content: ""; position: absolute; left: 6px; top: 5px; bottom: 5px; border-left: 2px solid var(--color-on-accent); }
+.nav-item { display: flex; align-items: center; gap: var(--space-3); min-height: var(--target-min); padding: 0 var(--space-3); border-radius: var(--radius-md); color: var(--color-text-muted); text-decoration: none; font-size: var(--text-small); font-weight: var(--weight-medium); }
+.nav-item[aria-current="page"] { background: var(--color-surface); color: var(--color-text); box-shadow: var(--shadow-1); }
+.nav-spacer { flex: 1; }
+.main { min-width: 0; }
+.tabbar { display: none; }
+
+@media (max-width: 767px) {
+  .app { grid-template-columns: 1fr; }
+  .side { display: none; }
+  .tabbar {
+    display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; inset: auto 0 0 0; z-index: 5;
+    padding: var(--space-1) var(--space-1) calc(var(--space-1) + env(safe-area-inset-bottom));
+    background: color-mix(in srgb, var(--color-surface) 82%, transparent); backdrop-filter: blur(16px) saturate(160%);
+    border-top: 1px solid var(--color-border);
+  }
+  .tabbar a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 52px; color: var(--color-text-muted); text-decoration: none; font-size: var(--text-caption); font-weight: var(--weight-medium); }
+  .tabbar a[aria-current="page"] { color: var(--color-accent); }
+  .main { padding-bottom: 72px; }
+}

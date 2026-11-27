@@ -1,8 +1,9 @@
 # MeetWise — Project Initiation & Planning Pack
 
-Version 1.0 (baseline draft for review) · 10 Nov 2026 · Master copy: the Claude doc *MeetWise — Project Initiation & Planning Pack*. This folder is a Markdown snapshot for Claude Code.
+Version 2.0 (as-built update) · 22 Nov 2026 · Complete technical & product documentation pack for MeetWise.
 
-> **CR-001 (10 Nov 2026): the MVP is demoed on 14 Nov 2026.** The active plan for this week is [`demo/00-mvp-demo-plan.md`](demo/00-mvp-demo-plan.md). The dates below are the baseline that resumes after the demo.
+> **Current Implementation Status (22 Nov 2026 — `develop` branch):**  
+> Milestones **M1–M8** of the post-beta roadmap AND the **100% Offline Air-Gapped Local AI Engine** (`Ollama` + `Faster-Whisper` + `nomic-embed-text`), **Video Meeting Uploads** (`MP4`, `WebM`, `MOV`, `MKV`), **Interactive Click-to-Seek Media Player** (HTTP 206 byte-range streaming + karaoke transcript sync), **Issue Tracker Task Exports** (GitHub Issues, Linear, Jira), **Personalized Follow-Up Email Drafter**, **Meeting Domain Templates & Series Continuity**, and a **15-file Dummy Test Kit (`test-kit/`)** are implemented and verified.
 
 ## Overview
 
@@ -52,7 +53,9 @@ MeetWise turns a meeting recording or transcript into a reviewed set of notes: s
 | 14 | [Test & AI Evaluation](14-test-and-ai-evaluation.md) | How software and AI output are tested and scored | Quality |
 | 15 | [Security, Privacy & RAI](15-security-privacy-rai.md) | How data, users and the AI are protected | Quality |
 | 16 | [Claude Code Kickoff](16-claude-code-kickoff.md) | How to build with Claude Code | Delivery |
-| — | [MVP demo plan (14 Nov)](demo/00-mvp-demo-plan.md) | What to build in the next 4 days | Delivery |
+| 17 | [Roadmap after the beta (M1–M8)](17-roadmap-post-beta.md) | Post-beta milestones and current completion status | Delivery |
+| — | [Decision Log](decisions.md) | Architectural, AI, and product decisions (`AIR-01`, `FEAT-01`, `PLAN-01`, …) | Governance |
+| — | [End-to-End Test Plan](../test-kit/TEST-PLAN.md) | 15-file dummy test kit and full manual QA checklist | Quality |
 
 ## Baseline decisions, assumptions and sign-off
 
@@ -84,7 +87,8 @@ MeetWise turns a meeting recording or transcript into a reviewed set of notes: s
 | Version | Date | Change |
 | --- | --- | --- |
 | 1.0 | 10 Nov 2026 | Initial baseline from the MeetWise guide plus research |
-| 1.1 | 10 Nov 2026 | CR-001: demo build on 14 Nov added (demo plan, demo debt) |
+| 1.1 | 10 Nov 2026 | CR-001: demo build on 14 Nov added (shipped as `v0.1.0-beta.1`) |
+| 2.0 | 22 Nov 2026 | As-built update: M1–M8 complete, 100% offline air-gapped GPU engine (`Ollama` + `Faster-Whisper`), video upload, click-to-seek media player, task exports, follow-up drafter, domain templates, demo artifacts removed, `test-kit/` added |
 
 ## Sources
 

@@ -1,7 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
-import { Spinner } from '../../components/Spinner'
-import { Alert, Button, TextField } from '../../components/ui'
+import { Alert, Button, Spinner, TextField } from '../../components/ui'
 import { message } from '../../lib/messages'
 import { supabase } from '../../lib/supabase'
 import { AuthLayout } from './AuthLayout'
@@ -60,10 +59,10 @@ export function MfaPage() {
           {busy ? 'Checking…' : 'Verify'}
         </Button>
       </form>
-      <p className="mt-4 text-sm">
+      <p className="mt-4 text-small">
         <button
           type="button"
-          className="font-medium text-indigo-700 underline"
+          className="font-medium text-accent underline"
           onClick={() => void signOut().then(() => navigate('/login', { replace: true }))}
         >
           Sign out

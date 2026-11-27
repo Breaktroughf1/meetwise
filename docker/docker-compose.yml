@@ -15,10 +15,19 @@ x-app-env: &app-env
   SUPABASE_JWT_SECRET: ${JWT_SECRET}
   SUPABASE_JWT_ISSUER: http://127.0.0.1:54321/auth/v1
   STORAGE_URL: http://storage:5000
+  STORAGE_PUBLIC_URL: /storage/v1   # DD-02: direct uploads through the web origin
+  # ENG-01: reminder and invitation emails go to Mailpit locally (http://127.0.0.1:54324).
+  EMAIL_PROVIDER: smtp
+  SMTP_HOST: mailpit
+  SMTP_PORT: "1025"
+  OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
 
 services:
   db:
-    image: postgres:16-alpine@sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139
+    # Postgres 16 with pgvector (SRCH-01 semantic search), as Supabase cloud offers. Debian-based:
+    # a data volume created by the earlier postgres:16-alpine image should be reset once
+    # (./meetwise reset), because text sort order (collation) differs between the two.
+    image: pgvector/pgvector:0.8.1-pg16@sha256:33198da2828a14c30348d2ccb4750833d5ed9a44c88d840a0e523d7417120337
     restart: unless-stopped
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run docker/gen_env.py first}
@@ -35,7 +44,7 @@ services:
       start_period: 20s
 
   auth:
-    image: supabase/gotrue:v2.180.0@sha256:1f378d415f670d59c7c2e52e244da6f0d486321998c6a6485e109efaeaba51ac
+    image: supabase/gotrue:v2.198.0@sha256:ba8c0c82c574756c835c696df2a2c698020cc408a42034013d3712e34de7964d
     restart: unless-stopped
     depends_on:
       db: { condition: service_healthy }
@@ -57,9 +66,16 @@ services:
       GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
       GOTRUE_JWT_ADMIN_ROLES: service_role
       GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
-      # Demo: confirmation OFF (DD-06). Set MAILER_AUTOCONFIRM=false in docker/.env to require it.
+      # AUTH-06 sign in with Google: off unless GOOGLE_AUTH_ENABLED=true plus a Google OAuth client
+      # (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET in docker/.env; redirect URI below).
+      GOTRUE_EXTERNAL_GOOGLE_ENABLED: ${GOOGLE_AUTH_ENABLED:-false}
+      GOTRUE_EXTERNAL_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOTRUE_EXTERNAL_GOOGLE_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOTRUE_EXTERNAL_GOOGLE_REDIRECT_URI: ${SITE_URL:-http://localhost:5173}/auth/v1/callback
+      # Email confirmation ON (DD-06 paid). Emails land in Mailpit. To skip confirmation while
+      # developing, put MAILER_AUTOCONFIRM=true in docker/.env and run ./meetwise up.
       # All auth emails (confirmation, password reset) land in Mailpit: http://127.0.0.1:54324
-      GOTRUE_MAILER_AUTOCONFIRM: ${MAILER_AUTOCONFIRM:-true}
+      GOTRUE_MAILER_AUTOCONFIRM: ${MAILER_AUTOCONFIRM:-false}
       GOTRUE_SMTP_HOST: mailpit
       GOTRUE_SMTP_PORT: "1025"
       GOTRUE_SMTP_ADMIN_EMAIL: no-reply@meetwise.local
@@ -68,6 +84,9 @@ services:
       GOTRUE_MAILER_SUBJECTS_CONFIRMATION: Confirm your MeetWise account
       GOTRUE_MAILER_URLPATHS_RECOVERY: /auth/v1/verify
       GOTRUE_MAILER_SUBJECTS_RECOVERY: Reset your MeetWise password
+      # Branded templates (supabase/templates, FSD "Auth emails"), served by the web image.
+      GOTRUE_MAILER_TEMPLATES_CONFIRMATION: http://web:8080/email-templates/confirmation.html
+      GOTRUE_MAILER_TEMPLATES_RECOVERY: http://web:8080/email-templates/recovery.html
       GOTRUE_MAILER_OTP_EXP: "3600"          # email links valid for 1 hour (AUTH-03)
       GOTRUE_SECURITY_REFRESH_TOKEN_ROTATION_ENABLED: "true"
       # A rotated refresh token is accepted again only within 10 s (parallel tabs); later reuse
@@ -96,7 +115,7 @@ services:
       start_period: 30s
 
   storage:
-    image: supabase/storage-api:v1.28.0@sha256:2c46eca5d81840cc48dc430971571d18001d85321cdfb7311d895c97212d922d
+    image: supabase/storage-api:v1.98.5@sha256:5ea9f4f15d38efe5ae0a07a6f4a649fc7f4a2b2de5dbff4bc8b8fdc0cfc222c2
     restart: unless-stopped
     depends_on:
       db: { condition: service_healthy }
@@ -128,7 +147,7 @@ services:
       start_period: 60s   # first start runs the storage schema migrations
 
   mailpit:  # local mail catcher for confirmation and password-reset emails; MIT licence
-    image: axllent/mailpit:v1.27@sha256:e22dce5b36f93c77082e204a3942fb6b283b7896e057458400a4c88344c3df68
+    image: axllent/mailpit:v1.34@sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e
     restart: unless-stopped
     ports: ["127.0.0.1:54324:8025"]
 
@@ -147,7 +166,7 @@ services:
     restart: "no"
 
   gateway:
-    image: kong:2.8.1@sha256:1b53405d8680a09d6f44494b7990bf7da2ea43f84a258c59717d4539abf09f6d
+    image: kong:3.9.5@sha256:e9b87ddd0e6087792586e2cbba5ce91eadcbdd3d3673249aa4606f7207408c0d
     restart: unless-stopped
     depends_on:
       auth: { condition: service_healthy }
@@ -196,6 +215,10 @@ services:
       <<: *app-env
       WORKER_ENABLED: "false"   # jobs run in the dedicated worker service
     ports: ["127.0.0.1:8000:8000"]
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ../backend/app:/app/app:ro
     read_only: true
     tmpfs: ["/tmp"]
     security_opt: ["no-new-privileges:true"]
@@ -208,6 +231,11 @@ services:
     command: ["python", "-m", "app.worker"]
     depends_on:
       api: { condition: service_healthy }   # same image, built by the api service
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ../backend/app:/app/app:ro
+      - whisper-models:/models   # faster-whisper model cache (downloaded once, then offline)
     env_file:
       - path: ../backend/.env
         required: false
@@ -237,6 +265,7 @@ services:
         VITE_SUPABASE_URL: ""     # same origin (/auth/v1 via the web nginx)
         VITE_SUPABASE_ANON_KEY: ${ANON_KEY}
         VITE_SENTRY_DSN: ${VITE_SENTRY_DSN:-}
+        VITE_GOOGLE_AUTH: ${GOOGLE_AUTH_ENABLED:-false}
     image: meetwise-web:local
     restart: unless-stopped
     depends_on:
@@ -259,3 +288,4 @@ secrets:
 volumes:
   db-data:
   storage-data:
+  whisper-models:

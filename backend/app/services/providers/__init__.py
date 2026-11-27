@@ -9,6 +9,14 @@ def get_stt_provider(settings: Settings) -> TranscriptionProvider:
         from app.services.providers.assemblyai import AssemblyAIProvider
 
         return AssemblyAIProvider(settings.assemblyai_api_key.get_secret_value())
+    if settings.stt_provider in ("faster-whisper", "whisper"):
+        from app.services.providers.faster_whisper import FasterWhisperProvider
+
+        return FasterWhisperProvider(
+            model_size_or_path=settings.faster_whisper_model,
+            device=settings.faster_whisper_device,
+            compute_type=settings.faster_whisper_compute_type,
+        )
     from app.services.providers.fake import FakeTranscriptionProvider
 
     return FakeTranscriptionProvider()
@@ -27,6 +35,27 @@ def get_llm_provider(settings: Settings) -> LLMProvider:
             tier=settings.gemini_tier,
             request_timeout_s=settings.llm_request_timeout_s,
         )
+    if settings.llm_provider == "ollama":
+        from app.services.providers.ollama import OllamaProvider
+
+        return OllamaProvider(
+            base_url=settings.ollama_base_url,
+            model=settings.ollama_model,
+            request_timeout_s=settings.llm_request_timeout_s,
+        )
     from app.services.providers.fake import FakeLLMProvider
 
     return FakeLLMProvider()
+
+
+def get_embedding_provider(settings: Settings):
+    """SRCH-01: Local Ollama or Gemini embeddings."""
+    from app.services.providers import embeddings
+
+    if settings.llm_provider == "gemini":
+        return embeddings.GeminiEmbeddingProvider(
+            settings.gemini_api_key.get_secret_value(), settings.embedding_model
+        )
+    if settings.llm_provider == "ollama":
+        return embeddings.OllamaEmbeddingProvider(base_url=settings.ollama_base_url)
+    return embeddings.FakeEmbeddingProvider()

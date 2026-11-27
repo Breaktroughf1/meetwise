@@ -1,7 +1,6 @@
-"""Fake providers for tests and offline demos (no network). Selected with *_PROVIDER=fake."""
+"""Fake providers for automated tests (no network). Selected with *_PROVIDER=fake."""
 
 import json
-import os
 from pathlib import Path
 
 from pydantic import BaseModel
@@ -10,12 +9,12 @@ from app.services.providers.base import LLMResult, TranscriptionResult, Utteranc
 from app.services.providers.fake_notes import demo_notes
 from app.services.transcript_text import parse_transcript_text
 
-FIXTURES = Path(os.environ.get("FIXTURES_DIR") or Path(__file__).resolve().parents[4] / "fixtures")
-DEMO_TRANSCRIPT = FIXTURES / "transcripts" / "demo-sprint-planning.txt"
+SAMPLE_TRANSCRIPT = Path(__file__).resolve().parents[2] / "samples" / "sprint-planning.txt"
+DEMO_TRANSCRIPT = SAMPLE_TRANSCRIPT
 
 
 class FakeTranscriptionProvider:
-    """Returns the demo role-play script as if it had been transcribed (8 s per line)."""
+    """Returns the bundled sample transcript as if it had been transcribed (8 s per line)."""
 
     name = "fake"
 
@@ -27,7 +26,7 @@ class FakeTranscriptionProvider:
 
     async def poll(self, job_id: str) -> TranscriptionResult | None:
         if self._utterances is None:
-            segs = parse_transcript_text(DEMO_TRANSCRIPT.read_text(encoding="utf-8"))
+            segs = parse_transcript_text(SAMPLE_TRANSCRIPT.read_text(encoding="utf-8"))
             spoken = [s for s in segs if s.speaker]  # skip the script's header lines
             self._utterances = [
                 Utterance(i * 8000, i * 8000 + 7500, s.speaker, s.text)

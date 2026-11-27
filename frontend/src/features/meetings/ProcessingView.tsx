@@ -1,5 +1,6 @@
+import { Circle, CircleCheck, CircleX, LoaderCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Alert, Button } from '../../components/ui'
+import { Alert, Button, Icon } from '../../components/ui'
 import { mmss } from '../../lib/dates'
 import type { MeetingStatus, SourceType } from '../../lib/types'
 
@@ -33,7 +34,9 @@ export function ProcessingView({
   retrying: boolean
 }) {
   const elapsed = useElapsed(createdAt)
-  const steps = STEPS.filter((s) => sourceType === 'audio' || s.key !== 'transcribing')
+  const steps = STEPS.filter(
+    (s) => sourceType === 'audio' || sourceType === 'video' || s.key !== 'transcribing',
+  )
   const current = status.status === 'failed' ? status.stage ?? 'analyzing' : status.status
   const currentIdx = Math.max(
     0,
@@ -41,8 +44,8 @@ export function ProcessingView({
   )
 
   return (
-    <section aria-labelledby="proc-title" className="rounded-xl border border-slate-200 bg-white p-5">
-      <h2 id="proc-title" className="text-lg font-semibold">
+    <section aria-labelledby="proc-title" className="rounded-lg bg-surface p-5 shadow-1 sm:p-6">
+      <h2 id="proc-title" className="text-heading font-semibold">
         {status.status === 'failed' ? 'Processing failed' : 'Processing your meeting'}
       </h2>
       <ol className="mt-4 flex flex-col gap-3 sm:flex-row sm:gap-6" aria-label="Processing steps">
@@ -50,19 +53,17 @@ export function ProcessingView({
           const failedHere = status.status === 'failed' && i === currentIdx
           const done = status.status === 'completed' || i < currentIdx
           const active = !done && !failedHere && i === currentIdx
-          const icon = failedHere ? '✕' : done ? '✓' : active ? '◔' : '○'
+          const icon = failedHere ? CircleX : done ? CircleCheck : active ? LoaderCircle : Circle
           const state = failedHere ? 'failed' : done ? 'done' : active ? 'in progress' : 'waiting'
           return (
             <li
               key={step.key}
               aria-current={active ? 'step' : undefined}
-              className={`flex items-center gap-2 text-sm ${
-                failedHere ? 'text-red-700' : done ? 'text-emerald-700' : active ? 'font-semibold text-indigo-700' : 'text-slate-500'
+              className={`flex items-center gap-2 text-small ${
+                failedHere ? 'text-danger' : done ? 'text-success' : active ? 'font-semibold text-accent' : 'text-muted'
               }`}
             >
-              <span aria-hidden="true" className={active ? 'animate-pulse' : ''}>
-                {icon}
-              </span>
+              <Icon as={icon} className={active ? 'motion-safe:animate-spin' : undefined} />
               {step.label}
               <span className="sr-only">({state})</span>
             </li>
@@ -70,7 +71,7 @@ export function ProcessingView({
         })}
       </ol>
       {status.status !== 'failed' ? (
-        <p className="mt-4 text-sm text-slate-600" role="status" aria-live="polite">
+        <p className="mt-4 text-small text-muted" role="status" aria-live="polite">
           Elapsed {elapsed}. This page updates automatically.
         </p>
       ) : (

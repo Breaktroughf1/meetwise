@@ -193,3 +193,26 @@ async def test_my_tasks_filters_and_sorting(api, two_users, auth_header) -> None
     assert texts(await api.get("/api/action-items?owner=%25", headers=h)) == []
     assert (await api.get("/api/action-items?status=bogus", headers=h)).status_code == 422
     assert (await api.get("/api/action-items", headers=auth_header(b))).json()["items"] == []
+
+
+async def test_tasks_assigned_to_me_by_display_name(api, two_users, auth_header) -> None:  # S-08
+    a, _ = two_users
+    h = auth_header(a)
+    await completed_meeting(api, h)
+
+    async def assigned():
+        res = await api.get("/api/action-items?assigned=true", headers=h)
+        assert res.status_code == 200
+        return [(t["task_text"][:5], t["assignment"]) for t in res.json()["items"]]
+
+    assert await assigned() == []  # no display name yet: only linked tasks count
+    everything = (await api.get("/api/action-items", headers=h)).json()["items"]
+    assert all(t["assignment"] is None for t in everything)
+
+    await api.patch("/api/me", headers=h, json={"display_name": "  anita   Menon "})
+    assert await assigned() == [("Creat", "name")]  # owner "Anita" matches the first name
+    tagged = (await api.get("/api/action-items", headers=h)).json()["items"]
+    assert [t["task_text"][:5] for t in tagged if t["assignment"] == "name"] == ["Creat"]
+
+    await api.patch("/api/me", headers=h, json={"display_name": "Ravindra"})
+    assert await assigned() == []  # no partial-name matches

@@ -1,11 +1,15 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useState } from 'react'
 import { ConfirmedChip, NeedsReviewChip, NotSpecified, TaskStatusText } from '../../components/badges'
-import { Alert, Button } from '../../components/ui'
+import { Check, Clock, Pencil, Plus } from 'lucide-react'
+import { Alert, Button, Chip, Icon } from '../../components/ui'
+import { Evidence } from './Evidence'
+import { Empty } from './NotesTab'
 import {
   confirmDecision,
   createActionItem,
   deleteActionItem,
+  getWorkspace,
   updateActionItem,
   type ActionItemPatch,
 } from '../../lib/api'
@@ -19,24 +23,24 @@ export function isOverdue(item: ActionItem, today = isoDate(new Date())): boolea
 
 export function OverdueBadge() {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-red-300 bg-red-50 px-2 py-0.5 text-xs font-medium text-red-800">
-      <span aria-hidden="true">⏰</span>Overdue
-    </span>
+    <Chip tone="danger" icon={Clock}>
+      Overdue
+    </Chip>
   )
 }
 
 export function DueCell({ item }: { item: ActionItem }) {
   if (item.due_date)
     return (
-      <span className="flex flex-wrap items-center gap-1">
-        {formatDate(item.due_date)}
+      <span className="inline-flex flex-wrap items-center gap-1.5">
+        <span className="tabular-nums">{formatDate(item.due_date)}</span>
         {isOverdue(item) && <OverdueBadge />}
       </span>
     )
   if (item.due_date_text)
     return (
       <span>
-        <NotSpecified /> <span className="text-xs text-slate-500">(“{item.due_date_text}”)</span>
+        <NotSpecified /> <span className="text-caption text-muted">(“{item.due_date_text}”)</span>
       </span>
     )
   return <NotSpecified />
@@ -45,12 +49,21 @@ export function DueCell({ item }: { item: ActionItem }) {
 export function ActionItemsSection({
   meeting,
   onOpenEvidence,
+  onSeekMedia,
 }: {
   meeting: MeetingDetail
   onOpenEvidence: (idx: number) => void
+  onSeekMedia?: (ms: number) => void
 }) {
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState<ActionItem | 'new' | null>(null)
+  const readOnly = !meeting.is_owner // workspace members read; the owner edits (TEAM-02)
+  const workspace = useQuery({
+    queryKey: ['workspace', meeting.workspace_id],
+    queryFn: () => getWorkspace(meeting.workspace_id!),
+    enabled: Boolean(meeting.workspace_id) && meeting.is_owner,
+  })
+  const members = workspace.data?.members.map((m) => ({ user_id: m.user_id, label: m.label }))
   const items = meeting.action_items
   const unconfirmed = items.filter((i) => !i.confirmed)
   const refresh = () => {
@@ -99,78 +112,100 @@ export function ActionItemsSection({
 
   return (
     <div>
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        {unconfirmed.length > 0 && (
-          <Button variant="secondary" onClick={() => confirmAll.mutate()} disabled={confirmAll.isPending}>
-            <span aria-hidden="true">✓</span> Confirm all ({unconfirmed.length})
+      {!readOnly && (
+        <div className="mb-3 flex flex-wrap items-center gap-1 sm:absolute sm:top-0 sm:right-0 sm:mb-0 sm:justify-end">
+          {unconfirmed.length > 0 && (
+            <Button variant="secondary" size="sm" icon={Check} onClick={() => confirmAll.mutate()} loading={confirmAll.isPending}>
+              Confirm all ({unconfirmed.length})
+            </Button>
+          )}
+          <Button variant="ghost" size="sm" icon={Plus} onClick={() => setEditing('new')}>
+            Add task
           </Button>
-        )}
-        <Button variant="ghost" onClick={() => setEditing('new')}>
-          <span aria-hidden="true">＋</span> Add task
-        </Button>
-      </div>
+        </div>
+      )}
       {error && <Alert kind="error">{(error as Error).message}</Alert>}
       {items.length === 0 ? (
-        <p className="text-sm text-slate-500">No action items.</p>
+        <Empty>No action items.</Empty>
       ) : (
-        <div className="relative overflow-x-auto">
-          <table className="w-full min-w-[640px] text-left text-sm">
-            <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
-              <tr>
-                <th scope="col" className="py-2 pr-3">Task</th>
-                <th scope="col" className="py-2 pr-3">Owner</th>
-                <th scope="col" className="py-2 pr-3">Due</th>
-                <th scope="col" className="py-2 pr-3">Status</th>
-                <th scope="col" className="py-2 pr-3">Review</th>
-                <th scope="col" className="py-2"><span className="sr-only">Actions</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((item) => (
-                <tr key={item.id} className="border-b border-slate-100 align-top hover:bg-slate-50">
-                  <td className="py-2 pr-3">
+        <ul className="divide-y divide-border">
+          {items.map((item) => {
+            const review = item.needs_review && !item.confirmed
+            return (
+              <li key={item.id} className="flex flex-col gap-3 py-4 first:pt-0 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0 flex-1">
+                  {readOnly ? (
+                    <p className="font-medium text-text [overflow-wrap:anywhere]">{item.task_text}</p>
+                  ) : (
                     <button
                       type="button"
                       onClick={() => setEditing(item)}
-                      className="text-left font-medium text-slate-900 underline-offset-2 hover:underline"
+                      className="group text-left font-medium text-text [overflow-wrap:anywhere] underline-offset-2 hover:underline"
                       aria-label={`Edit: ${item.task_text}`}
                     >
                       {item.task_text}
+                      <Icon as={Pencil} size="sm" className="ml-1.5 inline align-[-2px] text-muted opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
                     </button>
-                    {item.evidence && item.segment_idx !== null && (
-                      <button
-                        type="button"
-                        onClick={() => onOpenEvidence(item.segment_idx!)}
-                        className="mt-1 block text-left text-xs italic text-slate-500 hover:underline"
-                      >
-                        “{item.evidence}”
-                      </button>
+                  )}
+                  <dl className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-small">
+                    <div className="flex items-center gap-1.5">
+                      <dt className="text-muted">Owner</dt>
+                      <dd>{item.owner ?? <NotSpecified />}</dd>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <dt className="text-muted">Due</dt>
+                      <dd>
+                        <DueCell item={item} />
+                      </dd>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <dt className="sr-only">Status</dt>
+                      <dd>
+                        <TaskStatusText status={item.status} />
+                      </dd>
+                    </div>
+                    {review && (
+                      <div>
+                        <dt className="sr-only">Review</dt>
+                        <dd>
+                          <NeedsReviewChip />
+                        </dd>
+                      </div>
                     )}
-                  </td>
-                  <td className="py-2 pr-3">{item.owner ?? <NotSpecified />}</td>
-                  <td className="py-2 pr-3"><DueCell item={item} /></td>
-                  <td className="py-2 pr-3"><TaskStatusText status={item.status} /></td>
-                  <td className="py-2 pr-3">
-                    {item.confirmed ? <ConfirmedChip /> : item.needs_review ? <NeedsReviewChip /> : null}
-                  </td>
-                  <td className="py-2 text-right">
-                    {!item.confirmed && (
+                  </dl>
+                  {item.evidence && (
+                    <Evidence
+                      quote={item.evidence}
+                      segmentIdx={item.segment_idx}
+                      startMs={item.start_ms ?? null}
+                      onOpen={onOpenEvidence}
+                      onSeek={onSeekMedia}
+                      needsReview={review}
+                    />
+                  )}
+                </div>
+                <div className="flex shrink-0 items-center">
+                  {item.confirmed ? (
+                    <ConfirmedChip />
+                  ) : (
+                    !readOnly && (
                       <Button
                         variant="secondary"
-                        className="px-3 py-1"
+                        size="sm"
+                        icon={Check}
                         onClick={() => patch.mutate({ id: item.id, body: { confirmed: true } })}
                         disabled={patch.isPending}
                         aria-label={`Confirm: ${item.task_text}`}
                       >
                         Confirm
                       </Button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                    )
+                  )}
+                </div>
+              </li>
+            )
+          })}
+        </ul>
       )}
       {editing && (
         <ActionItemDrawer
@@ -182,6 +217,7 @@ export function ActionItemsSection({
           onDelete={editing === 'new' ? undefined : () => remove.mutate(editing.id)}
           onClose={close}
           onOpenEvidence={onOpenEvidence}
+          members={meeting.workspace_id ? members : undefined}
         />
       )}
     </div>
@@ -204,9 +240,11 @@ export function DecisionConfirm({
   return (
     <Button
       variant="secondary"
-      className="shrink-0 px-3 py-1"
+      size="sm"
+      icon={Check}
+      className="shrink-0"
       onClick={() => confirm.mutate()}
-      disabled={confirm.isPending}
+      loading={confirm.isPending}
       aria-label={`Confirm decision: ${decision.decision_text}`}
     >
       Confirm

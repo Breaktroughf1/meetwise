@@ -25,7 +25,6 @@
     "deny": [
       "Read(./backend/.env)",
       "Read(./frontend/.env)",
-      "Read(./spike/.env)",
       "Read(./**/.env)",
       "Bash(supabase db push:*)",
       "Bash(git push --force:*)",

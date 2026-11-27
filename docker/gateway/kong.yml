@@ -1,6 +1,6 @@
 # Local API gateway with the Supabase URL shape (http://127.0.0.1:54321/auth/v1).
 # Only Auth is public. Storage is internal (the API reaches it on the Docker network).
-_format_version: "2.1"
+_format_version: "3.0"
 _transform: true
 
 services:

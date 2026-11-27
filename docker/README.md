@@ -6,15 +6,15 @@ them later by changing `.env` values only.
 
 | Service | Image | Purpose | Host port |
 | --- | --- | --- | --- |
-| `db` | `postgres:16-alpine` | Postgres with Supabase roles (`anon`, `authenticated`, `service_role`, …) | `127.0.0.1:54322` |
-| `auth` | `supabase/gotrue` | Supabase Auth (email/password; email confirmation **off**, DD-06) | via gateway |
-| `storage` | `supabase/storage-api` | File storage (Docker volume). Not public: only the API reaches it | `127.0.0.1:54323` (dev) |
-| `gateway` | `kong:2.8.1` | Auth only (`/auth/v1`), rate-limited per client IP, admin API blocked. The browser reaches it through `web` | `127.0.0.1:54321` (tooling) |
+| `db` | `pgvector/pgvector:0.8.1-pg16` | Postgres + pgvector with Supabase roles (`anon`, `authenticated`, `service_role`, …) | `127.0.0.1:54322` |
+| `auth` | `supabase/gotrue:v2.197.0` | Supabase Auth (email/password; email confirmation **on**) | via gateway |
+| `storage` | `supabase/storage-api:v1.95.0` | File storage (Docker volume). Not public: only the API reaches it | `127.0.0.1:54323` (dev) |
+| `gateway` | `kong:3.9.4` | Auth only (`/auth/v1`), rate-limited per client IP, admin API blocked. The browser reaches it through `web` | `127.0.0.1:54321` (tooling) |
 | `api` | `meetwise-api:local` (built) | FastAPI, non-root, read-only filesystem, no capabilities. The browser reaches it through `web` | `127.0.0.1:8000` (tooling) |
 | `worker` | `meetwise-api:local` | Durable job worker (`python -m app.worker`): transcription and analysis from the `jobs` queue; restarts never lose work | — |
 | `web` | `meetwise-web:local` (built) | **The app's single origin:** production build on unprivileged nginx (CSP + Trusted Types) that proxies `/api/` and `/auth/v1/` | `127.0.0.1:5173` (+ `5443` with `--https`) |
 | `migrate` | `postgres:16-alpine` | Applies `supabase/migrations/*.sql` once each, then exits | — |
-| `mailpit` | `axllent/mailpit` (MIT) | Catches confirmation and password-reset emails | `127.0.0.1:54324` |
+| `mailpit` | `axllent/mailpit:v1.33` (MIT) | Catches confirmation and password-reset emails | `127.0.0.1:54324` |
 
 ## First run
 
@@ -57,6 +57,34 @@ is down, uploads are refused (E-GEN-04) rather than stored unscanned. ClamAV nee
 RAM; its signature database is kept in the `clamav-db` volume and refreshed by `freshclam`.
 Quick check: upload a `.txt` file containing the standard EICAR test string.
 
+## Local speech-to-text (faster-whisper)
+
+With `STT_PROVIDER=faster-whisper` the worker transcribes recordings itself, with no cloud calls.
+- **First recording:** the model (`FASTER_WHISPER_MODEL`, default `large-v3-turbo`, about 1.6 GB) is
+  downloaded once into the `whisper-models` volume. After that it runs offline. For an air-gapped
+  machine, copy a Hugging Face cache containing the model into that volume first.
+- **GPU or CPU:** by default the worker transcribes on the CPU (`int8`). For an NVIDIA GPU, run
+  `./meetwise up --gpu` (remembered; `--no-gpu` turns it off). This rebuilds the image with the CUDA 12
+  cuBLAS and cuDNN 9 libraries (about 1.3 GB, from PyPI) and gives the worker the GPU. On start it
+  prints how many GPUs the worker sees. If it sees none, it warns and uses the CPU.
+
+  GPU mode needs, on the host:
+  1. **The NVIDIA driver** (`nvidia-smi` works). Version 525 or newer is enough for CUDA 12.
+  2. **The NVIDIA Container Toolkit**, so Docker can pass the GPU into containers. On Debian or Ubuntu,
+     add NVIDIA's repository (see "Installing the NVIDIA Container Toolkit" in NVIDIA's docs), then:
+
+     ```bash
+     sudo apt-get install -y nvidia-container-toolkit
+     sudo nvidia-ctk runtime configure --runtime=docker
+     sudo systemctl restart docker
+     ```
+  3. **A check:** `docker run --rm --gpus all ubuntu nvidia-smi` lists your GPU.
+
+  `large-v3-turbo` with `int8_float16` uses about 1.2 GB of VRAM, so it fits next to Ollama's
+  `qwen2.5:7b` (about 5 GB) on an 8 GB card.
+- **Check what happened:** `./meetwise logs worker`. A failed load is logged as
+  "failed to load faster-whisper model" with the reason; the meeting shows E-STT-01.
+
 ## Running the backend tests against the stack
 
 Integration tests use the stack's database. Stop the `worker` first, because it would claim the
@@ -77,23 +105,25 @@ docker compose -f docker/docker-compose.yml down           # stop (keeps data)
 docker compose -f docker/docker-compose.yml down -v        # reset: wipes DB and storage volumes
 ```
 
-## Testing email confirmation (follow-up R-4)
+## Email confirmation (DD-06)
 
-Confirmation is **off** for the demo (DD-06). To test the real flow locally:
+Confirmation is **on**. After signing up, open Mailpit at http://127.0.0.1:54324 and click
+**Confirm my email**; the link signs you in. Signing in before confirming shows E-AUTH-02 with
+**Resend link**. The emails use the templates in `supabase/templates/` (served to the local auth
+service by the web image).
+
+To skip confirmation while developing:
 
 ```bash
-echo "MAILER_AUTOCONFIRM=false" >> docker/.env
-docker compose -f docker/docker-compose.yml up -d --force-recreate auth
+echo "MAILER_AUTOCONFIRM=true" >> docker/.env && ./meetwise up
 ```
 
-Sign up in the app, open http://127.0.0.1:54324 (Mailpit) and click the link; it signs you in.
-Signing in before confirming shows E-AUTH-02 with **Resend link**. Remove the line from
-`docker/.env` and recreate `auth` to switch back.
+Remove the line and run `./meetwise up` again to switch it back on.
 
 ## Moving to a real Supabase project
 
 1. Apply the migrations: `supabase link --project-ref <ref>` then `supabase db push`, or paste them in the SQL editor.
-2. In the dashboard: Auth → turn off "Confirm email" for the demo; check the `meeting-audio` bucket is private.
+2. In the dashboard: Auth → keep "Confirm email" on with custom SMTP; check the `meeting-audio` bucket is private.
 3. Put the project URL, anon key, service-role key, JWT secret and pooled `DATABASE_URL` in `backend/.env`
    and the URL + anon key in `frontend/.env`.
 

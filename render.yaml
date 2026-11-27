@@ -1,34 +1,42 @@
-# Render blueprint for the MeetWise API (demo task D-14). Secrets are set in the Render
-# dashboard (sync: false) and never committed. Frontend is deployed on Vercel (frontend/vercel.json).
+# Render blueprint (M1 #24, decision PLAN-01): the MeetWise API from the same hardened Docker
+# image as the local stack (non-root, read-only friendly, pinned base image).
+# Web app: Vercel (frontend/vercel.json). Database, auth and storage: Supabase cloud.
+# Secrets use `sync: false`: Render asks for them when the blueprint is applied; never commit them.
+# Checklist: docs/security/cloud-deploy-checklist.md
 services:
   - type: web
     name: meetwise-api
-    runtime: python
-    rootDir: backend
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    # free: spins down after ~15 min idle and wakes on the next request (cold start ~1 min).
+    # Use "starter" for the pilot (M7) and move processing to the worker service below.
     plan: free
     region: singapore
-    buildCommand: pip install uv && uv sync --frozen --no-dev
-    startCommand: uv run --no-dev uvicorn app.main:app --host 0.0.0.0 --port $PORT --no-server-header --no-access-log --proxy-headers
     healthCheckPath: /api/health
+    autoDeploy: false            # deploy deliberately from main (milestone tags)
     envVars:
-      - key: PYTHON_VERSION
-        value: 3.12.8
+      - key: PORT
+        value: "8000"            # the image listens on 8000
       - key: APP_ENV
-        value: production          # refuses fake providers and the free Gemini tier (PRV-05)
+        value: staging           # hosted beta: production rules, Gemini free tier allowed (AI-03);
+                                 # set "production" + GEMINI_TIER=paid at M7 (PLAN-01 Q2)
       - key: WORKER_ENABLED
-        value: "true"              # single service: the job worker runs in-process (T-08)
+        value: "true"            # free plan has no background workers: jobs run in this service
       - key: FRONTEND_ORIGIN
-        sync: false                # https://<your-app>.vercel.app
+        sync: false              # https://<your-app>.vercel.app (exact, no trailing slash)
       - key: SUPABASE_URL
-        sync: false
+        sync: false              # https://<ref>.supabase.co
+      - key: SUPABASE_JWT_ISSUER
+        sync: false              # https://<ref>.supabase.co/auth/v1
       - key: SUPABASE_ANON_KEY
         sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY
-        sync: false
+        sync: false              # storage admin only (CLAUDE.md)
       - key: SUPABASE_JWT_SECRET
-        sync: false                # or leave empty to verify tokens via the project's JWKS
+        sync: false              # leave empty to verify tokens with the project's JWKS
       - key: DATABASE_URL
-        sync: false                # Supabase pooled connection string (port 6543)
+        sync: false              # pooled (port 6543) as meetwise_app.<ref>, see the checklist
       - key: STORAGE_BUCKET
         value: meeting-audio
       - key: STT_PROVIDER
@@ -40,12 +48,44 @@ services:
       - key: GEMINI_API_KEY
         sync: false
       - key: GEMINI_TIER
-        value: paid
+        value: free              # AI-03: the web app shows the free-tier notice; "paid" from M7
       - key: LLM_MODEL
-        value: gemini-2.5-flash
+        value: gemini-3.5-flash  # AI-01
+      - key: LLM_FALLBACK_MODEL
+        value: gemini-3.1-flash-lite
       - key: MAX_UPLOAD_MB
-        value: "25"
+        value: "50"
       - key: MAX_AUDIO_MIN
-        value: "30"
+        value: "60"              # AI-08: long meetings are analysed in parts
+      - key: MONTHLY_AUDIO_MINUTES
+        value: "300"             # OPS-02 / BR-18 per-user monthly cap (0 = none)
       - key: SENTRY_DSN
-        sync: false                # optional; scrubbed error reports
+        sync: false              # optional; scrubbed error reports
+      - key: ANALYTICS_SALT
+        sync: false              # ENG-03 pseudonymous analytics hashes (long random string)
+      - key: ADMIN_USER_IDS
+        sync: false              # M8 metrics dashboard: owner user id(s), comma-separated
+      - key: EMAIL_PROVIDER
+        value: resend            # ENG-01 reminders + workspace invitations (PLAN-01 Q3)
+      - key: EMAIL_FROM
+        sync: false              # e.g. MeetWise <no-reply@your-domain> (verified in Resend)
+      - key: RESEND_API_KEY
+        sync: false
+      - key: LINK_SECRET
+        sync: false              # signs unsubscribe links (long random string)
+
+# Pilot (M7, paid plan): add the dedicated job worker and set WORKER_ENABLED=false on the API.
+# Copy every envVar of meetwise-api except PORT and WORKER_ENABLED.
+#  - type: worker
+#    name: meetwise-worker
+#    runtime: docker
+#    dockerfilePath: ./backend/Dockerfile
+#    dockerContext: .
+#    dockerCommand: python -m app.worker
+#    plan: starter
+#    region: singapore
+#    envVars:
+#      - key: WORKER_ENABLED
+#        value: "true"
+#      - key: DB_APPLICATION_NAME
+#        value: meetwise-worker

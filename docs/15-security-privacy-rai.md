@@ -1,6 +1,6 @@
 # 15 · Security, Privacy & Responsible AI Plan
 
-> Snapshot of the planning pack, 10 Nov 2026.
+> Updated 22 Nov 2026 to document the 100% Offline & Air-Gapped Zero-Egress mode (`AIRGAPPED=true`) and video container signature checks.
 
 Meeting recordings are among the most sensitive data a small app can hold: voices, names, plans, sometimes personal matters. MeetWise protects them with database-level isolation, private storage, short retention, consent at upload and AI providers that do not train on the content. It is designed now for India's DPDP regime, whose main obligations apply from 13 May 2027.
 
@@ -94,4 +94,12 @@ The DPDP Rules were notified on 13 Nov 2025 and phase in over 18 months: consent
 
 ## 7. Privacy notice outline (to draft in S7)
 
-Who we are and contact · What we collect (account, recordings, transcripts, notes, usage) · Why (to produce your notes; to run and secure the service) · Who processes it (Supabase, AssemblyAI, Google Gemini API, Render, Vercel, Sentry; regions) · How long we keep it · Your rights and how to use them · Recording other people: your responsibility and our expectations · Children (18+ only) · Security · Changes to this notice · Grievance contact and response time.
+Who we are and contact · What we collect (account, recordings, transcripts, notes, usage) · Why (to produce your notes; to run and secure the service) · Who processes it (local on-device GPU in air-gapped mode, or Supabase, AssemblyAI, Google Gemini API, Render, Vercel, Sentry; regions) · How long we keep it · Your rights and how to use them · Recording other people: your responsibility and our expectations · Children (18+ only) · Security · Changes to this notice · Grievance contact and response time.
+
+## 6. 100% Offline & Air-Gapped Privacy Mode (`AIRGAPPED=true`, added 22 Nov 2026)
+
+For regulated environments (defense, healthcare, legal, academic privacy research) where meeting voices or transcripts must never leave local hardware:
+
+- **Zero External AI Egress:** Setting `AIRGAPPED=true`, `LLM_PROVIDER=ollama`, and `STT_PROVIDER=faster-whisper` runs transcription (`large-v3-turbo`), structured note generation (`qwen2.5:7b-instruct-q4_K_M`), and semantic search embeddings (`nomic-embed-text`) strictly on local GPU hardware. No third-party AI API keys or outbound internet connections are required.
+- **Hardened Media Validation & Streaming:** Both audio (`MP3`, `WAV`, `M4A`, `WebM`) and video (`MP4`, `WebM`, `MOV`, `MKV`) uploads undergo strict magic-byte signature validation (`ftyp`, EBML `\x1a\x45\xdf\xa3`, `ID3`/`RIFF`) before storage. Media playback streams through authenticated, RLS-checked `GET /api/meetings/{id}/media` with HTTP 206 byte ranges rather than exposing public storage buckets.
+- **Security Audit Status:** Four formal security audits (`v1`–`v4` in `docs/security/`) verified zero high/medium findings across M1–M8; automated checks run via `./meetwise verify` and CI (gitleaks, pip-audit, pnpm audit, OWASP ZAP).

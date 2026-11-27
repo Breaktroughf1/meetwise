@@ -1,0 +1,176 @@
+/* MeetWise design tokens: the single source for colour, type, space, radius, elevation, focus,
+   layering and motion. Components use the Tailwind utilities generated from @theme below
+   (bg-surface, text-muted, shadow-2, rounded-md, text-title, ease-spring-smooth …) or the
+   var(--mw-*) values; never raw colours, pixel values or palette classes.
+   Direction and measured contrast: docs/ui-overhaul/01-direction.md. */
+
+/* ── Raw values: light ───────────────────────────────────────────── */
+:root {
+  --mw-canvas: #f6f5f2;
+  --mw-surface: #ffffff;
+  --mw-sunken: #eeece7;
+  --mw-border: #dcd8d0; /* decorative dividers only */
+  --mw-border-strong: #8f887d; /* control borders, ≥ 3:1 */
+  --mw-text: #1b1a18;
+  --mw-text-muted: #5a554d;
+  --mw-accent: #2141c4;
+  --mw-accent-hover: #1a349e;
+  --mw-on-accent: #ffffff;
+  --mw-evidence: #0b6e6c;
+  --mw-success: #1c6e45;
+  --mw-success-bg: #e3f3ea;
+  --mw-warning: #7a4f00;
+  --mw-warning-bg: #fbefd3;
+  --mw-danger: #b02318;
+  --mw-danger-bg: #fceae8;
+  --mw-scrim: rgb(27 26 24 / 0.4);
+  --mw-shadow-1: 0 1px 2px rgb(27 26 24 / 0.06);
+  --mw-shadow-2: 0 6px 20px -6px rgb(27 26 24 / 0.16), 0 1px 2px rgb(27 26 24 / 0.06);
+  --mw-shadow-3: 0 24px 56px -16px rgb(27 26 24 / 0.32);
+
+  /* Motion: Apple-style springs sampled into linear() (damping, response) → settle time. */
+  --mw-duration-smooth: 520ms; /* damping 1.0, response 0.35 s */
+  --mw-duration-snappy: 300ms; /* damping 1.0, response 0.2 s */
+  --mw-duration-press: 100ms;
+  --mw-duration-fade: 150ms;
+  --mw-scale-press: 0.97;
+
+  /* Layering */
+  --mw-z-nav: 20;
+  --mw-z-menu: 40;
+  --mw-z-toast: 60;
+
+  --mw-target: 44px; /* minimum touch target */
+  color-scheme: light;
+}
+
+/* ── Raw values: dark (its own steps, not an inversion) ──────────── */
+:root[data-theme='dark'] {
+  --mw-canvas: #141311;
+  --mw-surface: #1c1b18;
+  --mw-sunken: #252320;
+  --mw-border: #36332e;
+  --mw-border-strong: #7d766b;
+  --mw-text: #eeebe5;
+  --mw-text-muted: #aba59b;
+  --mw-accent: #93a5ff;
+  --mw-accent-hover: #b4c0ff;
+  --mw-on-accent: #0d1330;
+  --mw-evidence: #5cc8c4;
+  --mw-success: #6ccb97;
+  --mw-success-bg: #163223;
+  --mw-warning: #edbe5a;
+  --mw-warning-bg: #35290f;
+  --mw-danger: #ff8e85;
+  --mw-danger-bg: #3a1a17;
+  --mw-scrim: rgb(0 0 0 / 0.6);
+  --mw-shadow-1: 0 0 0 1px var(--mw-border);
+  --mw-shadow-2: 0 0 0 1px var(--mw-border), 0 8px 24px -8px rgb(0 0 0 / 0.6);
+  --mw-shadow-3: 0 0 0 1px var(--mw-border), 0 24px 56px -16px rgb(0 0 0 / 0.8);
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --mw-canvas: #141311;
+    --mw-surface: #1c1b18;
+    --mw-sunken: #252320;
+    --mw-border: #36332e;
+    --mw-border-strong: #7d766b;
+    --mw-text: #eeebe5;
+    --mw-text-muted: #aba59b;
+    --mw-accent: #93a5ff;
+    --mw-accent-hover: #b4c0ff;
+    --mw-on-accent: #0d1330;
+    --mw-evidence: #5cc8c4;
+    --mw-success: #6ccb97;
+    --mw-success-bg: #163223;
+    --mw-warning: #edbe5a;
+    --mw-warning-bg: #35290f;
+    --mw-danger: #ff8e85;
+    --mw-danger-bg: #3a1a17;
+    --mw-scrim: rgb(0 0 0 / 0.6);
+    --mw-shadow-1: 0 0 0 1px var(--mw-border);
+    --mw-shadow-2: 0 0 0 1px var(--mw-border), 0 8px 24px -8px rgb(0 0 0 / 0.6);
+    --mw-shadow-3: 0 0 0 1px var(--mw-border), 0 24px 56px -16px rgb(0 0 0 / 0.8);
+    color-scheme: dark;
+  }
+}
+
+/* Higher contrast: dividers become control-strength, muted text full strength. */
+@media (prefers-contrast: more) {
+  :root {
+    --mw-border: var(--mw-border-strong);
+    --mw-text-muted: var(--mw-text);
+  }
+}
+
+/* Reduced motion: springs become short cross-fades; press feedback keeps colour only. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --mw-duration-smooth: var(--mw-duration-fade);
+    --mw-duration-snappy: var(--mw-duration-fade);
+    --mw-scale-press: 1;
+  }
+}
+
+/* ── Utilities (Tailwind v4) ─────────────────────────────────────── */
+@theme inline {
+  /* Only MeetWise colours exist: Tailwind's default palette is switched off, so a raw class such
+     as bg-slate-50 produces no CSS (and a test fails on it). */
+  --color-*: initial;
+  --color-canvas: var(--mw-canvas);
+  --color-surface: var(--mw-surface);
+  --color-sunken: var(--mw-sunken);
+  --color-border: var(--mw-border);
+  --color-border-strong: var(--mw-border-strong);
+  --color-text: var(--mw-text);
+  --color-muted: var(--mw-text-muted);
+  --color-accent: var(--mw-accent);
+  --color-accent-hover: var(--mw-accent-hover);
+  --color-on-accent: var(--mw-on-accent);
+  --color-evidence: var(--mw-evidence);
+  --color-success: var(--mw-success);
+  --color-success-bg: var(--mw-success-bg);
+  --color-warning: var(--mw-warning);
+  --color-warning-bg: var(--mw-warning-bg);
+  --color-danger: var(--mw-danger);
+  --color-danger-bg: var(--mw-danger-bg);
+  --color-scrim: var(--mw-scrim);
+  --shadow-1: var(--mw-shadow-1);
+  --shadow-2: var(--mw-shadow-2);
+  --shadow-3: var(--mw-shadow-3);
+}
+
+@theme {
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+  --font-serif: 'Iowan Old Style', Charter, 'Bitstream Charter', Georgia, serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  /* Type scale: 6 steps, 12 px floor; tracking tightens as size grows. */
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1rem;
+  --text-caption--letter-spacing: 0.01em;
+  --text-small: 0.875rem;
+  --text-small--line-height: 1.25rem;
+  --text-body: 1rem;
+  --text-body--line-height: 1.5rem;
+  --text-heading: 1.125rem;
+  --text-heading--line-height: 1.5rem;
+  --text-heading--letter-spacing: -0.005em;
+  --text-title: 1.5rem;
+  --text-title--line-height: 1.875rem;
+  --text-title--letter-spacing: -0.015em;
+  --text-display: 2rem;
+  --text-display--line-height: 2.375rem;
+  --text-display--letter-spacing: -0.022em;
+
+  --spacing: 0.25rem; /* 4 px base: p-1 = 4, p-2 = 8, p-4 = 16 … */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+
+  --ease-spring-smooth: linear(0, 0.059, 0.183, 0.325, 0.461, 0.579, 0.677, 0.755, 0.817, 0.864, 0.9, 0.927, 0.947, 0.961, 0.972, 0.98, 0.986, 0.99, 0.993, 0.995, 0.996, 0.997, 0.998, 0.999, 1);
+  --ease-spring-snappy: linear(0, 0.06, 0.186, 0.329, 0.466, 0.584, 0.682, 0.76, 0.821, 0.868, 0.903, 0.929, 0.949, 0.963, 0.973, 0.981, 0.986, 0.99, 0.993, 0.995, 0.997, 0.998, 0.998, 0.999, 1);
+  --ease-press: cubic-bezier(0.2, 0, 0, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+}

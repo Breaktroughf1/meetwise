@@ -10,7 +10,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    app_env: Literal["development", "test", "production"] = "development"
+    # staging = the hosted beta before the pilot: production rules, but the Gemini free tier is
+    # allowed (PLAN-01 Q2, AI-03; the UI then says so). production requires paid tiers (PRV-05).
+    app_env: Literal["development", "test", "staging", "production"] = "development"
     frontend_origin: str = "http://localhost:5173"  # comma-separated list allowed
 
     supabase_url: str = "http://127.0.0.1:54321"
@@ -24,16 +26,39 @@ class Settings(BaseSettings):
     # Storage API base URL. Empty = "<SUPABASE_URL>/storage/v1" (Supabase cloud). Locally the API
     # talks to the storage container directly; storage is not exposed through the public gateway.
     storage_url: str = ""
+    # Storage address as the browser sees it, for direct uploads (DD-02). Empty: the Supabase
+    # project's /storage/v1. The local Docker stack uses "/storage/v1" (same origin via nginx).
+    storage_public_url: str = ""
     # Interactive API docs (/docs). Default: on only in development; the Docker stack turns it off.
     api_docs: bool | None = None
 
-    stt_provider: Literal["assemblyai", "fake"] = "fake"
+    stt_provider: Literal["assemblyai", "faster-whisper", "whisper", "fake"] = "fake"
     assemblyai_api_key: SecretStr = SecretStr("")
-    llm_provider: Literal["gemini", "fake"] = "fake"
+    faster_whisper_model: str = "large-v3-turbo"
+    faster_whisper_device: str = "cuda"
+    faster_whisper_compute_type: str = "int8_float16"
+
+    llm_provider: Literal["gemini", "ollama", "fake"] = "fake"
     gemini_api_key: SecretStr = SecretStr("")
     gemini_tier: Literal["paid", "free"] = "paid"
+    ollama_base_url: str = "http://localhost:11434"
+    ollama_model: str = "qwen2.5:7b-instruct-q4_K_M"
+    airgapped: bool = False
     # gemini-2.5-flash is retired for new API keys (decision AI-01, 12 Nov 2026).
     llm_model: str = "gemini-3.5-flash"
+    embedding_model: str = "gemini-embedding-001"  # SRCH-01 (768 dimensions)
+    # ENG-03: salt for pseudonymous analytics user hashes (any long random string; secret).
+    analytics_salt: SecretStr = SecretStr("")
+    # M8 analytics dashboard: comma-separated user ids allowed to see aggregate metrics.
+    admin_user_ids: str = ""
+    # ENG-01 email (reminders, workspace invitations): "smtp" (local Mailpit), "resend" (cloud,
+    # PLAN-01 Q3) or "none". LINK_SECRET signs unsubscribe links.
+    email_provider: Literal["none", "smtp", "resend"] = "none"
+    email_from: str = "MeetWise <no-reply@meetwise.local>"
+    smtp_host: str = "mailpit"
+    smtp_port: int = 1025
+    resend_api_key: SecretStr = SecretStr("")
+    link_secret: SecretStr = SecretStr("")
     # Used automatically when the main model is overloaded or unavailable; "" turns it off.
     llm_fallback_model: str = "gemini-3.1-flash-lite"
     # One Gemini request; 2 models x 2 attempts must fit in the 5-minute analysis limit (FSD §3).
@@ -42,8 +67,10 @@ class Settings(BaseSettings):
     # Shown in pg_stat_activity; the Docker worker uses meetwise-worker (monitoring, test guard).
     db_application_name: str = "meetwise-api"
 
-    max_upload_mb: int = Field(default=25, gt=0)
-    max_audio_min: int = Field(default=30, gt=0)
+    max_upload_mb: int = Field(default=50, gt=0)
+    max_audio_min: int = Field(default=60, gt=0)  # AI-08: long meetings are chunked
+    # OPS-02 / BR-18: audio minutes per user per calendar month (IST); 0 = no cap.
+    monthly_audio_minutes: int = Field(default=300, ge=0)
     max_transcript_chars: int = Field(default=120_000, gt=0)
     # RR-5: optional ClamAV scan of uploaded files (compose profile `scan`). Fails closed.
     malware_scan_enabled: bool = False
@@ -68,6 +95,10 @@ class Settings(BaseSettings):
         return [o.strip() for o in self.frontend_origin.split(",") if o.strip()]
 
     @property
+    def admin_ids(self) -> set[str]:
+        return {i.strip().lower() for i in self.admin_user_ids.split(",") if i.strip()}
+
+    @property
     def storage_base_url(self) -> str:
         return (self.storage_url or self.supabase_url.rstrip("/") + "/storage/v1").rstrip("/")
 
@@ -83,19 +114,38 @@ class Settings(BaseSettings):
                 return "postgresql+asyncpg://" + url[len(prefix) :]
         return url
 
+    @property
+    def storage_public_base(self) -> str:
+        return (self.storage_public_url or self.supabase_url.rstrip("/") + "/storage/v1").rstrip(
+            "/"
+        )
+
+    @property
+    def audio_upload_via_api(self) -> bool:
+        """The old multipart audio upload (DD-02 demo debt): local and tests only; hosted
+        environments accept audio through signed direct uploads only."""
+        return not self.hardened
+
+    @property
+    def hardened(self) -> bool:
+        """Hosted environments: no API explorer, HSTS on, strict config guards."""
+        return self.app_env in ("staging", "production")
+
     @model_validator(mode="after")
     def _production_guards(self) -> "Settings":
-        """PRV-05 / TC-30: production must use paid AI tiers and real providers."""
-        if self.app_env == "production":
-            if self.gemini_tier != "paid":
-                raise ValueError("APP_ENV=production requires GEMINI_TIER=paid (PRV-05)")
+        """PRV-05 / TC-30: hosted environments use real providers and https; production also
+        requires the paid AI tier (staging may use the free tier with the honest notice)."""
+        if self.app_env == "production" and self.gemini_tier != "paid":
+            raise ValueError("APP_ENV=production requires GEMINI_TIER=paid (PRV-05)")
+        if self.hardened:
+            env = f"APP_ENV={self.app_env}"
             if self.stt_provider == "fake" or self.llm_provider == "fake":
-                raise ValueError("APP_ENV=production cannot use the fake providers (PRV-05)")
+                raise ValueError(f"{env} cannot use the fake providers (PRV-05)")
             bad = [o for o in self.cors_origins if o == "*" or not o.startswith("https://")]
             if bad or not self.cors_origins:
-                raise ValueError("APP_ENV=production needs FRONTEND_ORIGIN as https:// origins")
+                raise ValueError(f"{env} needs FRONTEND_ORIGIN as https:// origins")
             if not self.supabase_url.startswith("https://"):
-                raise ValueError("APP_ENV=production needs an https:// SUPABASE_URL")
+                raise ValueError(f"{env} needs an https:// SUPABASE_URL")
         return self
 
 
