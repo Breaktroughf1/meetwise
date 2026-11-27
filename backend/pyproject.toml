@@ -5,7 +5,7 @@ description = "MeetWise API: meeting recordings and transcripts to evidence-back
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "asyncpg>=0.32.0",
-    "av>=11,<19",
+    "av>=11,<20",
     "fastapi>=0.162.2",
     "faster-whisper>=1.1.1",
     "google-genai>=3.0.0",
@@ -24,7 +24,7 @@ dependencies = [
 
 [project.optional-dependencies]
 gpu = [
-    "nvidia-cublas-cu12>=12.4,<12.5",  # match the CUDA 12.4 drivers (r550) we target
+    "nvidia-cublas-cu12>=12.4,<12.10",  # match the CUDA 12.4 drivers (r550) we target
     "nvidia-cudnn-cu12>=9.1,<10",
 ]
 
