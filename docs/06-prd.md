@@ -55,8 +55,8 @@ Format: *As a user, I want…* is implied for every row. Priority: M = Must, S =
 | --- | --- | --- | --- | --- |
 | STT-01 | Audio is transcribed automatically | Job starts after upload; transcript saved as segments; failures leave status *failed* with a retry option | M | R0 |
 | STT-02 | Transcript has timestamps | Each segment has start and end times (ms); shown as mm:ss | M | R0 |
-| STT-03 | Speaker labels | Provider diarization shown as Speaker A, B… when available; never claimed if unavailable | S | R1 |
-| STT-04 | Rename speakers | Map Speaker A to a name; applies to transcript and is passed to the LLM on re-analysis | S | R1 |
+| STT-03 | Speaker labels | Diarization shown as speaker labels when available: Speaker 1, 2… from local speaker detection (pyannote, opt-in) or Speaker A, B… from AssemblyAI; never claimed if unavailable (local transcripts without speaker detection show a single Speaker 1) | S | R1 |
+| STT-04 | Rename speakers | Map a speaker label (e.g. Speaker 1 or Speaker A) to a name; applies to transcript and is passed to the LLM on re-analysis | S | R1 |
 | STT-05 | Name and term hints | Participant names and up to 50 custom terms sent as vocabulary hints where the provider supports it | C | R1 |
 | STT-06 | English supported, with Indian accents | Language fixed to English in R0–R2; WER targets in tab 14 | M | R0 |
 

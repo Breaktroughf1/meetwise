@@ -43,7 +43,7 @@ The browser never calls an AI provider. AssemblyAI fetches the audio itself thro
 | Database | Supabase Postgres 15+ with RLS; pgvector in R2 | System of record | Supabase (free → Pro for the pilot) |
 | Auth | Supabase Auth (email/password; Google in R2) | Identity, JWT issuing | Supabase |
 | File storage | Supabase Storage, private bucket `meeting-audio` | Audio and transcript files | Supabase |
-| Speech-to-text | `FasterWhisperProvider` (`large-v3-turbo` on CUDA, offline) or `AssemblyAIProvider` (cloud) via `TranscriptionProvider` | Transcript, timestamps, speaker labels | Local GPU / External API |
+| Speech-to-text | `FasterWhisperProvider` (`large-v3-turbo` on CUDA, offline; optional local speaker detection with `PyannoteDiarizer`, labels Speaker 1, 2…) or `AssemblyAIProvider` (cloud, labels Speaker A, B…) via `TranscriptionProvider` | Transcript, timestamps, speaker labels | Local GPU / External API |
 | LLM | `OllamaProvider` (`qwen2.5:7b-instruct-q4_K_M`, 16k ctx, JSON schema, offline) or `GeminiProvider` (cloud) via `LLMProvider` | Summary, extraction, repair, templates | Local GPU / External API |
 | Embeddings | `OllamaEmbeddingProvider` (`nomic-embed-text`, 768d, offline) or `GeminiEmbeddingProvider` (`gemini-embedding-001`, 768d) | Semantic search & cross-meeting Ask AI | Local GPU / External API |
 | Monitoring | Sentry (frontend + backend), structured logs | Errors, performance | SaaS free tier |
