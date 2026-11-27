@@ -40,6 +40,8 @@ class Settings(BaseSettings):
     # STT-03: local speaker detection for faster-whisper (pip extra "diarization").
     stt_diarization: Literal["off", "pyannote"] = "off"
     diarization_model: str = "pyannote/speaker-diarization-community-1"
+    # auto: the GPU when the CUDA build of PyTorch sees one (up --gpu --diarize), else the CPU.
+    diarization_device: Literal["auto", "cpu", "cuda"] = "auto"
     hf_token: SecretStr = SecretStr("")  # only for the first (gated) model download
 
     llm_provider: Literal["gemini", "ollama", "fake"] = "fake"

@@ -7,7 +7,8 @@ FROM python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb
 # faster-whisper needs on an NVIDIA GPU. Without them it transcribes on the CPU.
 ARG STT_GPU=0
 # STT_DIARIZE=1 (./meetwise up --diarize) adds local speaker detection: pyannote.audio on the CPU
-# build of PyTorch (~1 GB, from PyPI and download.pytorch.org).
+# build of PyTorch (~1 GB, from PyPI and download.pytorch.org). With STT_GPU=1 as well it uses the
+# CUDA 12.6 build of PyTorch instead (~4 GB), whose CUDA libraries faster-whisper shares.
 ARG STT_DIARIZE=0
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 WORKDIR /app
@@ -15,7 +16,7 @@ COPY backend/pyproject.toml backend/uv.lock ./
 RUN --mount=type=secret,id=ca_bundle,required=false \
     if [ -s /run/secrets/ca_bundle ]; then export PIP_CERT=/run/secrets/ca_bundle SSL_CERT_FILE=/run/secrets/ca_bundle; fi; \
     pip install --no-cache-dir uv==0.11.32 \
- && uv sync --frozen --no-dev --no-install-project $([ "$STT_GPU" = "1" ] && echo --extra gpu) $([ "$STT_DIARIZE" = "1" ] && echo --extra diarization)
+ && uv sync --frozen --no-dev --no-install-project $(case "$STT_GPU$STT_DIARIZE" in 11) echo --extra diarization-gpu ;; 10) echo --extra gpu ;; 01) echo --extra diarization ;; esac)
 
 FROM python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b
 RUN useradd --system --uid 10001 --home /app --shell /usr/sbin/nologin app \
