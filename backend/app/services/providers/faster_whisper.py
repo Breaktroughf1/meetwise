@@ -38,9 +38,21 @@ _MODELS: dict[tuple[str, str, str], object] = {}
 CPU_COMPUTE_TYPE = "int8"
 
 
+def _no_onnx_telemetry() -> None:
+    """faster-whisper's voice-activity filter runs on onnxruntime, whose builds include telemetry;
+    switch it off before the first session (zero data egress)."""
+    try:
+        import onnxruntime
+
+        onnxruntime.disable_telemetry_events()
+    except Exception:  # pragma: no cover - optional dependency or older build
+        log.debug("could not switch off onnxruntime telemetry")
+
+
 def _load_whisper(model: str, device: str, compute_type: str):
     key = (model, device, compute_type)
     if key not in _MODELS:
+        _no_onnx_telemetry()
         from faster_whisper import WhisperModel
 
         log.info(
