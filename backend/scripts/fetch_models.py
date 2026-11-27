@@ -10,6 +10,7 @@ step, so it ignores AIRGAPPED. pyannote telemetry stays off.
 
 import os
 import sys
+import warnings
 
 from app.core.config import get_settings
 
@@ -25,7 +26,9 @@ def fetch_whisper(model: str) -> None:
 def fetch_pyannote(model: str, token: str | None) -> bool:
     os.environ["PYANNOTE_METRICS_ENABLED"] = "false"
     try:
-        from pyannote.audio import Pipeline
+        with warnings.catch_warnings():  # audio is passed in memory; torchcodec is not needed
+            warnings.filterwarnings("ignore", message=".*torchcodec.*")
+            from pyannote.audio import Pipeline
     except ImportError:
         print("FAIL  speaker detection is on but pyannote is not installed:")
         print("      run ./meetwise up --diarize (rebuilds the image with it)")

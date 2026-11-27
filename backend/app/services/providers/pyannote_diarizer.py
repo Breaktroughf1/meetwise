@@ -8,6 +8,7 @@ is switched off before the library is imported.
 
 import logging
 import os
+import warnings
 from typing import Any
 
 from app.services.diarization import SpeakerTurn
@@ -37,7 +38,10 @@ def _load_pipeline(model: str, token: str | None, offline: bool) -> Any:
             except ImportError:  # pragma: no cover - comes with faster-whisper
                 pass
         try:
-            from pyannote.audio import Pipeline
+            with warnings.catch_warnings():
+                # Audio is passed in memory, so torchcodec's file decoding is never needed.
+                warnings.filterwarnings("ignore", message=".*torchcodec.*")
+                from pyannote.audio import Pipeline
         except ImportError as exc:
             raise DiarizationUnavailable("pyannote.audio is not installed") from exc
         log.info("loading speaker detection model", extra={"model": model})
