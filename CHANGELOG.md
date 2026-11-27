@@ -4,6 +4,15 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Added
+- **GPU speaker detection (STT-03):** with `./meetwise up --gpu --diarize`, pyannote runs on the GPU
+  (CUDA 12.6 build of PyTorch, shared with faster-whisper). It falls back to the CPU if the GPU
+  can't be used or runs out of memory. `DIARIZATION_DEVICE=auto|cpu|cuda`.
+- `./meetwise fetch-models`: one-time download of the speech and speaker models.
+
+### Fixed
+- Hide the torchcodec and degrees-of-freedom library warnings in worker logs; onnxruntime telemetry off.
+
 ## [v1.1.0] — 2026-11-27
 Local speaker detection for offline transcripts.
 

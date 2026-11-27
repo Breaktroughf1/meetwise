@@ -91,11 +91,19 @@ faster-whisper writes down the words but not who said them; every line is "Speak
 speakers locally ("Speaker 1", "Speaker 2"…, which you can rename on the meeting), run
 `./meetwise up --diarize`. It is remembered; `--no-diarize` turns it off, and it works with or
 without `--gpu`.
-- **What it adds:** [pyannote.audio](https://github.com/pyannote/pyannote-audio) (MIT) on the CPU
-  build of PyTorch, about 1 GB more in the image. Speaker detection runs on the CPU, even in GPU
-  mode, because the standard PyTorch builds bundle CUDA 12.8 libraries that clash with the CUDA 12.4
-  pin used for transcription. It adds processing time that depends on the CPU and the recording
-  length; check it with `./meetwise check-stt` on a typical recording.
+- **What it adds:** [pyannote.audio](https://github.com/pyannote/pyannote-audio) (MIT) and PyTorch
+  (BSD-3-Clause).
+  - **Without `--gpu`:** the CPU build of PyTorch, about 1 GB more in the image. Speaker detection
+    runs on the CPU and adds time that depends on the CPU and the recording length.
+  - **With `--gpu`:** the CUDA 12.6 build of PyTorch, about 4 GB in place of the 1.3 GB GPU
+    libraries. Speaker detection runs on the GPU too, and faster-whisper uses PyTorch's cuBLAS 12.6
+    and cuDNN 9 instead of the 12.4 ones. CUDA 12.6 is the oldest CUDA build of the PyTorch version
+    pyannote needs; it runs on driver 525 or newer (CUDA minor-version compatibility). `up` prints
+    "speaker detection runs on the GPU too". The model uses roughly 1 GB more VRAM; if the GPU runs
+    out of memory (for example next to Ollama on an 8 GB card), that recording's speaker detection
+    is retried on the CPU. `DIARIZATION_DEVICE=cpu` in `backend/.env` keeps it on the CPU.
+
+  Check the time with `./meetwise check-stt` on a typical recording.
 - **One-time model download:** the model (`pyannote/speaker-diarization-community-1`, CC BY 4.0) is
   gated.
   1. Sign in at huggingface.co and accept the model's terms on its page.

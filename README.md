@@ -58,7 +58,7 @@ Then open **http://localhost:5173**, create an account, and upload an audio/vide
 | Command | What it does |
 | --- | --- |
 | `./meetwise up` | Build and start everything (first run creates random local secrets in git-ignored `.env` files) |
-| `./meetwise up --diarize` | Label speakers in local transcripts (pyannote on CPU; needs a Hugging Face token once). See `docker/README.md` |
+| `./meetwise up --diarize` | Label speakers in local transcripts (pyannote; on the GPU with `--gpu`, else the CPU; needs a Hugging Face token once). See `docker/README.md` |
 | `./meetwise up --gpu` | Transcribe on an NVIDIA GPU (needs the NVIDIA Container Toolkit; remembered, `--no-gpu` turns it off). See `docker/README.md` |
 | `./meetwise test` | Run the backend unit test suite inside the API container |
 | `./meetwise verify` | Security checks: RLS, storage lockdown, signup rules, DB deploy checks, HTTP headers and CORS |

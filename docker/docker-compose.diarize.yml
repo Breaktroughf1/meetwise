@@ -2,7 +2,8 @@
 # The image is rebuilt with pyannote.audio on the CPU build of PyTorch, and the worker labels
 # transcript lines "Speaker 1", "Speaker 2"… The model is gated: put a Hugging Face token in
 # backend/.env (HF_TOKEN) from an account that accepted the model's terms; it is used only for the
-# first download into the whisper-models volume. Works with or without --gpu.
+# first download into the whisper-models volume. Works with or without --gpu; with --gpu the image
+# uses the CUDA 12.6 build of PyTorch instead (~4 GB) and speaker detection runs on the GPU too.
 services:
   api:
     build:

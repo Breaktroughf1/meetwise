@@ -20,6 +20,7 @@ def get_stt_provider(settings: Settings) -> TranscriptionProvider:
                 model=settings.diarization_model,
                 token=settings.hf_token.get_secret_value() or None,
                 offline=settings.airgapped,
+                device=settings.diarization_device,
             )
         return FasterWhisperProvider(
             model_size_or_path=settings.faster_whisper_model,
