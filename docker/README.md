@@ -102,9 +102,11 @@ without `--gpu`.
   2. Create a read token.
   3. Put it in `backend/.env` as `HF_TOKEN=…`.
 
-  The first transcription downloads the model into the `whisper-models` volume. After that it runs
-  offline, and the token can be removed. With `AIRGAPPED=true` the Hub is never contacted, so copy the
-  model into the volume first.
+  Then run `./meetwise fetch-models` once while online. It downloads the speech and speaker models
+  into the `whisper-models` volume and reports any access problem. After that everything runs offline,
+  including with `AIRGAPPED=true`, and the token can be removed. With `AIRGAPPED=true` the worker
+  itself never contacts Hugging Face, so fetch the models first or speaker detection falls back to one
+  speaker (`LocalEntryNotFoundError` in the log).
 - **Privacy:** pyannote's usage telemetry is switched off (`PYANNOTE_METRICS_ENABLED=false`). Audio
   never leaves the machine.
 - **If it fails** (no token, no network, model missing), the meeting is still transcribed with one

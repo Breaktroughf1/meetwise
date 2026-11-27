@@ -63,6 +63,7 @@ Then open **http://localhost:5173**, create an account, and upload an audio/vide
 | `./meetwise test` | Run the backend unit test suite inside the API container |
 | `./meetwise verify` | Security checks: RLS, storage lockdown, signup rules, DB deploy checks, HTTP headers and CORS |
 | `./meetwise check-ai` | Run the production analysis pipeline against the configured LLM and report diagnostics |
+| `./meetwise fetch-models` | Download the local speech (and speaker detection) models once while online; then offline |
 | `./meetwise check-stt <file>` | Test transcription of an audio/video file with the configured STT provider |
 | `./meetwise logs api` | Follow a service's logs (`api`, `worker`, `web`, …) |
 | `./meetwise down` / `./meetwise reset` | Stop (keeps data) / stop and delete all local data (keeps the downloaded speech model) |

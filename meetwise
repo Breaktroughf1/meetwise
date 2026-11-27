@@ -12,6 +12,7 @@
 #   ./meetwise test [test_files...]        run the unit test suite
 #   ./meetwise check-ai [--show-output]    test the configured AI provider and explain failures
 #   ./meetwise check-stt <audio-file>      test transcription of a recording (Faster-Whisper, AssemblyAI, or fake)
+#   ./meetwise fetch-models                download the local speech/speaker models once (then offline)
 #   ./meetwise down      stop (keeps data)
 #   ./meetwise reset     stop and DELETE all local data (asks first; keeps the speech model)
 set -euo pipefail
@@ -135,6 +136,11 @@ case "${1:-help}" in
     [ $# -ge 2 ] && [ -f "$2" ] || { echo "usage: ./meetwise check-stt path/to/recording.m4a [--show-text]" >&2; exit 1; }
     file=$2; shift 2
     "${COMPOSE[@]}" exec -T worker python -m scripts.check_stt "$@" < "$file"
+    ;;
+  fetch-models)
+    # Downloads the faster-whisper model and, with --diarize, the gated pyannote model (HF_TOKEN)
+    # into the worker's whisper-models volume. Run once while online; ignores AIRGAPPED.
+    "${COMPOSE[@]}" exec -T worker python -m scripts.fetch_models
     ;;
   check-ai)
     # Runs the real AI pipeline on the bundled sample transcript and explains any failure.

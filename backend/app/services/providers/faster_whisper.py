@@ -26,6 +26,12 @@ DEFAULT_DEVICE = "cuda"
 DEFAULT_COMPUTE_TYPE = "int8_float16"  # Fits in ~1.2 GB VRAM on RTX 3070
 
 
+def _detail(exc: BaseException) -> str:
+    """First line of a model/library error (CUDA, files, Hub), for diagnostics. These errors come
+    from loading models and libraries, never from meeting content."""
+    return (str(exc).strip().splitlines() or [""])[0][:300]
+
+
 # One loaded model per (model, device, compute type) per process: the worker builds a provider for
 # every job, and loading large-v3-turbo takes seconds and ~1.6 GB of memory.
 _MODELS: dict[tuple[str, str, str], object] = {}
@@ -83,28 +89,32 @@ class FasterWhisperProvider:
             # read-only cache): the CPU would fail the same way, so report it.
             log.error(
                 "failed to load faster-whisper model",
-                extra={"error_type": type(exc).__name__, "stage": "model download or files"},
+                extra={
+                    "error_type": type(exc).__name__,
+                    "error_detail": _detail(exc),
+                    "stage": "model download or files",
+                },
             )
             raise ProviderError("E-STT-01", "Could not load the local speech model") from exc
         except Exception as exc:
             if self.device == "cpu":
                 log.error(
                     "failed to load faster-whisper model",
-                    extra={"error_type": type(exc).__name__},
+                    extra={"error_type": type(exc).__name__, "error_detail": _detail(exc)},
                 )
                 raise ProviderError("E-STT-01", "Could not load the local speech model") from exc
             # No usable GPU (no NVIDIA runtime in the container, or missing CUDA/cuDNN libraries):
             # transcribe on the CPU instead of failing every recording.
             log.warning(
                 "faster-whisper could not use the GPU; falling back to CPU",
-                extra={"error_type": type(exc).__name__},
+                extra={"error_type": type(exc).__name__, "error_detail": _detail(exc)},
             )
             try:
                 self._model = _load_whisper(self.model_size, "cpu", CPU_COMPUTE_TYPE)
             except Exception as cpu_exc:
                 log.error(
                     "failed to load faster-whisper model",
-                    extra={"error_type": type(cpu_exc).__name__},
+                    extra={"error_type": type(cpu_exc).__name__, "error_detail": _detail(cpu_exc)},
                 )
                 raise ProviderError(
                     "E-STT-01", "Could not load the local speech model"
@@ -173,7 +183,7 @@ class FasterWhisperProvider:
         except Exception as exc:
             log.warning(
                 "speaker detection failed; transcript keeps one speaker",
-                extra={"error_type": type(exc).__name__},
+                extra={"error_type": type(exc).__name__, "error_detail": _detail(exc)},
             )
             return utterances
         labelled = assign_speakers(utterances, turns)
