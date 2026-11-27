@@ -1,0 +1,13 @@
+# Opt-in local speaker detection (STT-03):  ./meetwise up --diarize  (off: --no-diarize)
+# The image is rebuilt with pyannote.audio on the CPU build of PyTorch, and the worker labels
+# transcript lines "Speaker 1", "Speaker 2"… The model is gated: put a Hugging Face token in
+# backend/.env (HF_TOKEN) from an account that accepted the model's terms; it is used only for the
+# first download into the whisper-models volume. Works with or without --gpu.
+services:
+  api:
+    build:
+      args: { STT_DIARIZE: "1" }
+
+  worker:
+    environment:
+      STT_DIARIZATION: pyannote

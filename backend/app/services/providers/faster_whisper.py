@@ -9,8 +9,15 @@ import logging
 import tempfile
 import uuid
 from pathlib import Path
+from typing import Protocol
 
+from app.services.diarization import SpeakerTurn, assign_speakers
 from app.services.providers.base import ProviderError, TranscriptionResult, Utterance
+
+
+class Diarizer(Protocol):
+    def diarize(self, audio: object) -> list[SpeakerTurn]: ...
+
 
 log = logging.getLogger("meetwise.providers.faster_whisper")
 
@@ -52,7 +59,9 @@ class FasterWhisperProvider:
         model_size_or_path: str = DEFAULT_MODEL,
         device: str = DEFAULT_DEVICE,
         compute_type: str = DEFAULT_COMPUTE_TYPE,
+        diarizer: "Diarizer | None" = None,
     ) -> None:
+        self.diarizer = diarizer  # STT-03: optional local speaker detection (pyannote)
         self.model_size = model_size_or_path
         self.device = device
         self.compute_type = compute_type
@@ -114,8 +123,14 @@ class FasterWhisperProvider:
             tmp_path = Path(tmp.name)
 
         try:
+            source: object = str(tmp_path)
+            if self.diarizer is not None:
+                # Decode once (16 kHz mono) and give the same samples to both models.
+                from faster_whisper.audio import decode_audio
+
+                source = decode_audio(str(tmp_path), sampling_rate=16_000)
             segments, info = model.transcribe(
-                str(tmp_path),
+                source,
                 beam_size=5,
                 initial_prompt=initial_prompt,
                 word_timestamps=True,
@@ -141,12 +156,32 @@ class FasterWhisperProvider:
                 )
 
             duration = int(info.duration) if info and info.duration else 0
+            if self.diarizer is not None and utterances:
+                utterances = self._label_speakers(source, utterances)
             return TranscriptionResult(utterances=utterances, duration_seconds=duration)
         except Exception as exc:
             log.error("local transcription failed", extra={"error": str(exc)})
             raise ProviderError("E-STT-01", f"Local transcription failed: {exc}") from exc
         finally:
             tmp_path.unlink(missing_ok=True)
+
+    def _label_speakers(self, samples: object, utterances: list[Utterance]) -> list[Utterance]:
+        """STT-03: speaker labels from local diarization. A failure keeps the transcript with a
+        single speaker rather than failing the meeting (labels are never claimed if unavailable)."""
+        try:
+            turns = self.diarizer.diarize(samples)  # type: ignore[union-attr]
+        except Exception as exc:
+            log.warning(
+                "speaker detection failed; transcript keeps one speaker",
+                extra={"error_type": type(exc).__name__},
+            )
+            return utterances
+        labelled = assign_speakers(utterances, turns)
+        log.info(
+            "speaker detection done",
+            extra={"provider": "pyannote", "speakers": len({u.speaker for u in labelled})},
+        )
+        return labelled
 
     async def submit(self, audio: bytes, *, word_hints: list[str] | None = None) -> str:
         """Enqueue local transcription in a background thread."""

@@ -4,6 +4,12 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Added
+- **Local speaker detection (STT-03)** for faster-whisper: `./meetwise up --diarize` (or
+  `STT_DIARIZATION=pyannote`) labels transcript lines "Speaker 1", "Speaker 2"… with pyannote.audio
+  4.1 on the CPU build of PyTorch; offline after a one-time gated model download (`HF_TOKEN`);
+  telemetry off; falls back to one speaker if detection fails.
+
 ## [v1.0.0] — 2026-11-26 (production release)
 Milestones M1–M8 of the post-beta roadmap, the offline air-gapped local AI engine, multimedia and
 workflow features, the UI/UX overhaul and a pre-release audit. Runs in Docker (`./meetwise up`,
