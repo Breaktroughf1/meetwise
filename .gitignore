@@ -47,6 +47,7 @@ docker/certs/
 docker/.https-enabled
 docker/.scan-enabled
 docker/.gpu-enabled
+docker/.diarize-enabled
 
 # AI evaluation outputs (eval/README.md)
 eval/runs/

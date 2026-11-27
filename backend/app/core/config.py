@@ -37,6 +37,10 @@ class Settings(BaseSettings):
     faster_whisper_model: str = "large-v3-turbo"
     faster_whisper_device: str = "cuda"
     faster_whisper_compute_type: str = "int8_float16"
+    # STT-03: local speaker detection for faster-whisper (pip extra "diarization").
+    stt_diarization: Literal["off", "pyannote"] = "off"
+    diarization_model: str = "pyannote/speaker-diarization-community-1"
+    hf_token: SecretStr = SecretStr("")  # only for the first (gated) model download
 
     llm_provider: Literal["gemini", "ollama", "fake"] = "fake"
     gemini_api_key: SecretStr = SecretStr("")

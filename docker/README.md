@@ -85,6 +85,31 @@ With `STT_PROVIDER=faster-whisper` the worker transcribes recordings itself, wit
 - **Check what happened:** `./meetwise logs worker`. A failed load is logged as
   "failed to load faster-whisper model" with the reason; the meeting shows E-STT-01.
 
+### Speaker detection (optional)
+
+faster-whisper writes down the words but not who said them; every line is "Speaker 1". To label
+speakers locally ("Speaker 1", "Speaker 2"…, which you can rename on the meeting), run
+`./meetwise up --diarize`. It is remembered; `--no-diarize` turns it off, and it works with or
+without `--gpu`.
+- **What it adds:** [pyannote.audio](https://github.com/pyannote/pyannote-audio) (MIT) on the CPU
+  build of PyTorch, about 1 GB more in the image. Speaker detection runs on the CPU, even in GPU
+  mode, because the standard PyTorch builds bundle CUDA 12.8 libraries that clash with the CUDA 12.4
+  pin used for transcription. It adds processing time that depends on the CPU and the recording
+  length; check it with `./meetwise check-stt` on a typical recording.
+- **One-time model download:** the model (`pyannote/speaker-diarization-community-1`, CC BY 4.0) is
+  gated.
+  1. Sign in at huggingface.co and accept the model's terms on its page.
+  2. Create a read token.
+  3. Put it in `backend/.env` as `HF_TOKEN=…`.
+
+  The first transcription downloads the model into the `whisper-models` volume. After that it runs
+  offline, and the token can be removed. With `AIRGAPPED=true` the Hub is never contacted, so copy the
+  model into the volume first.
+- **Privacy:** pyannote's usage telemetry is switched off (`PYANNOTE_METRICS_ENABLED=false`). Audio
+  never leaves the machine.
+- **If it fails** (no token, no network, model missing), the meeting is still transcribed with one
+  speaker, and the worker logs "speaker detection failed" with the error type.
+
 ## Running the backend tests against the stack
 
 Integration tests use the stack's database. Stop the `worker` first, because it would claim the

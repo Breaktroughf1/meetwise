@@ -5,6 +5,7 @@
 #   ./meetwise cert      (re)create the local TLS certificate used by --https
 #   ./meetwise up --scan    also scan uploads with ClamAV (remembered; --no-scan turns it off)
 #   ./meetwise up --gpu     transcribe on the NVIDIA GPU (remembered; --no-gpu turns it off)
+#   ./meetwise up --diarize label speakers in local transcripts (remembered; --no-diarize)
 #   ./meetwise status    show services
 #   ./meetwise logs [service]
 #   ./meetwise verify    security checks (RLS, storage, auth, headers, CORS)
@@ -18,6 +19,7 @@ cd "$(dirname "$0")"
 HTTPS_FLAG=docker/.https-enabled
 SCAN_FLAG=docker/.scan-enabled
 GPU_FLAG=docker/.gpu-enabled
+DIARIZE_FLAG=docker/.diarize-enabled
 if [ "${1:-}" = "up" ]; then
   for opt in "${@:2}"; do
     case "$opt" in
@@ -27,6 +29,8 @@ if [ "${1:-}" = "up" ]; then
       --no-scan) rm -f "$SCAN_FLAG" ;;
       --gpu) touch "$GPU_FLAG" ;;
       --no-gpu) rm -f "$GPU_FLAG" ;;
+      --diarize) touch "$DIARIZE_FLAG" ;;
+      --no-diarize) rm -f "$DIARIZE_FLAG" ;;
       *) echo "unknown option: $opt" >&2; exit 1 ;;
     esac
   done
@@ -35,6 +39,7 @@ COMPOSE=(docker compose -f docker/docker-compose.yml)
 [ -f "$HTTPS_FLAG" ] && COMPOSE+=(-f docker/docker-compose.https.yml)
 [ -f "$SCAN_FLAG" ] && COMPOSE+=(-f docker/docker-compose.scan.yml)
 [ -f "$GPU_FLAG" ] && COMPOSE+=(-f docker/docker-compose.gpu.yml)
+[ -f "$DIARIZE_FLAG" ] && COMPOSE+=(-f docker/docker-compose.diarize.yml)
 WEB=http://localhost:5173
 [ -f "$HTTPS_FLAG" ] && WEB=https://localhost:5443
 
@@ -96,6 +101,10 @@ case "${1:-help}" in
       done
       echo >&2; echo "Re-run ./meetwise up after fixing the cause; data is kept." >&2
       exit 1
+    fi
+    if [ -f "$DIARIZE_FLAG" ] && ! grep -qE '^HF_TOKEN=.+' backend/.env 2>/dev/null; then
+      echo "Speaker detection is on, but backend/.env has no HF_TOKEN: the first transcription cannot" >&2
+      echo "download the gated model unless it is already in the whisper-models volume (docker/README.md)." >&2
     fi
     if [ -f "$GPU_FLAG" ]; then
       gpus=$("${COMPOSE[@]}" exec -T worker python -c "import ctranslate2; print(ctranslate2.get_cuda_device_count())" 2>/dev/null || echo 0)
