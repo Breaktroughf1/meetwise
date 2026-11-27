@@ -40,7 +40,7 @@ def _load_pipeline(model: str, token: str | None, offline: bool) -> Any:
         try:
             with warnings.catch_warnings():
                 # Audio is passed in memory, so torchcodec's file decoding is never needed.
-                warnings.filterwarnings("ignore", message=".*torchcodec.*")
+                warnings.filterwarnings("ignore", message=r"(?s).*torchcodec")
                 from pyannote.audio import Pipeline
         except ImportError as exc:
             raise DiarizationUnavailable("pyannote.audio is not installed") from exc
@@ -64,7 +64,10 @@ class PyannoteDiarizer:
 
         pipeline = _load_pipeline(self.model, self.token, self.offline)
         waveform = torch.from_numpy(audio).float().unsqueeze(0)  # (channel, time)
-        output = pipeline({"waveform": waveform, "sample_rate": SAMPLE_RATE})
+        with warnings.catch_warnings():
+            # pyannote's pooling warns on very short speech turns; harmless, and noisy in logs.
+            warnings.filterwarnings("ignore", message=r"(?s).*degrees of freedom")
+            output = pipeline({"waveform": waveform, "sample_rate": SAMPLE_RATE})
         # pyannote 4 returns DiarizeOutput; the exclusive view has one speaker at a time, which is
         # what a transcript line needs. Older pipelines return an Annotation directly.
         annotation = getattr(output, "exclusive_speaker_diarization", output)

@@ -27,7 +27,7 @@ def fetch_pyannote(model: str, token: str | None) -> bool:
     os.environ["PYANNOTE_METRICS_ENABLED"] = "false"
     try:
         with warnings.catch_warnings():  # audio is passed in memory; torchcodec is not needed
-            warnings.filterwarnings("ignore", message=".*torchcodec.*")
+            warnings.filterwarnings("ignore", message=r"(?s).*torchcodec")
             from pyannote.audio import Pipeline
     except ImportError:
         print("FAIL  speaker detection is on but pyannote is not installed:")
