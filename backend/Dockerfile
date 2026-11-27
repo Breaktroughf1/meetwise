@@ -10,10 +10,15 @@ ARG STT_GPU=0
 # build of PyTorch (~1 GB, from PyPI and download.pytorch.org). With STT_GPU=1 as well it uses the
 # CUDA 12.6 build of PyTorch instead (~4 GB), whose CUDA libraries faster-whisper shares.
 ARG STT_DIARIZE=0
-ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
+# Large wheels (CUDA PyTorch ~1 GB) on slow links: longer timeouts and more retries.
+ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never \
+    UV_HTTP_CONNECT_TIMEOUT=60 UV_HTTP_TIMEOUT=600 UV_HTTP_RETRIES=10
 WORKDIR /app
 COPY backend/pyproject.toml backend/uv.lock ./
+# The uv download cache is kept between builds (not in the image), so a failed or repeated build
+# does not download finished packages again.
 RUN --mount=type=secret,id=ca_bundle,required=false \
+    --mount=type=cache,id=meetwise-uv,target=/root/.cache/uv \
     if [ -s /run/secrets/ca_bundle ]; then export PIP_CERT=/run/secrets/ca_bundle SSL_CERT_FILE=/run/secrets/ca_bundle; fi; \
     pip install --no-cache-dir uv==0.11.32 \
  && uv sync --frozen --no-dev --no-install-project $(case "$STT_GPU$STT_DIARIZE" in 11) echo --extra diarization-gpu ;; 10) echo --extra gpu ;; 01) echo --extra diarization ;; esac)
