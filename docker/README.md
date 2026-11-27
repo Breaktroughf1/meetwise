@@ -104,6 +104,9 @@ without `--gpu`.
     is retried on the CPU. `DIARIZATION_DEVICE=cpu` in `backend/.env` keeps it on the CPU.
 
   Check the time with `./meetwise check-stt` on a typical recording.
+- **Slow or dropped downloads:** the build waits up to 10 minutes per file and retries 10 times.
+  Finished downloads are kept in Docker's build cache, so after a failure just run `./meetwise up`
+  again and it resumes with what is missing (`docker builder prune` frees that cache).
 - **One-time model download:** the model (`pyannote/speaker-diarization-community-1`, CC BY 4.0) is
   gated.
   1. Sign in at huggingface.co and accept the model's terms on its page.
