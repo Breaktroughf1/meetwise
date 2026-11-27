@@ -29,6 +29,7 @@ _SAFE_EXTRA = (
     "error_detail",
     "model",
     "device",
+    "speakers",
     "compute_type",
     "prompt_version",
 )

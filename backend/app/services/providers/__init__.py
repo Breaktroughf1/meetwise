@@ -12,10 +12,20 @@ def get_stt_provider(settings: Settings) -> TranscriptionProvider:
     if settings.stt_provider in ("faster-whisper", "whisper"):
         from app.services.providers.faster_whisper import FasterWhisperProvider
 
+        diarizer = None
+        if settings.stt_diarization == "pyannote":
+            from app.services.providers.pyannote_diarizer import PyannoteDiarizer
+
+            diarizer = PyannoteDiarizer(
+                model=settings.diarization_model,
+                token=settings.hf_token.get_secret_value() or None,
+                offline=settings.airgapped,
+            )
         return FasterWhisperProvider(
             model_size_or_path=settings.faster_whisper_model,
             device=settings.faster_whisper_device,
             compute_type=settings.faster_whisper_compute_type,
+            diarizer=diarizer,
         )
     from app.services.providers.fake import FakeTranscriptionProvider
 

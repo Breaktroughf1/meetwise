@@ -4,6 +4,20 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [v1.1.0] — 2026-11-27
+Local speaker detection for offline transcripts.
+
+### Added
+- **Local speaker detection (STT-03)** for faster-whisper: `./meetwise up --diarize` (or
+  `STT_DIARIZATION=pyannote`) labels transcript lines "Speaker 1", "Speaker 2"… with pyannote.audio
+  4.1 on the CPU build of PyTorch; offline after a one-time gated model download (`HF_TOKEN`);
+  telemetry off; falls back to one speaker if detection fails.
+
+### Changed
+- Dependencies: pgvector 0.8.7-pg16, Storage API 1.98.7, ClamAV and postgres:16-alpine digest
+  refreshes; Dependabot now ignores PyAV 19, cuBLAS ≥ 12.5, Postgres ≥ 17 and nginx odd releases.
+- PRD STT-03/STT-04: speaker labels are Speaker 1, 2… (local) or Speaker A, B… (AssemblyAI).
+
 ## [v1.0.0] — 2026-11-26 (production release)
 Milestones M1–M8 of the post-beta roadmap, the offline air-gapped local AI engine, multimedia and
 workflow features, the UI/UX overhaul and a pre-release audit. Runs in Docker (`./meetwise up`,
