@@ -82,3 +82,53 @@ pooled:
 
 - decision and action-item F1 between the two annotators;
 - owner and due-date agreement on the matched items.
+
+## Systems numbers (paper)
+
+Run these on the GPU machine, with the stack up (`./meetwise up --gpu --diarize`) and
+`AIRGAPPED=true`.
+
+### Per-stage time, real-time factor and peak GPU memory
+
+Use one recording each of about 10, 30 and 60 minutes:
+
+```bash
+./meetwise bench meeting-10min.m4a
+./meetwise bench meeting-30min.m4a
+./meetwise bench meeting-60min.m4a
+```
+
+Each run reports:
+- the cold start (models loading) separately;
+- wall time for the decode, transcribe, diarize and analyse stages;
+- the real-time factor for transcription alone and for all speech stages (time ÷ audio length;
+  below 1 is faster than real time);
+- peak GPU memory per stage, plus the idle baseline.
+
+GPU memory is read from `nvidia-smi` for the whole device, so the analyse stage includes Ollama's
+model. Report the machine (GPU, CPU, RAM), the Whisper model and compute type and the LLM: the
+JSON line printed after `BENCH ` includes the models. Run each recording 3 times and report
+mean ± sd; the first run after `up` is slower. Use `--no-llm` to time the speech stages only.
+
+### Air-gap evidence
+
+```bash
+sudo apt-get install -y tcpdump
+./meetwise airgap-capture
+```
+
+While the capture runs, process a meeting end to end: upload, transcription, speaker detection,
+notes, then Ask and search. Press Ctrl-C when the notes are ready.
+
+The capture covers every packet on the MeetWise Docker network, which container traffic leaving
+the machine has to cross. It also samples the host's Ollama process for connections to public
+addresses. It keeps packet headers only (96 bytes each), so no meeting content is stored. The
+output folder `airgap-<time>/` holds `capture.pcap` and `report.txt`. A clean run ends with
+`RESULT: no outbound traffic`.
+
+Limits to state in the paper:
+- The capture shows that nothing left during this run; `AIRGAPPED=true` start-up checks are what
+  prevent it by configuration.
+- DNS lookups made by Docker's built-in resolver happen on the host, outside the bridge.
+- For the strongest claim, also run once with the network cable unplugged and show that
+  processing still completes.
