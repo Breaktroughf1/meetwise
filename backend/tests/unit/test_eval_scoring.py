@@ -293,3 +293,46 @@ def test_a_failed_analysis_is_scored_as_no_notes(tmp_path, monkeypatch) -> None:
     assert [r["failed"] for r in rows] == [1, 1]
     assert rows[0]["action_recall"] == 0.0 and rows[0]["llm_calls"] is None
     assert results["summary"]["full"]["failed"]["mean"] == 1.0
+
+
+def test_speech_first_then_notes_and_failed_transcription_is_skipped(tmp_path, monkeypatch) -> None:
+    """--stt transcribes every meeting first and frees the speech models before the LLM runs;
+    a meeting whose transcription fails is skipped, never scored on its reference transcript."""
+    import shutil
+
+    from app.services.providers.base import ProviderError
+
+    gold = tmp_path / "gold"
+    for mid in ("ok", "broken"):
+        shutil.copytree(eval_run.GOLD / "sprint-planning", gold / mid)
+        meta = json.loads((gold / mid / "meta.json").read_text())
+        meta["audio"] = "meeting.wav"
+        (gold / mid / "meta.json").write_text(json.dumps(meta))
+    reference = (gold / "ok" / "transcript.txt").read_text()
+    calls = []
+
+    async def fake_transcribe(path):
+        calls.append(path.parent.name)
+        if path.parent.name == "broken":
+            raise ProviderError("E-STT-01", "CUDA failed with error out of memory")
+        return reference
+
+    released = []
+    monkeypatch.setattr(eval_run, "transcribe", fake_transcribe)
+    monkeypatch.setattr(eval_run, "release_speech_models", lambda: released.append(len(calls)))
+    out = _run(tmp_path / "runs", gold=gold, stt=True)
+    results = json.loads((out / "results.json").read_text())
+    assert sorted(calls) == ["broken", "ok"] and released == [2]  # all speech first, then free
+    assert set(results["variants"]["full"]) == {"ok"}
+    assert results["variants"]["full"]["ok"][0]["wer"] == 0.0
+    assert "out of memory" in results["stt_failed"]["broken"]
+
+
+def test_release_speech_models_clears_the_caches() -> None:
+    from app.services.providers import faster_whisper as fw
+    from app.services.providers import pyannote_diarizer as pd
+
+    fw._MODELS[("m", "cpu", "int8")] = object()
+    pd._PIPELINES["p"] = object()
+    eval_run.release_speech_models()
+    assert not fw._MODELS and not pd._PIPELINES

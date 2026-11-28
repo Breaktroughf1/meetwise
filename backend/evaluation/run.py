@@ -141,6 +141,42 @@ async def transcribe(audio: Path) -> str:
     return "\n".join(f"{u.speaker or 'Speaker'}: {u.text}" for u in result.utterances)
 
 
+def release_speech_models() -> None:
+    """Free the GPU memory the speech models hold, so the LLM gets the whole GPU next. On an 8 GB
+    card Whisper, the speaker model and a 7B LLM do not fit together."""
+    import gc
+    import sys
+
+    from app.services.providers import faster_whisper as fw
+    from app.services.providers import pyannote_diarizer as pd
+
+    fw._MODELS.clear()
+    pd._PIPELINES.clear()
+    pd._DEVICES.clear()
+    gc.collect()
+    torch = sys.modules.get("torch")
+    if torch is not None and torch.cuda.is_available():
+        torch.cuda.empty_cache()
+
+
+async def transcribe_all(gold: list[dict]) -> tuple[dict[str, str], dict[str, str]]:
+    """Speech first, for every meeting with audio: (transcripts, failures by meeting id). A failed
+    transcription skips that meeting instead of stopping the run."""
+    done, failed = {}, {}
+    for g in gold:
+        audio = g["meta"].get("audio")
+        if not audio:
+            continue
+        try:
+            done[g["id"]] = await transcribe(g["dir"] / audio)
+            print(f"{g['id']}: transcribed")
+        except ProviderError as exc:
+            failed[g["id"]] = str(exc)[:200]
+            print(f"{g['id']}: transcription FAILED ({failed[g['id']]}); meeting skipped")
+    release_speech_models()
+    return done, failed
+
+
 async def similarity_for(embedder, texts: list[str]):
     """Cosine similarity between texts, from one embedding call (docs/14 §4.4 matching)."""
     unique = sorted({t for t in texts if t})
@@ -183,11 +219,15 @@ async def evaluate(args: argparse.Namespace) -> Path:
     review: list[dict] = []
     items: list[dict] = []
     variants: dict[str, dict[str, list[dict]]] = {}
-    for g in load_gold(args.gold):
+    gold = load_gold(args.gold)
+    hypotheses, stt_failed = await transcribe_all(gold) if args.stt else ({}, {})
+    for g in gold:
         text, wer = g["transcript"], None
         audio = g["meta"].get("audio")
         if args.stt and audio:
-            hypothesis = await transcribe(g["dir"] / audio)
+            if g["id"] not in hypotheses:
+                continue  # transcription failed: never fall back to the reference transcript
+            hypothesis = hypotheses[g["id"]]
             wer = word_error_rate(g["transcript"], hypothesis)
             text = hypothesis
         segs = [
@@ -273,7 +313,7 @@ async def evaluate(args: argparse.Namespace) -> Path:
                 f" decision P {full.decisions.precision:.2f},"
                 f" flag P/R {_fmt(full.flags.precision)}/{_fmt(full.flags.recall)}"
             )
-    write_outputs(out, variants, review, items, llm, args)
+    write_outputs(out, variants, review, items, llm, args, stt_failed)
     return out
 
 
@@ -438,7 +478,9 @@ def _cell(st: dict | None) -> str:
     return "-" if not st else f"{st['mean']:.3f} ± {st['sd']:.3f}"
 
 
-def write_outputs(out: Path, variants: dict, review: list, items: list, llm, args) -> None:
+def write_outputs(
+    out: Path, variants: dict, review: list, items: list, llm, args, stt_failed=None
+) -> None:
     summaries = {name: summarise(per) for name, per in variants.items()}
     results = {
         "created_at": datetime.now(UTC).isoformat(),
@@ -455,6 +497,7 @@ def write_outputs(out: Path, variants: dict, review: list, items: list, llm, arg
         "variants": variants,
         "summary": summaries,
         "items": items,
+        "stt_failed": stt_failed or {},
     }
     (out / "results.json").write_text(json.dumps(results, indent=2, default=str), encoding="utf-8")
     with (out / "review.csv").open("w", newline="", encoding="utf-8") as f:
