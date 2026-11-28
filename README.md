@@ -165,6 +165,15 @@ locally: Ollama, faster-whisper and optional pyannote, with no audio or text sen
 cloud providers, process real recordings only with paid API tiers that do not train on content. See
 [docs/15](docs/15-security-privacy-rai.md).
 
+## Citation
+
+If you use MeetWise in research, please cite it. GitHub's **Cite this repository** button (from
+[`CITATION.cff`](CITATION.cff)) gives APA and BibTeX:
+
+> Thaleeparambil, N. R., Biju, A., M P, G., & Breaktroughf1 (2026). *MeetWise: offline,
+> evidence-backed meeting notes* (Version 1.3.1) [Computer software].
+> https://github.com/Breaktroughf1/meetwise
+
 ## Licence
 
 Copyright (C) 2026 [Breaktroughf1](https://github.com/Breaktroughf1) and the MeetWise contributors
