@@ -54,3 +54,7 @@ eval/runs/
 
 # AMI import for the evaluation (reproducible from the AMI zip; CC BY 4.0)
 eval/gold-ami*/
+eval/*.zip
+eval/runs-paper/
+eval/bench/
+eval/paper*/
