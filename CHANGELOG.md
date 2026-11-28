@@ -4,14 +4,26 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [v1.2.0] — 2026-11-28
+GPU speaker detection, sturdier model setup, and the roadmap closed out.
+
 ### Added
 - **GPU speaker detection (STT-03):** with `./meetwise up --gpu --diarize`, pyannote runs on the GPU
   (CUDA 12.6 build of PyTorch, shared with faster-whisper). It falls back to the CPU if the GPU
   can't be used or runs out of memory. `DIARIZATION_DEVICE=auto|cpu|cuda`.
 - `./meetwise fetch-models`: one-time download of the speech and speaker models.
 
+### Changed
+- The image build keeps uv's download cache between builds and retries slow downloads (10 retries,
+  10-minute timeout), so a dropped large download resumes instead of starting over.
+- CI also runs the password-reset and two-step verification browser tests.
+- Every engineering item of roadmap milestones M1–M8 is built and tested; the remaining items are
+  owner tasks (cloud accounts, interviews, gold-set annotation, pilot, go/no-go).
+
 ### Fixed
 - Hide the torchcodec and degrees-of-freedom library warnings in worker logs; onnxruntime telemetry off.
+- Model-load failures log a short reason (`error_detail`), so a missing GPU or model says why.
+- The two-step verification browser test registers with a name (S-01).
 
 ## [v1.1.0] — 2026-11-27
 Local speaker detection for offline transcripts.
