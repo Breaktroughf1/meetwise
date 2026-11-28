@@ -1,0 +1,38 @@
+cff-version: 1.2.0
+message: "If you use MeetWise in your research, please cite it using these metadata."
+title: "MeetWise: offline, evidence-backed meeting notes"
+type: software
+authors:
+  - given-names: Noeal Rajeev
+    family-names: Thaleeparambil
+    orcid: "https://orcid.org/0009-0005-8170-1419"
+    affiliation: "Department of Computer Science and Engineering, Christ (Deemed to be University), Bengaluru, India"
+  - given-names: Abiya
+    family-names: Biju
+    affiliation: "Department of Computer Science and Engineering, Christ (Deemed to be University), Bengaluru, India"
+  - given-names: Gayathri
+    family-names: M P
+    affiliation: "Department of Computer Science and Engineering, Christ (Deemed to be University), Bengaluru, India"
+  - name: Breaktroughf1
+    website: "https://github.com/Breaktroughf1"
+abstract: >-
+  MeetWise turns meeting recordings and transcripts into notes (overview, decisions, action items
+  with owner, due date and status, and open questions) in which every decision and action item is
+  linked to a verified quote from the transcript. Owners and due dates the meeting did not state
+  are left empty and flagged for review instead of being invented. Transcription (faster-whisper),
+  speaker detection (pyannote.audio), note generation (a local LLM through Ollama) and semantic
+  search run fully offline on the user's own hardware.
+keywords:
+  - meeting summarization
+  - speech recognition
+  - speaker diarization
+  - large language models
+  - hallucination mitigation
+  - evidence grounding
+  - offline AI
+  - privacy
+license: AGPL-3.0-only
+repository-code: "https://github.com/Breaktroughf1/meetwise"
+url: "https://github.com/Breaktroughf1/meetwise"
+version: 1.3.1
+date-released: "2026-11-28"
