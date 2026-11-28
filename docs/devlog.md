@@ -114,3 +114,4 @@ One line per working session: `- YYYY-MM-DD — Done: … | Next: … | Blocked:
 - 2026-11-28 · CI: backend job installs the gpu + diarization extras explicitly (--all-extras clashes with the diarization-gpu conflict). First CI run since the repo went public: 7/8 jobs green incl. e2e and ZAP.
 - 2026-11-28 · Release v1.3.1: Dependabot Storage API 1.98.9 + reportlab 5.1.1 (cherry-picked, tested), CI extras fix; backend 529 (load test incl.), full-flow 30, test-kit, auth, mfa, a11y 0, verify 16/16.
 - 2026-11-28 · CITATION.cff (software citation v1.3.1; authors Thaleeparambil, Biju, M P + Breaktroughf1; ORCID for N. R. Thaleeparambil; validated with cffconvert) and README Citation section; paper to be added as preferred-citation once it has a DOI.
+- 2026-11-28 · CONTRIBUTORS: full names; Noeal Rajeev Thaleeparambil credited as founder of Breaktroughf1.
