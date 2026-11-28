@@ -18,6 +18,8 @@ from evaluation.scoring import (
 def test_wer() -> None:
     assert word_error_rate("Hello, world!", "hello world") == 0.0
     assert word_error_rate("the cat sat", "the cat") == 1 / 3  # one deletion
+    # Filled pauses are not words the recogniser is scored on.
+    assert word_error_rate("Um, the cat uh sat. Mm-hmm.", "the cat sat") == 0.0
     assert word_error_rate("the cat sat", "a cat sat down") == 2 / 3  # substitution + insertion
     assert word_error_rate("", "") == 0.0
 
@@ -244,5 +246,17 @@ def test_paper_tables_from_runs_bench_and_capture(tmp_path) -> None:
     assert "| 60 |" in text and "| 85 |" in text
     assert "| 10.0 | 2 |" in text and "| 30.0 | 1 |" in text  # two runs of the 10-min file
     assert "| Packets with an internet endpoint | 0 |" in text
+    assert "## Speech recognition" not in text  # the fake run has no WER
+    results = json.loads((out / "results.json").read_text())
+    results["summary"]["full"]["wer"] = {
+        "mean": 0.182,
+        "sd": 0.021,
+        "min": 0.15,
+        "max": 0.2,
+        "n": 3,
+    }
+    (out / "results.json").write_text(json.dumps(results))
+    text = tables.build({"ami-asr": out}, [], None, tmp_path / "paper2")
+    assert "## Speech recognition" in text and "| ami-asr | 1 | 0.182 ± 0.021 |" in text
     tex = (tmp_path / "paper" / "paper_tables.tex").read_text()
     assert r"\toprule" in tex and r"$\pm$" in tex and "tab:main-ami" in tex

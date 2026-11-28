@@ -11,8 +11,9 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
   agreement (`python -m evaluation.agreement`).
 - `python -m evaluation.ami`: imports 140 AMI meetings (CC BY 4.0) as reference meetings, with role
   owners, for reproducible public results; `eval/PAPER.md` lists the submission's experiments.
-- `scripts/paper_eval.sh`: runs every automatic part of the paper's evaluation (AMI test split,
-  own gold set, benchmark) and builds the tables; `./meetwise eval <module>` runs the harness in the
+- `scripts/paper.sh`: one script that prepares (checks, models, AMI data and audio), runs (Baseline
+  A vs full system, threshold sweep, WER on AMI audio) and records (benchmark under packet
+  capture) everything automatic for the paper, then builds the tables; `./meetwise eval <module>` runs the harness in the
   API image; `python -m evaluation.tables` writes the tables as Markdown and LaTeX.
 - `./meetwise bench <file>`: per-stage time, real-time factor and peak GPU memory.
 - `./meetwise airgap-capture`: packet capture on the MeetWise network plus Ollama connection

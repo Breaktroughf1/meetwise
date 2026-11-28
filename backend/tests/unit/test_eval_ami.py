@@ -86,3 +86,15 @@ def test_transcript_parses_for_the_pipeline(tmp_path) -> None:
         (3000, "Industrial Designer"),
         (75000, "Project Manager"),
     ]
+
+
+def test_audio_picks_and_urls() -> None:
+    from evaluation import ami_audio
+
+    xml = b"""<nite:root xmlns:nite="http://nite.sourceforge.net/">
+    <meeting observation="A" duration="650.5"/><meeting observation="B" duration="1806"/>
+    <meeting observation="C" duration="3614.2"/><meeting observation="D" duration="900"/>
+    <meeting observation="E" duration="bad"/></nite:root>"""
+    assert ami_audio.picks(xml, [10, 30, 60]) == ["A", "B", "C"]
+    assert ami_audio.picks(xml, [10, 10]) == ["A", "D"]  # never the same meeting twice
+    assert ami_audio.audio_url("ES2010a").endswith("/ES2010a/audio/ES2010a.Mix-Headset.wav")

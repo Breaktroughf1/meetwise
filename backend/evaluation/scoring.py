@@ -34,9 +34,18 @@ def overlap(a: str, b: str) -> float:
     return 2 * len(ta & tb) / (len(ta) + len(tb))
 
 
+# Filled pauses are dropped from both sides before WER, as Whisper's English normaliser does:
+# corpora such as AMI transcribe every "um", most recognisers leave them out.
+FILLERS = {"um", "uh", "hmm", "mm", "mhm", "mmhmm", "uhhuh", "er", "erm", "ah"}
+
+
+def _wer_words(text: str) -> list[str]:
+    return [w for w in normalise(text).replace("-", "").split() if w not in FILLERS]
+
+
 def word_error_rate(reference: str, hypothesis: str) -> float:
-    """WER = (S + D + I) / N on normalised words (Levenshtein over words)."""
-    ref, hyp = normalise(reference).split(), normalise(hypothesis).split()
+    """WER = (S + D + I) / N on normalised words without filled pauses (Levenshtein over words)."""
+    ref, hyp = _wer_words(reference), _wer_words(hypothesis)
     if not ref:
         return 0.0 if not hyp else 1.0
     prev = list(range(len(hyp) + 1))

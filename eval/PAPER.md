@@ -21,31 +21,27 @@ Report that tag and the prompt version (`analysis-v1.2`).
 
 ## 2. Run order
 
-### One command for the automatic parts
+### One script: prepare, run and record
 
-On the GPU machine, with `./meetwise up --gpu --diarize`, `AIRGAPPED=true` and Ollama serving
-`qwen2.5:7b-instruct-q4_K_M`, put the 10, 30 and 60-minute recordings in `eval/bench/`, then:
+On the GPU machine, with Ollama installed and running and `AIRGAPPED=true` in `backend/.env`:
 
 ```bash
-scripts/paper_eval.sh
+scripts/paper.sh --check    # is this machine ready? (GPU, Ollama models, tcpdump, AMI zip, disk)
+scripts/paper.sh            # everything automatic, about 5 hours on an 8 GB GPU
 ```
 
-It runs, in order:
-1. downloads and imports the 20-meeting AMI test split;
-2. Baseline A vs full system with the threshold sweep, 3 runs, on AMI and on the own gold set
-   (WER too where meetings have audio);
-3. the systems benchmark, 3 runs per recording;
-4. writes `eval/paper/paper_tables.md` and `paper_tables.tex`.
+It finds the AMI zip in `~/Downloads` and asks for sudo once, for the packet capture. Then it:
+1. starts MeetWise with the GPU and speaker detection;
+2. imports the AMI test split and downloads its audio, plus AMI meetings of about 10, 30 and 60
+   minutes;
+3. runs Baseline A vs full system with the threshold sweep, 3 runs, on AMI and on the own set;
+4. measures WER on the AMI audio, end to end;
+5. runs the systems benchmark and an analysis run under packet capture;
+6. writes `eval/paper/paper_tables.md` and `paper_tables.tex`, with a log.
 
-`--full-ami` uses all 140 AMI meetings, for more action items and owners. Rough time on an 8 GB
-GPU:
-- the AMI test split: about 2 hours;
-- the own set: about 1 hour;
-- the benchmark: about 1 hour;
-- all 140 AMI meetings: about 14 hours.
-
-Then the people's part: human judgements, the second annotator and the air-gap capture. The
-script prints the steps and the command that rebuilds the tables with them.
+`--full-ami` covers all 140 AMI meetings, for owner accuracy with more items. The script ends by
+listing the steps only people can do, and `bash eval/paper/rebuild-tables.sh` adds their
+judgements to the tables.
 
 ### Step by step
 
