@@ -82,6 +82,10 @@ With `STT_PROVIDER=faster-whisper` the worker transcribes recordings itself, wit
 
   `large-v3-turbo` with `int8_float16` uses about 1.2 GB of VRAM, so it fits next to Ollama's
   `qwen2.5:7b` (about 5 GB) on an 8 GB card.
+- **Expected log line:** `[W:onnxruntime …] Failed to persist telemetry device ID; using an in-memory
+  identifier`. This is harmless and intended. The worker's filesystem is read-only, so onnxruntime
+  (used by faster-whisper's voice filter) cannot save a device ID or its telemetry database. Its
+  telemetry events are switched off, and with no writable folder nothing is kept between restarts.
 - **Check what happened:** `./meetwise logs worker`. A failed load is logged as
   "failed to load faster-whisper model" with the reason; the meeting shows E-STT-01.
 
