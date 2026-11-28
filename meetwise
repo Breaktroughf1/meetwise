@@ -152,16 +152,15 @@ case "${1:-help}" in
     "${COMPOSE[@]}" exec -T worker python -m scripts.bench "$@" < "$file"
     ;;
   eval)
-    # Paper evaluation in the API image, with eval/ mounted at /eval (the harness's default gold
-    # and runs folders), backend/.env for settings and the host's Ollama on localhost.
-    [ $# -ge 2 ] || { echo "usage: ./meetwise eval run|ami|human|agreement|tables [args]" >&2; exit 1; }
+    # Paper evaluation inside the worker service: exactly the stack's settings, network, GPU and
+    # model cache. eval/ is mounted at /eval (the harness's default gold and runs folders). The
+    # worker's user writes there with open permissions, so the files stay editable by you.
+    [ $# -ge 2 ] || { echo "usage: ./meetwise eval run|ami|ami_audio|human|agreement|tables [args]" >&2; exit 1; }
     module=$2; shift 2
-    gpu_args=(); [ -f "$GPU_FLAG" ] && gpu_args=(--gpus all)
-    docker run --rm --network host --user "$(id -u):$(id -g)" "${gpu_args[@]}" \
-      -e OLLAMA_BASE_URL="${OLLAMA_URL:-http://localhost:11434}" -e HF_HOME=/models \
-      -v "$(pwd)/backend/.env:/app/.env:ro" -v meetwise_whisper-models:/models \
+    mkdir -p eval && chmod -R a+rwX eval 2>/dev/null || true
+    "${COMPOSE[@]}" run --rm --no-deps -T \
       -v "$(pwd)/backend/evaluation:/app/evaluation:ro" -v "$(pwd)/eval:/eval" \
-      -w /app meetwise-api:local python -m "evaluation.$module" "$@"
+      --entrypoint sh worker -c 'umask 0000; exec python -m "evaluation.$0" "$@"' "$module" "$@"
     ;;
   airgap-capture)
     shift; exec sudo scripts/airgap_capture.sh "$@"
