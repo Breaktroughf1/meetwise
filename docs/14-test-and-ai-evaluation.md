@@ -102,7 +102,45 @@ TP = extracted item that matches a reference item; FP = extracted item with no m
 
 - Candidate matches are found automatically (embedding cosine ≥ 0.80 or token overlap ≥ 0.6), then **confirmed by a human** in a review sheet. Each reference item matches at most one extracted item.
 - The faithfulness audit is a human check of every extracted item's evidence against the transcript.
-- Fixed settings per run: model, prompt version, temperature 0.2. Each meeting runs 3 times; report the mean and min–max.
+- Fixed settings per run: model, prompt version, temperature 0.2. Each meeting runs 3 times; report the mean ± sd (and min–max).
+
+**4.6 Paper experiments (EVAL; added 2026-11-28 for the journal submission)**
+
+- **Data:**
+  - **The project's own gold set** (§4.2): 12 meetings at minimum, 30 if possible, with audio
+    for WER.
+  - **AMI Meeting Corpus** (CC BY 4.0), for public reproducibility: imported with
+    `python -m evaluation.ami`. 140 meetings carry decisions and actions from the AMI abstractive
+    summaries, with owners taken from speaker roles (Project Manager, Industrial Designer, User
+    Interface Designer, Marketing Expert). AMI has no due dates, so those meetings test correct
+    `null`.
+  - **A second annotator** labels at least 4 own meetings; `python -m evaluation.agreement`
+    reports agreement.
+- **Comparison (the main table):** Baseline A (no verification) and the full system, 3 runs per
+  meeting. Both score the same model output (a paired design): Baseline A keeps the model's
+  owners and computed dates and flags nothing; the full system applies the evidence, owner and
+  date checks. Report mean ± sd for:
+  - decision and action-item precision, recall and F1;
+  - owner and date accuracy;
+  - flag precision and flag recall;
+  - review load;
+  - unflagged precision;
+  - human-judged faithfulness: unfaithful items, and unfaithful items shown without a flag
+    (`python -m evaluation.human`).
+
+  An item is wrong when it matches no reference item, or when it is an action item whose owner
+  or date is wrong. Verification flags items and never removes them, so F1 is the same in both
+  columns; the effect shows in the flag, owner, date and faithfulness metrics.
+- **Threshold sensitivity:** the same outputs re-checked at evidence thresholds 60, 65 … 95, to
+  justify 85. Report flag precision, flag recall, review load and unflagged precision for each.
+- **Systems** (`./meetwise bench`, 10, 30 and 60-minute recordings, 3 runs each):
+  - per-stage wall time (decode, transcription, speaker detection, notes);
+  - real-time factor;
+  - peak GPU memory;
+  - cold start;
+  - the hardware.
+- **Air-gap evidence:** `./meetwise airgap-capture` during a full run with `AIRGAPPED=true`,
+  expected to report no internet endpoints; plus one run with the network unplugged.
 
 **4.5 Results report template (DL-07)**
 

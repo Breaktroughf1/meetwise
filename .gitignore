@@ -51,3 +51,6 @@ docker/.diarize-enabled
 
 # AI evaluation outputs (eval/README.md)
 eval/runs/
+
+# AMI import for the evaluation (reproducible from the AMI zip; CC BY 4.0)
+eval/gold-ami*/

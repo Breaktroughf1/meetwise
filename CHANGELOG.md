@@ -9,6 +9,8 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
   same model output; evidence threshold sweep (60-95); flag precision/recall, review load and
   unflagged precision; a `human_faithful` column with `python -m evaluation.human`; inter-annotator
   agreement (`python -m evaluation.agreement`).
+- `python -m evaluation.ami`: imports 140 AMI meetings (CC BY 4.0) as reference meetings, with role
+  owners, for reproducible public results; `eval/PAPER.md` lists the submission's experiments.
 - `./meetwise bench <file>`: per-stage time, real-time factor and peak GPU memory.
 - `./meetwise airgap-capture`: packet capture on the MeetWise network plus Ollama connection
   sampling; reports any internet endpoint (headers only).
