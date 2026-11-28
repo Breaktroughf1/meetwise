@@ -13,6 +13,33 @@ folder per meeting:
 voices must have every speaker's consent, and must not be committed if they contain personal
 matters; keep them outside the repository and point `audio` at a local copy.
 
+## Public data: AMI Meeting Corpus
+
+For a reproducible public part of the gold set, import AMI meetings (CC BY 4.0):
+
+1. Download the manual annotations `ami_public_manual_1.6.2.zip` (about 23 MB) from
+   https://groups.inf.ed.ac.uk/ami/download/.
+2. Import them:
+
+   ```bash
+   cd backend
+   uv run python -m evaluation.ami ~/Downloads/ami_public_manual_1.6.2.zip --out ../eval/gold-ami
+   uv run python -m evaluation.run --gold ../eval/gold-ami --runs 3
+   ```
+
+This writes 140 meetings in this folder's format:
+- **Transcript:** the hand-corrected words, merged by time and labelled with each speaker's
+  scenario role.
+- **Reference notes:** the decisions and actions from the AMI abstractive summary. The owner is the
+  role an action starts with ("The project manager will …"); actions with a group or two roles as
+  owner have none. AMI has no due dates, so all are null.
+
+Other options:
+- `--meetings ES2008a,TS3003c` or `--limit 20` import a subset.
+- `--audio-dir` points `audio` at the AMI headset mixes (`<id>.Mix-Headset.wav`) for WER.
+
+The import is git-ignored (`eval/gold-ami*/`). Cite Carletta et al. (2005) when you use it.
+
 ## Run
 
 ```bash
