@@ -25,6 +25,7 @@ const ok = (m) => console.log('PASS ' + m);
   const errors = []; p.on('console', (m) => { if (m.type() === 'error' && !/40[13]|Failed to load/.test(m.text())) errors.push(m.text()); });
   const email = `mfa-${Date.now()}@example.test`; const password = 'mfa-test-password-1';
   await p.goto(`${WEB}/register`);
+  await p.getByLabel('Your name').fill('Mira Fernandes');
   await p.getByLabel('Email').fill(email);
   await p.getByLabel('Password', { exact: true }).fill(password);
   await p.getByLabel('Confirm password').fill(password);
@@ -45,7 +46,7 @@ const ok = (m) => console.log('PASS ' + m);
   await p.getByText(/Two-step verification is on/).waitFor(); ok('enrolled with QR/secret + TOTP code');
 
   await p.getByRole('button', { name: 'Sign out' }).click();
-  await p.getByLabel('Email').fill(email); await p.getByLabel('Password').fill(password);
+  await p.getByLabel('Email', { exact: true }).fill(email); await p.getByLabel('Password', { exact: true }).fill(password);
   await p.getByRole('button', { name: 'Sign in' }).click();
   await p.getByRole('heading', { name: 'Two-step verification' }).waitFor(); ok('password alone stops at the code step');
 
@@ -69,7 +70,7 @@ const ok = (m) => console.log('PASS ' + m);
   await p.getByRole('button', { name: 'Turn off two-step verification' }).click();
   await p.getByText('Two-step verification is off.').waitFor();
   await p.getByRole('button', { name: 'Sign out' }).click();
-  await p.getByLabel('Email').fill(email); await p.getByLabel('Password').fill(password);
+  await p.getByLabel('Email', { exact: true }).fill(email); await p.getByLabel('Password', { exact: true }).fill(password);
   await p.getByRole('button', { name: 'Sign in' }).click();
   await p.getByRole('heading', { name: 'Dashboard' }).waitFor(); ok('turned off: password alone signs in again');
   console.log(errors.length ? 'CONSOLE ERRORS:\n' + errors.join('\n') : 'no console errors');
