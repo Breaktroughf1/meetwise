@@ -15,7 +15,16 @@ MeetWise is open source under AGPL-3.0.
 - "Source code (AGPL-3.0)" link on the sign-in pages, public pages and Settings (AGPL section 13);
   `VITE_SOURCE_URL` points it at a fork.
 
+- `CONTRIBUTORS.md`; copyright held by Breaktroughf1 and the contributors.
+
+### Fixed
+- Media playback reads only the requested byte range from storage (2 MB chunks) instead of the whole
+  recording; whole-file responses are streamed.
+- The sign-up trigger caps the profile name (80) and notice version (32); CHECK constraints enforce it.
+- "Assigned to me" ignores a first name shared with another participant of the meeting.
+
 ### Changed
+- FSD: Templates screen (S-14), shared interface text, S-05 *More actions*, S-08 matching rule.
 - README: install from `main`, hardware requirements, licence and contributing sections; privacy text
   reflects the local-first default.
 - `license = "AGPL-3.0-only"` in `backend/pyproject.toml` and `frontend/package.json`.
