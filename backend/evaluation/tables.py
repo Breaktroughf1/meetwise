@@ -213,6 +213,19 @@ def build(runs: dict[str, Path], bench_files: list[Path], airgap: Path | None, o
             cap2 = f"Evidence threshold sensitivity on {label} (app default 85)."
             md += [f"## Threshold sweep: {label}", "", cap2, "", markdown(sweep_table(run)), ""]
             tex.append(latex(sweep_table(run), cap2, f"tab:sweep-{label}"))
+    wer_rows = [["Data", "Meetings", "WER"]]
+    for label, path in runs.items():
+        res = json.loads((path / "results.json").read_text(encoding="utf-8"))
+        st = res["summary"].get("full", {}).get("wer")
+        if st:
+            wer_rows.append([label, str(len(res["variants"]["full"])), _pm(st)])
+    if len(wer_rows) > 1:
+        cap_w = (
+            "Speech recognition: word error rate after normalisation (lowercase, no punctuation,"
+            " filled pauses removed)."
+        )
+        md += ["## Speech recognition", "", cap_w, "", markdown(wer_rows), ""]
+        tex.append(latex(wer_rows, cap_w, "tab:wer"))
     bench = parse_bench([p.read_text(encoding="utf-8") for p in bench_files])
     if bench:
         b0 = bench[0]

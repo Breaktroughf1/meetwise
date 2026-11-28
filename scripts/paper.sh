@@ -1,0 +1,199 @@
+#!/usr/bin/env bash
+# MeetWise paper: prepare, run and record everything a script can do for the paper, in one go.
+#
+#   scripts/paper.sh                      # default: AMI test split (20 meetings), 3 runs each
+#   scripts/paper.sh --check              # only check that this machine is ready
+#   scripts/paper.sh --full-ami           # all 140 AMI meetings (about 14 hours more)
+#   scripts/paper.sh --zip ~/Downloads/ami_public_manual_1.6.2.zip --runs 3 --no-audio
+#
+# What it does:
+#   1. Checks Docker, the NVIDIA GPU, tcpdump, sudo, AIRGAPPED=true, Ollama and its two models,
+#      disk space, and the AMI annotations zip (found in ~/Downloads).
+#   2. Starts MeetWise with the GPU and speaker detection; makes sure the models are downloaded.
+#   3. Imports the AMI test split; downloads its audio (WER) and three AMI meetings of about 10, 30
+#      and 60 minutes (systems table). The internet is needed only up to here.
+#   4. Baseline A vs full system, with the evidence-threshold sweep 60-95, on AMI reference
+#      transcripts and on the own gold set (eval/gold), --runs times each.
+#   5. Speech recognition end to end on the AMI audio: WER, plus the comparison on ASR transcripts.
+#   6. Under packet capture: the systems benchmark (every recording in eval/bench, --runs times)
+#      and an analysis run; the capture report says whether anything left the machine.
+#   7. Writes eval/paper/paper_tables.md and paper_tables.tex, and prints what people must do next
+#      (human faithfulness judgements, the second annotator, one run with the network unplugged).
+#
+# Everything is logged to eval/paper/paper-run-<time>.log. The script never prints meeting text.
+# Data: AMI Meeting Corpus, CC BY 4.0 (cite Carletta et al. 2005).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+RUNS=3 SPLIT="test" AUDIO=1 CHECK_ONLY=0 ZIP_SRC=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --runs) RUNS=$2; shift ;;
+    --zip) ZIP_SRC=$2; shift ;;
+    --full-ami) SPLIT="all" ;;
+    --no-audio) AUDIO=0 ;;
+    --check) CHECK_ONLY=1 ;;
+    -h|--help) sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "unknown option: $1 (see --help)" >&2; exit 2 ;;
+  esac
+  shift
+done
+
+MODEL=qwen2.5:7b-instruct-q4_K_M
+EMBED=nomic-embed-text
+OLLAMA=${OLLAMA_URL:-http://localhost:11434}
+ZIP=eval/ami_public_manual_1.6.2.zip
+OUT=eval/runs-paper
+PAPER=eval/paper
+STAMP=$(date -u +%Y%m%dT%H%M%SZ)
+mkdir -p "$OUT" "$PAPER" eval/bench eval/ami-audio
+LOG="$PAPER/paper-run-$STAMP.log"
+exec > >(tee -a "$LOG") 2>&1
+
+step() { echo; echo "== [$(date +%H:%M:%S)] $*"; }
+fail() { echo "STOP: $*" >&2; exit 1; }
+latest() { find "$1" -mindepth 1 -maxdepth 1 -type d | sort | tail -1; }
+download() {  # url file: resumable, skips files already complete
+  [ -s "$2" ] && return 0
+  curl -fL --retry 3 -C - -o "$2.part" "$1" && mv "$2.part" "$2"
+}
+has_model() { curl -fsS "$OLLAMA/api/tags" | grep -q "\"name\":\"$1"; }
+
+# ---------------------------------------------------------------------------------------------
+step "1/7 Checks"
+[ "$(id -u)" != 0 ] || fail "run as your normal user (the script asks for sudo when it needs it)"
+command -v docker >/dev/null || fail "Docker is not installed"
+command -v curl >/dev/null || fail "curl is not installed"
+if command -v nvidia-smi >/dev/null && nvidia-smi -L >/dev/null 2>&1; then
+  echo "GPU: $(nvidia-smi --query-gpu=name,memory.total --format=csv,noheader | head -1)"
+else
+  fail "no NVIDIA GPU visible (nvidia-smi); the paper's systems numbers need the GPU"
+fi
+grep -qE '^AIRGAPPED=true' backend/.env 2>/dev/null || fail "set AIRGAPPED=true in backend/.env"
+if ! command -v tcpdump >/dev/null; then
+  echo "Installing tcpdump (packet capture for the air-gap evidence)..."
+  sudo apt-get install -y tcpdump
+fi
+command -v ss >/dev/null || fail "ss (iproute2) is missing"
+echo "sudo is needed for the packet capture:"
+sudo -v
+( while kill -0 $$ 2>/dev/null; do sudo -n true; sleep 50; done ) 2>/dev/null &
+
+curl -fsS "$OLLAMA/api/tags" >/dev/null || fail "Ollama is not answering at $OLLAMA (start it: ollama serve)"
+for m in "$MODEL" "$EMBED"; do
+  if ! has_model "$m"; then
+    echo "Pulling $m into Ollama..."
+    if command -v ollama >/dev/null; then ollama pull "$m"
+    else curl -fsS "$OLLAMA/api/pull" -d "{\"name\":\"$m\"}" >/dev/null; fi
+    has_model "$m" || fail "could not pull $m"
+  fi
+done
+echo "Ollama: $MODEL and $EMBED present"
+
+if [ -z "$ZIP_SRC" ]; then
+  for c in "$HOME/Downloads/ami_public_manual_1.6.2.zip" "$HOME"/Downloads/ami_public_manual*.zip; do
+    [ -s "$c" ] && { ZIP_SRC=$c; break; }
+  done
+fi
+if [ -n "$ZIP_SRC" ]; then
+  [ -s "$ZIP_SRC" ] || fail "AMI zip not found: $ZIP_SRC"
+  cp -u "$ZIP_SRC" "$ZIP"
+  echo "AMI annotations: $ZIP_SRC"
+elif [ ! -s "$ZIP" ]; then
+  echo "AMI zip not in ~/Downloads; downloading it..."
+  download https://groups.inf.ed.ac.uk/ami/AMICorpusAnnotations/ami_public_manual_1.6.2.zip "$ZIP"
+fi
+
+free_gb=$(df -Pk . | awk 'NR==2 {print int($4/1048576)}')
+need_gb=$([ "$AUDIO" = 1 ] && echo 4 || echo 2)
+[ "$free_gb" -ge "$need_gb" ] || fail "need about ${need_gb} GB free disk, have ${free_gb} GB"
+echo "Disk: ${free_gb} GB free"
+own=$(find eval/gold -mindepth 1 -maxdepth 1 -type d | wc -l)
+echo "Own gold set: $own meetings in eval/gold (the paper needs at least 12)"
+if [ "$CHECK_ONLY" = 1 ]; then echo; echo "Ready."; exit 0; fi
+
+# ---------------------------------------------------------------------------------------------
+step "2/7 Start MeetWise (GPU, speaker detection) and the local models"
+./meetwise up --gpu --diarize
+./meetwise fetch-models
+
+# ---------------------------------------------------------------------------------------------
+step "3/7 AMI data (last step that uses the internet)"
+./meetwise eval ami "/$ZIP" --split "$SPLIT" --out /eval/gold-ami
+if [ "$AUDIO" = 1 ]; then
+  ids=$(find eval/gold-ami -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort)
+  n=$(echo "$ids" | wc -w); i=0
+  for id in $ids; do
+    i=$((i + 1)); echo "audio $i/$n: $id"
+    download "$(./meetwise eval ami_audio url "$id")" "eval/ami-audio/$id.Mix-Headset.wav"
+  done
+  ./meetwise eval ami "/$ZIP" --split "$SPLIT" --out /eval/gold-ami-asr --audio-dir /eval/ami-audio
+  for id in $(./meetwise eval ami_audio picks "/$ZIP" --minutes 10,30,60); do
+    echo "benchmark recording: $id"
+    download "$(./meetwise eval ami_audio url "$id")" "eval/bench/AMI-$id.wav"
+  done
+fi
+
+# ---------------------------------------------------------------------------------------------
+step "4/7 Baseline A vs full system, threshold sweep ($RUNS runs per meeting)"
+docker restart meetwise-worker-1 >/dev/null  # free the worker's GPU memory for the runs
+./meetwise eval run --runs "$RUNS" --gold /eval/gold-ami --out "/$OUT/ami"
+./meetwise eval run --runs "$RUNS" --stt --out "/$OUT/own"
+
+if [ "$AUDIO" = 1 ]; then
+  step "5/7 Speech recognition end to end on AMI audio (WER)"
+  ./meetwise eval run --runs 1 --stt --gold /eval/gold-ami-asr --out "/$OUT/ami-asr"
+else
+  step "5/7 Speech recognition on AMI audio: skipped (--no-audio)"
+fi
+
+# ---------------------------------------------------------------------------------------------
+step "6/7 Systems benchmark under packet capture"
+docker restart meetwise-worker-1 >/dev/null
+sleep 10
+stopfile="$PWD/$PAPER/.capture-stop"; rm -f "$stopfile"
+sudo AIRGAP_OUT="$PWD/$PAPER/airgap" scripts/airgap_capture.sh --until "$stopfile" &
+capture_pid=$!
+sleep 5
+: >"$OUT/bench.txt"
+shopt -s nullglob
+recordings=(eval/bench/*.{m4a,mp3,wav,mp4,webm,mov,mkv})
+[ ${#recordings[@]} -gt 0 ] || echo "No recordings in eval/bench/: the systems table will be empty."
+for f in "${recordings[@]}"; do
+  for r in $(seq 1 "$RUNS"); do
+    echo "-- $(basename "$f") run $r"
+    ./meetwise bench "$f" | tee -a "$OUT/bench.txt"
+  done
+done
+./meetwise check-ai >/dev/null || echo "(check-ai reported a problem; see the log above)"
+touch "$stopfile"
+capture_status=0
+wait "$capture_pid" || capture_status=$?
+
+# ---------------------------------------------------------------------------------------------
+step "7/7 Tables"
+cmd=(./meetwise eval tables --run "ami=/$(latest "$OUT/ami")" --run "own=/$(latest "$OUT/own")")
+[ -d "$OUT/ami-asr" ] && cmd+=(--run "ami-asr=/$(latest "$OUT/ami-asr")")
+[ -s "$OUT/bench.txt" ] && cmd+=(--bench "/$OUT/bench.txt")
+[ -s "$PAPER/airgap/report.txt" ] && cmd+=(--airgap "/$PAPER/airgap/report.txt")
+cmd+=(--out "/$PAPER")
+"${cmd[@]}" >/dev/null
+printf '%q ' "${cmd[@]}" >"$PAPER/rebuild-tables.sh"; echo >>"$PAPER/rebuild-tables.sh"
+
+cat <<EOF
+
+Done. Results:
+  Tables:         $PAPER/paper_tables.md and $PAPER/paper_tables.tex
+  Runs:           $OUT/ (results.json, report.md, review.csv per run)
+  Systems:        $OUT/bench.txt
+  Air-gap:        $PAPER/airgap/report.txt ($( [ "$capture_status" = 0 ] && echo "no outbound traffic" || echo "OUTBOUND TRAFFIC FOUND: read the report" ))
+  Log:            $LOG
+
+Still to do by people (the paper needs these; a script must not invent them):
+  1. Annotators fill human_faithful (yes/no) and human_confirm in each run's review.csv:
+$(for d in ami own ami-asr; do [ -d "$OUT/$d" ] && echo "       $(latest "$OUT/$d")/review.csv"; done)
+  2. Own gold set: $own of at least 12 meetings. Record with consent, annotate, and have a second
+     annotator write notes.annotator2.json for at least 4; then: ./meetwise eval agreement
+  3. One run with the network cable unplugged (process a meeting; it must still finish).
+  4. Rebuild the tables with the human judgements: bash $PAPER/rebuild-tables.sh
+EOF

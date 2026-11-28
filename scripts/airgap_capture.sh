@@ -5,6 +5,7 @@
 #
 #   sudo scripts/airgap_capture.sh            # stop with Ctrl-C after the meeting is processed
 #   sudo scripts/airgap_capture.sh 900        # or stop after 900 seconds
+#   sudo AIRGAP_OUT=eval/paper/airgap scripts/airgap_capture.sh --until FILE   # stop when FILE exists
 #
 # Needs: tcpdump and ss (iproute2) on the host, Docker, the stack running (./meetwise up) with
 # AIRGAPPED=true. Headers only (snap length 96 bytes): the capture never holds meeting content.
@@ -21,7 +22,7 @@ iface=$(docker network inspect -f '{{index .Options "com.docker.network.bridge.n
 [ -n "$iface" ] || iface="br-${net_id:0:12}"
 ip link show "$iface" >/dev/null 2>&1 || { echo "Bridge $iface not found." >&2; exit 1; }
 
-out="airgap-$(date -u +%Y%m%dT%H%M%SZ)"
+out="${AIRGAP_OUT:-airgap-$(date -u +%Y%m%dT%H%M%SZ)}"
 mkdir -p "$out"
 echo "Capturing on $iface (all MeetWise containers) into $out/ ..."
 echo "Now process a meeting in MeetWise (upload a recording and wait until the notes are ready)."
@@ -41,7 +42,12 @@ stop() {
   wait "$sampler_pid" 2>/dev/null || true
 }
 trap 'stop; trap - INT TERM' INT TERM
-if [ -n "${1:-}" ]; then sleep "$1"; stop; else wait "$tcpdump_pid" || true; stop; fi
+if [ "${1:-}" = "--until" ]; then
+  [ -n "${2:-}" ] || { echo "usage: --until FILE" >&2; stop; exit 2; }
+  while [ ! -e "$2" ] && kill -0 "$tcpdump_pid" 2>/dev/null; do sleep 1; done
+  stop
+elif [ -n "${1:-}" ]; then sleep "$1"; stop
+else wait "$tcpdump_pid" || true; stop; fi
 
 tcpdump -nn -q -r "$out/capture.pcap" >"$out/capture.txt" 2>/dev/null || true
 status=0
