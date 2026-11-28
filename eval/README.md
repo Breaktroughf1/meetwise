@@ -89,7 +89,14 @@ Each run writes `eval/runs/<timestamp>/`, which is git-ignored:
   - `human_confirm`: is the automatic match right (docs/14 §4.4)?
   - `human_faithful`: is the item, with its owner and due date, supported by the meeting (yes/no)?
 
-Matching is automatic, by content-word overlap (Dice ≥ 0.6).
+Matching is automatic (docs/14 §4.4), and a pair counts as a candidate on either route:
+- content-word overlap (Dice ≥ 0.6, plurals reduced to the singular);
+- embedding similarity (cosine ≥ 0.80 with the local `nomic-embed-text`; set it with
+  `--sim-threshold`, or use word overlap only with `--lexical`).
+
+The embedding route matters for abstractive references such as AMI's, which rarely share words
+with an extraction. A run whose analysis fails (invalid output after repairs) is counted in
+`failed` and scored as empty notes, as a user would see an error.
 
 ### Faithfulness judged by annotators
 

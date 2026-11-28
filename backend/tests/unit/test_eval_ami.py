@@ -98,3 +98,13 @@ def test_audio_picks_and_urls() -> None:
     assert ami_audio.picks(xml, [10, 30, 60]) == ["A", "B", "C"]
     assert ami_audio.picks(xml, [10, 10]) == ["A", "D"]  # never the same meeting twice
     assert ami_audio.audio_url("ES2010a").endswith("/ES2010a/audio/ES2010a.Mix-Headset.wav")
+
+
+def test_task_of_strips_the_subject_only() -> None:
+    assert ami.task_of("The project manager will email the slides.") == "Email the slides."
+    assert ami.task_of("The UI and ID will send their design.") == "Send their design."
+    assert ami.task_of("The team is going to meet again.") == "Meet again."
+    assert (
+        ami.task_of("The remote will be sold for 25 Euro.")
+        == "The remote will be sold for 25 Euro."
+    )

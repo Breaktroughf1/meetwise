@@ -86,6 +86,25 @@ def owner_of(action: str) -> str | None:
     return next(role for phrase, role in _ROLE_PHRASES if phrase == who)
 
 
+_SUBJECT = re.compile(
+    r"^\s*(?:the\s+)?(?:(?:" + _ALT + r")(?:\s*(?:and|&|,)\s*(?:the\s+)?(?:" + _ALT + r"))*"
+    r"|team|group|team members|members|everyone|everybody|they|all)\s+"
+    r"(?:will|would|should|shall|must|is going to|are going to|is to|are to|has to|have to"
+    r"|needs to|need to|is supposed to|are supposed to)\s+",
+    re.I,
+)
+
+
+def task_of(action: str) -> str:
+    """The task without its subject: "The project manager will email the slides." -> "Email the
+    slides." The owner is scored separately, so role words must not decide the match."""
+    m = _SUBJECT.match(action)
+    if not m:
+        return action
+    rest = action[m.end() :].strip()
+    return rest[:1].upper() + rest[1:] if rest else action
+
+
 def parse_summary(xml: bytes) -> dict[str, list[str]]:
     root = ET.fromstring(xml)  # noqa: S314 - trusted corpus file
     out: dict[str, list[str]] = {"decisions": [], "actions": []}
@@ -182,7 +201,7 @@ def import_meeting(z: zipfile.ZipFile, mid: str, meta: dict, out: Path, audio_di
         "not_decisions": [],
         "action_items": [
             {
-                "task": s,
+                "task": task_of(s),
                 "owner": owner_of(s),
                 "due_date": None,
                 "due_date_text": None,

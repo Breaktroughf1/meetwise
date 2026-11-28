@@ -260,3 +260,36 @@ def test_paper_tables_from_runs_bench_and_capture(tmp_path) -> None:
     assert "## Speech recognition" in text and "| ami-asr | 1 | 0.182 ± 0.021 |" in text
     tex = (tmp_path / "paper" / "paper_tables.tex").read_text()
     assert r"\toprule" in tex and r"$\pm$" in tex and "tab:main-ami" in tex
+
+
+def test_embedding_similarity_is_a_second_route_to_a_match() -> None:
+    """Abstractive references share few words with extractions (AMI); a similarity function
+    (embedding cosine in run.py) matches them when it reaches SIM_THRESHOLD."""
+    refs, preds = ["The remote will be sold for 25 Euro."], ["Set the selling price at 25 euros"]
+    assert match_items(refs, preds) == []  # word overlap alone misses it
+    sim = {("The remote will be sold for 25 Euro.", "Set the selling price at 25 euros"): 0.86}
+    matched = match_items(refs, preds, similarity=lambda a, b: sim.get((a, b), 0.0))
+    assert len(matched) == 1 and matched[0].score == 0.86
+    low = match_items(refs, preds, similarity=lambda a, b: 0.79)
+    assert low == []
+
+
+def test_plurals_count_as_the_same_word() -> None:
+    assert overlap("send the slides", "send the slide") == 1.0
+    assert overlap("25 euros", "25 euro") == 1.0
+
+
+def test_a_failed_analysis_is_scored_as_no_notes(tmp_path, monkeypatch) -> None:
+    """A model reply that stays invalid after repairs fails that run (E-AI-01), not the whole
+    evaluation: the run counts as failed and scores as empty notes."""
+    from app.services.analysis_pipeline import AnalysisInvalid
+
+    async def broken(*a, **kw):
+        raise AnalysisInvalid("action_items.0.due_date: date_parsing")
+
+    monkeypatch.setattr(eval_run, "run_analysis", broken)
+    results = json.loads((_run(tmp_path, runs=2) / "results.json").read_text())
+    rows = results["variants"]["full"]["sprint-planning"]
+    assert [r["failed"] for r in rows] == [1, 1]
+    assert rows[0]["action_recall"] == 0.0 and rows[0]["llm_calls"] is None
+    assert results["summary"]["full"]["failed"]["mean"] == 1.0
