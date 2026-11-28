@@ -2,9 +2,8 @@
 
 **AI meeting notes you can trust.** Upload a meeting recording or transcript. MeetWise returns an overview, decisions and action items (owner, due date, status) and open questions. Every item is backed by a quoted line from the transcript. Unknown owners or dates are flagged *Needs review*, never invented.
 
-> Status: `v0.1.0-beta.1` is tagged on `main`. Milestones M1–M8 plus the **100% offline air-gapped
-> local AI engine**, video upload, interactive media player, task exports, follow-up drafter, and
-> domain templates are built on `develop`. Changes: [`CHANGELOG.md`](CHANGELOG.md).
+**Open source and self-hosted.** MeetWise runs on your own machine with local AI, so recordings never leave
+it. It is licensed under [AGPL-3.0](LICENSE). Releases are on `main` and listed in [`CHANGELOG.md`](CHANGELOG.md).
 
 **Features:** 100% offline air-gapped local AI (`Ollama` + `Faster-Whisper` + `nomic-embed-text` on GPU,
 with optional cloud providers) · upload audio (MP3/WAV/M4A/WebM), video (MP4/WebM/MOV/MKV), or
@@ -41,13 +40,21 @@ scripts/                  deploy checks (check_deploy.py, set_web_hosts.py)
 
 ## Getting started (everything runs locally in Docker)
 
-Requirements: **Docker Desktop** (or Docker Engine with Compose v2), **Python 3** (for local secrets
-and the Ollama container bridge), and **Ollama** on the host for 100% offline GPU inference. Works on
-macOS, Linux and Windows (use WSL or Git Bash for `./meetwise`).
+Requirements:
+- **Docker Desktop** (or Docker Engine with Compose v2);
+- **Python 3**, for the local secrets and the Ollama container bridge;
+- **[Ollama](https://ollama.com)** on the host, for 100% offline inference.
+
+It works on macOS, Linux and Windows (use WSL or Git Bash for `./meetwise`).
+
+Hardware:
+- **Minimum:** 16 GB RAM and about 15 GB of free disk. Everything runs on the CPU, and transcription
+  and notes are slower.
+- **Recommended:** an NVIDIA GPU with 8 GB of VRAM. Run `./meetwise up --gpu`, plus `--diarize` for
+  speaker labels; that image needs about 5 GB more disk. See `docker/README.md`.
 
 ```bash
 git clone https://github.com/Breaktroughf1/meetwise.git && cd meetwise
-git checkout develop
 ollama pull qwen2.5:7b-instruct-q4_K_M
 ollama pull nomic-embed-text
 ./meetwise up        # builds and starts db, auth, storage, gateway, mail, API, worker, web, and Ollama bridge
@@ -111,6 +118,12 @@ Checks: `cd backend && uv run ruff check . && uv run ruff format --check . && uv
 
 Full list and automated post-deploy checks: [`docs/security/cloud-deploy-checklist.md`](docs/security/cloud-deploy-checklist.md).
 
+## Contributing
+
+Contributions are welcome. Read [`CONTRIBUTING.md`](CONTRIBUTING.md) and the
+[code of conduct](CODE_OF_CONDUCT.md). Report security problems privately, as described in
+[`SECURITY.md`](SECURITY.md). Work happens on `develop`; releases are merged into `main`.
+
 ## Developing with Claude Code
 
 1. Open the repo in Claude Code. It reads `CLAUDE.md` automatically.
@@ -147,4 +160,22 @@ The editable master copy of the planning pack is the Claude doc *MeetWise — Pr
 
 ## Privacy
 
-Meeting recordings are sensitive. Get consent from everyone recorded. Real recordings must only be processed with paid API tiers that do not train on content. See [docs/15](docs/15-security-privacy-rai.md).
+Meeting recordings are sensitive. Get consent from everyone recorded. By default everything runs
+locally: Ollama, faster-whisper and optional pyannote, with no audio or text sent out. If you switch on
+cloud providers, process real recordings only with paid API tiers that do not train on content. See
+[docs/15](docs/15-security-privacy-rai.md).
+
+## Licence
+
+Copyright (C) 2026 the MeetWise authors (see the git history).
+
+MeetWise is free software: you can redistribute it and/or modify it under the terms of the
+**GNU Affero General Public License, version 3 only** ([`LICENSE`](LICENSE)). It is distributed
+WITHOUT ANY WARRANTY.
+
+If you run a modified version as a network service, you must offer its users the source of that
+version. The app shows a "Source code" link for this; set `VITE_SOURCE_URL` in `frontend/.env` to
+point at your fork.
+
+Third-party components and AI models keep their own licences: see
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).

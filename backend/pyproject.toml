@@ -3,6 +3,7 @@ name = "meetwise-api"
 version = "0.1.0"
 description = "MeetWise API: meeting recordings and transcripts to evidence-backed notes"
 requires-python = ">=3.12,<3.13"
+license = "AGPL-3.0-only"
 dependencies = [
     "asyncpg>=0.32.0",
     "av>=11,<19",

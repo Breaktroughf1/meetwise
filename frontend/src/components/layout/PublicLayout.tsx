@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
+import { SourceLink } from '../SourceLink'
 import { useAuth } from '../../features/auth/authContext'
 import { BrandMark } from './BrandMark'
 
@@ -31,6 +32,7 @@ export function PublicLayout({ children, width = 'max-w-3xl' }: { children: Reac
           <Link to="/pricing" className="inline-flex min-h-11 items-center hover:text-text">
             Plans and pricing
           </Link>
+          <SourceLink className="inline-flex min-h-11 items-center hover:text-text" />
         </div>
       </footer>
     </div>
