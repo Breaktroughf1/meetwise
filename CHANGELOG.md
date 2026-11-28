@@ -4,6 +4,22 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [v1.3.0] — 2026-11-28
+MeetWise is open source under AGPL-3.0.
+
+### Added
+- `LICENSE` (GNU AGPL-3.0-only), `THIRD_PARTY_NOTICES.md` (libraries, services and AI models with their
+  licences, all compatible), `CONTRIBUTING.md` (project rules, DCO sign-off), `SECURITY.md` (private
+  vulnerability reporting), `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), issue and pull request
+  templates.
+- "Source code (AGPL-3.0)" link on the sign-in pages, public pages and Settings (AGPL section 13);
+  `VITE_SOURCE_URL` points it at a fork.
+
+### Changed
+- README: install from `main`, hardware requirements, licence and contributing sections; privacy text
+  reflects the local-first default.
+- `license = "AGPL-3.0-only"` in `backend/pyproject.toml` and `frontend/package.json`.
+
 ## [v1.2.0] — 2026-11-28
 GPU speaker detection, sturdier model setup, and the roadmap closed out.
 

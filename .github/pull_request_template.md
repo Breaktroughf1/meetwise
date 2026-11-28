@@ -1,16 +1,11 @@
-## What & why
-Task: D-xx / T-xx · PRD: …
+## Summary
+<!-- What changes and why. Link the issue and the requirement ID (for example AI-08, S-04). -->
 
-## How it was tested
-- [ ] Tests added/updated and passing
-- [ ] Manual steps:
+## How to test
 
-## Definition of Done (docs/13 §5)
-- [ ] Acceptance criteria shown (test, screenshot or recording)
-- [ ] New tables have RLS + cross-user check
-- [ ] No secrets or transcript content in code, logs, fixtures
-- [ ] FSD error codes used; UI keyboard-accessible
-- [ ] Prompt change → version bumped + scores noted
-- [ ] I read the whole diff (including AI-written code)
-
-## Demo debt / risks
+## Checklist
+- [ ] Tests added or updated in this change, and the backend/frontend checks pass
+- [ ] No transcript text, notes, emails or secrets in logs, fixtures or commits
+- [ ] New dependencies are explained, with an AGPL-3.0-compatible licence
+- [ ] UI: tokens and primitives used, axe passes, screenshots at 1440 and 390 px
+- [ ] Commits signed off (`git commit -s`)
