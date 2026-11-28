@@ -1,0 +1,30 @@
+name: Bug report
+description: Something does not work as described
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Security problem? Do not file it here. Use the Security tab, then "Report a vulnerability" (see SECURITY.md).
+        Never paste real transcripts, recordings, emails or secrets. Use synthetic examples.
+  - type: textarea
+    id: what
+    attributes: { label: What happened, description: What you saw and what you expected instead. }
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes: { label: Steps to reproduce, placeholder: "1. ./meetwise up\n2. Upload test-kit/01-sprint-planning.mp3\n3. …" }
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes: { label: Version or commit, placeholder: v1.3.0 or a commit hash }
+    validations: { required: true }
+  - type: dropdown
+    id: setup
+    attributes:
+      label: Setup
+      multiple: true
+      options: [CPU only, NVIDIA GPU (--gpu), Speaker detection (--diarize), HTTPS (--https), Cloud providers]
+  - type: textarea
+    id: logs
+    attributes: { label: Logs, description: "Output of ./meetwise logs worker or api (check it contains no meeting content).", render: text }

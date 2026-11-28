@@ -8,6 +8,7 @@ interface ImportMetaEnv {
   readonly VITE_GOOGLE_AUTH?: string
   readonly VITE_GRIEVANCE_NAME?: string
   readonly VITE_GRIEVANCE_EMAIL?: string
+  readonly VITE_SOURCE_URL?: string
 }
 
 interface ImportMeta {

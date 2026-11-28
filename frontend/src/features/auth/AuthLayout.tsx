@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
+import { SourceLink } from '../../components/SourceLink'
 import { BrandMark } from '../../components/layout/BrandMark'
 
 /** Sign in, register, reset and two-step screens: one calm column; a card from tablet width up. */
@@ -23,6 +24,7 @@ export function AuthLayout({ title, children }: { title: string; children: React
         <Link to="/pricing" className="inline-flex min-h-11 items-center hover:text-text">
           Plans and pricing
         </Link>
+        <SourceLink className="inline-flex min-h-11 items-center hover:text-text" />
       </footer>
     </div>
   )

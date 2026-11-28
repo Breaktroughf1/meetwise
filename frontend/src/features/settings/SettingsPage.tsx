@@ -13,6 +13,7 @@ import { RemindersSection } from './RemindersSection'
 import { RetentionSection } from './RetentionSection'
 import { TwoStepSection } from './TwoStepSection'
 import { GrievanceContact } from '../../pages/PrivacyPage'
+import { SourceLink } from '../../components/SourceLink'
 
 export function SettingsPage() {
   const navigate = useNavigate()
@@ -121,6 +122,9 @@ export function SettingsPage() {
             <Link to="/pricing" className="inline-flex min-h-11 items-center font-medium text-accent underline underline-offset-2">
               Plans and pricing
             </Link>
+          </li>
+          <li>
+            <SourceLink className="inline-flex min-h-11 items-center font-medium text-accent underline underline-offset-2" />
           </li>
           {profile.is_admin && (
             <li>
