@@ -167,7 +167,8 @@ cloud providers, process real recordings only with paid API tiers that do not tr
 
 ## Licence
 
-Copyright (C) 2026 the MeetWise authors (see the git history).
+Copyright (C) 2026 [Breaktroughf1](https://github.com/Breaktroughf1) and the MeetWise contributors
+([`CONTRIBUTORS.md`](CONTRIBUTORS.md)).
 
 MeetWise is free software: you can redistribute it and/or modify it under the terms of the
 **GNU Affero General Public License, version 3 only** ([`LICENSE`](LICENSE)). It is distributed
