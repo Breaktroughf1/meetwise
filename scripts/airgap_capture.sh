@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Air-gap evidence (EVAL): capture every packet on the MeetWise Docker network while you process
+# a meeting, then report any packet with an internet (public) endpoint. Also samples the host's
+# Ollama process for connections to public addresses. Expect "RESULT: no outbound traffic".
+#
+#   sudo scripts/airgap_capture.sh            # stop with Ctrl-C after the meeting is processed
+#   sudo scripts/airgap_capture.sh 900        # or stop after 900 seconds
+#
+# Needs: tcpdump and ss (iproute2) on the host, Docker, the stack running (./meetwise up) with
+# AIRGAPPED=true. Headers only (snap length 96 bytes): the capture never holds meeting content.
+# Output: airgap-<timestamp>/ with capture.pcap, capture.txt, ollama-ss.txt and report.txt.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+command -v tcpdump >/dev/null || { echo "Install tcpdump first (e.g. sudo apt-get install -y tcpdump)." >&2; exit 1; }
+command -v ss >/dev/null || { echo "Install iproute2 (ss) first." >&2; exit 1; }
+[ "$(id -u)" = 0 ] || { echo "Run with sudo: capturing packets needs root." >&2; exit 1; }
+
+net_id=$(docker network inspect -f '{{.Id}}' meetwise_default 2>/dev/null) \
+  || { echo "The MeetWise network is not up: run ./meetwise up first." >&2; exit 1; }
+iface=$(docker network inspect -f '{{index .Options "com.docker.network.bridge.name"}}' meetwise_default)
+[ -n "$iface" ] || iface="br-${net_id:0:12}"
+ip link show "$iface" >/dev/null 2>&1 || { echo "Bridge $iface not found." >&2; exit 1; }
+
+out="airgap-$(date -u +%Y%m%dT%H%M%SZ)"
+mkdir -p "$out"
+echo "Capturing on $iface (all MeetWise containers) into $out/ ..."
+echo "Now process a meeting in MeetWise (upload a recording and wait until the notes are ready)."
+tcpdump -i "$iface" -s 96 -nn -U -w "$out/capture.pcap" 2>"$out/tcpdump.log" &
+tcpdump_pid=$!
+(
+  while kill -0 "$tcpdump_pid" 2>/dev/null; do
+    ss -tnpH state established 2>/dev/null | grep -i ollama || true
+    sleep 2
+  done
+) >"$out/ollama-ss.txt" &
+sampler_pid=$!
+
+stop() {
+  kill "$tcpdump_pid" 2>/dev/null || true
+  wait "$tcpdump_pid" 2>/dev/null || true
+  wait "$sampler_pid" 2>/dev/null || true
+}
+trap 'stop; trap - INT TERM' INT TERM
+if [ -n "${1:-}" ]; then sleep "$1"; stop; else wait "$tcpdump_pid" || true; stop; fi
+
+tcpdump -nn -q -r "$out/capture.pcap" >"$out/capture.txt" 2>/dev/null || true
+status=0
+python3 scripts/airgap_report.py "$out/capture.txt" "$out/ollama-ss.txt" | tee "$out/report.txt" || status=$?
+echo "Saved in $out/ (share capture.pcap and report.txt as the paper's evidence)."
+exit "$status"

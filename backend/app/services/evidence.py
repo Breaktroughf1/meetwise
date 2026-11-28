@@ -54,7 +54,10 @@ def _window_match(quote: str, segments: list[str], start: int) -> tuple[float, i
     return fuzz.ratio(quote, window), start  # transcript tail shorter than the quote
 
 
-def verify_evidence(quote: str, segments: list[str], claimed_idx: int | None) -> EvidenceCheck:
+def verify_evidence(
+    quote: str, segments: list[str], claimed_idx: int | None, *, threshold: float = THRESHOLD
+) -> EvidenceCheck:
+    """`threshold` is a parameter only for the evaluation's sensitivity sweep; the app uses 85."""
     q = normalise(_PREFIX.sub("", quote or ""))
     norm = [normalise(s) for s in segments]
     if not q or not norm:
@@ -66,7 +69,7 @@ def verify_evidence(quote: str, segments: list[str], claimed_idx: int | None) ->
         for start in (claimed_idx, claimed_idx - 1):
             if start >= 0:
                 score, _ = _window_match(q, norm, start)
-                if score >= THRESHOLD:
+                if score >= threshold:
                     return EvidenceCheck(long_enough, claimed_idx, score)
 
     best_idx, best = None, 0.0
@@ -74,6 +77,6 @@ def verify_evidence(quote: str, segments: list[str], claimed_idx: int | None) ->
         score, seg = _window_match(q, norm, i)
         if score > best:
             best_idx, best = seg, score
-    if best >= THRESHOLD:
+    if best >= threshold:
         return EvidenceCheck(long_enough, best_idx, best)
     return EvidenceCheck(False, claimed_idx, best)

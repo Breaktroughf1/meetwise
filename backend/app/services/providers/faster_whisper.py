@@ -26,6 +26,15 @@ DEFAULT_DEVICE = "cuda"
 DEFAULT_COMPUTE_TYPE = "int8_float16"  # Fits in ~1.2 GB VRAM on RTX 3070
 
 
+# Decoding settings, shared with scripts/bench.py so benchmark numbers match the product.
+TRANSCRIBE_KWARGS: dict[str, object] = {
+    "beam_size": 5,
+    "word_timestamps": True,
+    "vad_filter": True,
+    "vad_parameters": {"min_silence_duration_ms": 500},
+}
+
+
 def _detail(exc: BaseException) -> str:
     """First line of a model/library error (CUDA, files, Hub), for diagnostics. These errors come
     from loading models and libraries, never from meeting content."""
@@ -152,12 +161,7 @@ class FasterWhisperProvider:
 
                 source = decode_audio(str(tmp_path), sampling_rate=16_000)
             segments, info = model.transcribe(
-                source,
-                beam_size=5,
-                initial_prompt=initial_prompt,
-                word_timestamps=True,
-                vad_filter=True,
-                vad_parameters=dict(min_silence_duration_ms=500),
+                source, initial_prompt=initial_prompt, **TRANSCRIBE_KWARGS
             )
 
             utterances: list[Utterance] = []

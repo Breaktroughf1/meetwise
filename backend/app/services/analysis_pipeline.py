@@ -15,6 +15,7 @@ from pydantic import BaseModel, ValidationError
 from app.schemas.analysis import CombinedNotes, MeetingAnalysis
 from app.services.chunking import limits_for, merged_analysis, plan_chunks
 from app.services.date_resolver import resolve_due_date
+from app.services.evidence import THRESHOLD as EVIDENCE_THRESHOLD
 from app.services.evidence import verify_evidence
 from app.services.prompts import (
     COMBINE_PROMPT,
@@ -67,6 +68,9 @@ class AnalysisOutcome:
     output_tokens: int = 0
     llm_calls: int = 0
     extra: dict[str, object] = field(default_factory=dict)
+    # The model's merged output before the code checks: the evaluation scores it as the
+    # no-verification baseline and re-checks it at other thresholds. Never stored.
+    raw: MeetingAnalysis | None = None
 
 
 def _error_summary(exc: ValidationError) -> str:
@@ -112,13 +116,14 @@ def check_analysis(
     segments: list[PromptSegment],
     participants: list[str],
     meeting_date: date,
+    evidence_threshold: float = EVIDENCE_THRESHOLD,
 ) -> tuple[list[CheckedDecision], list[CheckedActionItem]]:
     texts = [s.text for s in segments]
     corpus = name_corpus(segments, participants)
 
     decisions = []
     for d in analysis.decisions:
-        ev = verify_evidence(d.evidence, texts, d.segment_idx)
+        ev = verify_evidence(d.evidence, texts, d.segment_idx, threshold=evidence_threshold)
         decisions.append(
             CheckedDecision(
                 d.decision.strip(), d.evidence, ev.segment_idx, needs_review=not ev.verified
@@ -128,7 +133,7 @@ def check_analysis(
     items = []
     for a in analysis.action_items:
         review = a.needs_review or a.confidence == "low"  # BR-12
-        ev = verify_evidence(a.evidence, texts, a.segment_idx)
+        ev = verify_evidence(a.evidence, texts, a.segment_idx, threshold=evidence_threshold)
         review = review or not ev.verified  # BR-11
 
         owner = (a.owner or "").strip() or None
@@ -310,4 +315,5 @@ async def run_analysis(
         output_tokens=usage["output"],
         llm_calls=usage["calls"],
         extra={"chunks": len(parts)},
+        raw=analysis,
     )

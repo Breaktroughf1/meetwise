@@ -13,6 +13,8 @@
 #   ./meetwise check-ai [--show-output]    test the configured AI provider and explain failures
 #   ./meetwise check-stt <audio-file>      test transcription of a recording (Faster-Whisper, AssemblyAI, or fake)
 #   ./meetwise fetch-models                download the local speech/speaker models once (then offline)
+#   ./meetwise bench <audio-file> [--no-llm]  per-stage time, real-time factor, peak GPU memory
+#   ./meetwise airgap-capture [seconds]    packet capture: prove nothing leaves the host (sudo)
 #   ./meetwise down      stop (keeps data)
 #   ./meetwise reset     stop and DELETE all local data (asks first; keeps the speech model)
 set -euo pipefail
@@ -142,6 +144,15 @@ case "${1:-help}" in
     file=$2; shift 2
     "${COMPOSE[@]}" exec -T worker python -m scripts.check_stt "$@" < "$file"
     ;;
+  bench)
+    # Systems benchmark (paper): streams a recording into the worker and times each stage.
+    [ $# -ge 2 ] && [ -f "$2" ] || { echo "usage: ./meetwise bench path/to/recording.m4a [--no-llm]" >&2; exit 1; }
+    file=$2; shift 2
+    "${COMPOSE[@]}" exec -T worker python -m scripts.bench "$@" < "$file"
+    ;;
+  airgap-capture)
+    shift; exec sudo scripts/airgap_capture.sh "$@"
+    ;;
   fetch-models)
     # Downloads the faster-whisper model and, with --diarize, the gated pyannote model (HF_TOKEN)
     # into the worker's whisper-models volume. Run once while online; ignores AIRGAPPED.
@@ -164,5 +175,5 @@ case "${1:-help}" in
       | grep -v -x 'meetwise_whisper-models' | xargs -r docker volume rm >/dev/null
     echo "Local data deleted (the downloaded speech model is kept)."
     ;;
-  *) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//' ;;
 esac

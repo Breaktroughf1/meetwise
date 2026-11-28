@@ -4,6 +4,15 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Added
+- **Evaluation for the paper (EVAL):** paired Baseline A (no verification) vs full system on the
+  same model output; evidence threshold sweep (60-95); flag precision/recall, review load and
+  unflagged precision; a `human_faithful` column with `python -m evaluation.human`; inter-annotator
+  agreement (`python -m evaluation.agreement`).
+- `./meetwise bench <file>`: per-stage time, real-time factor and peak GPU memory.
+- `./meetwise airgap-capture`: packet capture on the MeetWise network plus Ollama connection
+  sampling; reports any internet endpoint (headers only).
+
 ## [v1.3.2] — 2026-11-28
 Audit fixes found while checking the research paper's claims against the code (AUD-01..AUD-04).
 
