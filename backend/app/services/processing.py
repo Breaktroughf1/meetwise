@@ -180,7 +180,7 @@ async def analyze(meeting_id: uuid.UUID, *, llm: LLMProvider | None = None) -> N
                 custom_template_name=custom_tpl_name,
                 custom_template_instructions=custom_tpl_instructions,
             ),
-            timeout=LLM_TIMEOUT_S * planned_calls(segments),
+            timeout=LLM_TIMEOUT_S * planned_calls(segments, llm),
         )
     except ProviderError as exc:
         raise StageFailed("analyzing", exc.code, str(exc)) from exc

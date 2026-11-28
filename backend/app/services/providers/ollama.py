@@ -1,8 +1,9 @@
 """Ollama local LLM provider for 100% offline, air-gapped inference (Qwen 2.5 7B, Llama 3.1).
 
 Connects to a local Ollama instance (default: http://localhost:11434) and uses Ollama's
-native structured output format (JSON Schema) to guarantee valid Pydantic outputs.
-Zero data egress, zero API costs.
+native structured output format (JSON Schema). The grammar guarantees JSON, not every Pydantic
+constraint, so the pipeline still validates and repairs. No egress as long as OLLAMA_BASE_URL is
+local (enforced when AIRGAPPED=true, AUD-01).
 """
 
 import logging
@@ -11,6 +12,7 @@ from typing import Any
 import httpx
 from pydantic import BaseModel
 
+from app.services.chunking import OUTPUT_RESERVE_TOKENS
 from app.services.providers.base import LLMResult, ProviderError
 
 log = logging.getLogger("meetwise.providers.ollama")
@@ -23,6 +25,7 @@ NUM_CTX = 16384  # 16k context window for meeting transcripts
 
 class OllamaProvider:
     name = "ollama"
+    context_tokens = NUM_CTX  # read by the chunk planner (AUD-02)
 
     def __init__(
         self,
@@ -57,6 +60,9 @@ class OllamaProvider:
             "options": {
                 "temperature": TEMPERATURE,
                 "num_ctx": NUM_CTX,
+                # The reply stays inside the room the chunk planner keeps free (AUD-02), so it
+                # never pushes the prompt out of the context window.
+                "num_predict": OUTPUT_RESERVE_TOKENS,
             },
         }
 

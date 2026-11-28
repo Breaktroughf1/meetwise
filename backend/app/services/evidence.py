@@ -4,6 +4,10 @@ A quote is verified if it fuzzy-matches the transcript: RapidFuzz partial_ratio 
 window of consecutive segments that is at least as long as the quote (so a long invented quote
 cannot "match" a short segment like "Sure."). The claimed segment is tried first; otherwise the
 best-matching segment is returned so the UI links to the right line.
+
+A quote shorter than MIN_QUOTE_WORDS words is never verified (AUD-03): "Yes." or "Sure." occurs in
+almost every meeting, so a match proves nothing about the item it is attached to. The best segment
+is still returned for click-to-seek; the item goes to review.
 """
 
 import re
@@ -13,6 +17,7 @@ from rapidfuzz import fuzz
 
 THRESHOLD = 85
 MAX_WINDOW = 4
+MIN_QUOTE_WORDS = 4
 
 _PREFIX = re.compile(
     r"^\s*(?:\[\d+\]\s*)?(?:\[\d{1,2}:\d{2}(?::\d{2})?\]\s*)?"
@@ -54,6 +59,7 @@ def verify_evidence(quote: str, segments: list[str], claimed_idx: int | None) ->
     norm = [normalise(s) for s in segments]
     if not q or not norm:
         return EvidenceCheck(False, claimed_idx, 0.0)
+    long_enough = len(q.split()) >= MIN_QUOTE_WORDS
 
     if claimed_idx is not None and 0 <= claimed_idx < len(norm):
         # The quote may start in the claimed segment or the one before it.
@@ -61,7 +67,7 @@ def verify_evidence(quote: str, segments: list[str], claimed_idx: int | None) ->
             if start >= 0:
                 score, _ = _window_match(q, norm, start)
                 if score >= THRESHOLD:
-                    return EvidenceCheck(True, claimed_idx, score)
+                    return EvidenceCheck(long_enough, claimed_idx, score)
 
     best_idx, best = None, 0.0
     for i in range(len(norm)):
@@ -69,5 +75,5 @@ def verify_evidence(quote: str, segments: list[str], claimed_idx: int | None) ->
         if score > best:
             best_idx, best = seg, score
     if best >= THRESHOLD:
-        return EvidenceCheck(True, best_idx, best)
+        return EvidenceCheck(long_enough, best_idx, best)
     return EvidenceCheck(False, claimed_idx, best)

@@ -4,6 +4,19 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [v1.3.2] — 2026-11-28
+Audit fixes found while checking the research paper's claims against the code (AUD-01..AUD-04).
+
+### Fixed
+- **AUD-01:** `AIRGAPPED=true` is enforced: start-up refuses cloud AI providers, a non-local
+  `OLLAMA_BASE_URL`, Resend, an external SMTP server and Sentry (it was only read by speaker detection).
+- **AUD-02:** chunk sizes come from the model's context window. With Ollama (16,384 tokens) a 12k to
+  25k-token transcript used to go in one call and be truncated without an error; the prompt reserve
+  covers the largest custom template, and Ollama's reply is capped to the reserved room.
+- **AUD-03:** evidence quotes shorter than 4 words are never verified ("Yes." matched with 100).
+- **AUD-04:** owners must be a speaker label, a participant or a capitalised name in the transcript;
+  "the team" and "the pricing page" no longer pass as verified owners.
+
 ## [v1.3.1] — 2026-11-28
 Maintenance release: CI green again on the public repository.
 

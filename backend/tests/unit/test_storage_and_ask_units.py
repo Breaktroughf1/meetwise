@@ -84,8 +84,8 @@ async def test_ask_flow_verifies_citations(monkeypatch) -> None:
                 "found": True,
                 "answer": " Supabase. ",
                 "citations": [
-                    {"excerpt": 1, "quote": "We picked Supabase"},
-                    {"excerpt": 1, "quote": "We picked Supabase"},
+                    {"excerpt": 1, "quote": "We picked Supabase for auth"},
+                    {"excerpt": 1, "quote": "We picked Supabase for auth"},
                     {"excerpt": 2, "quote": "not in the excerpt at all"},
                 ],
             }
