@@ -22,13 +22,26 @@ from pathlib import Path
 from app.core.config import get_settings
 from app.schemas.analysis import MeetingAnalysis
 from app.services import providers
-from app.services.analysis_pipeline import AnalysisOutcome, check_analysis, run_analysis
+from app.services.analysis_pipeline import (
+    AnalysisInvalid,
+    AnalysisOutcome,
+    check_analysis,
+    run_analysis,
+)
 from app.services.evidence import verify_evidence
 from app.services.prompts import PromptSegment
+from app.services.providers.base import ProviderError
+from app.services.providers.embeddings import FakeEmbeddingProvider
 from app.services.providers.fake import FakeLLMProvider
 from app.services.providers.gemini import estimate_cost
 from app.services.transcript_text import parse_transcript_text
-from evaluation.scoring import MeetingScore, score_meeting, word_error_rate
+from evaluation.scoring import (
+    MATCH_THRESHOLD,
+    SIM_THRESHOLD,
+    MeetingScore,
+    score_meeting,
+    word_error_rate,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 GOLD = ROOT / "eval" / "gold"
@@ -128,8 +141,43 @@ async def transcribe(audio: Path) -> str:
     return "\n".join(f"{u.speaker or 'Speaker'}: {u.text}" for u in result.utterances)
 
 
+async def similarity_for(embedder, texts: list[str]):
+    """Cosine similarity between texts, from one embedding call (docs/14 §4.4 matching)."""
+    unique = sorted({t for t in texts if t})
+    if embedder is None or not unique:
+        return None
+    vectors = dict(zip(unique, await embedder.embed(unique, task="document"), strict=True))
+
+    def cosine(a: str, b: str) -> float:
+        va, vb = vectors.get(a), vectors.get(b)
+        if not va or not vb:
+            return 0.0
+        dot = sum(x * y for x, y in zip(va, vb, strict=True))
+        na = sum(x * x for x in va) ** 0.5
+        nb = sum(y * y for y in vb) ** 0.5
+        return dot / (na * nb) if na and nb else 0.0
+
+    return cosine
+
+
+def _item_texts(notes: dict, preds: dict) -> list[str]:
+    texts = [d["decision"] for d in notes.get("decisions", [])]
+    texts += [a["task"] for a in notes.get("action_items", [])]
+    for pred, _ in preds.values():
+        texts += [d["decision_text"] for d in pred["decisions"]]
+        texts += [a["task_text"] for a in pred["action_items"]]
+    return texts
+
+
 async def evaluate(args: argparse.Namespace) -> Path:
     llm = FakeLLMProvider() if args.fake else providers.get_llm_provider(get_settings())
+    embedder = None
+    if not getattr(args, "lexical", False):
+        embedder = (
+            FakeEmbeddingProvider()
+            if args.fake
+            else providers.get_embedding_provider(get_settings())
+        )
     out = args.out / datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     out.mkdir(parents=True)
     review: list[dict] = []
@@ -149,39 +197,53 @@ async def evaluate(args: argparse.Namespace) -> Path:
         meeting_date = date.fromisoformat(g["meta"]["meeting_date"])
         participants = g["meta"].get("participants", [])
         owners_annotated = g["meta"].get("owners_annotated", True)
+        names = ["full"] + ([] if args.no_baseline else ["baseline"])
+        names += [f"t{t}" for t in args.thresholds]
         for run in range(1, args.runs + 1):
             started = time.monotonic()
-            outcome = await run_analysis(
-                llm,
-                title=g["meta"]["title"],
-                meeting_date=meeting_date,
-                participants=participants,
-                segments=segs,
-            )
-            seconds = time.monotonic() - started
-            raw = outcome.raw
-            if raw is None:  # pragma: no cover - run_analysis always sets it
-                raise RuntimeError("analysis returned no raw output")
-            seg_idx = [d.segment_idx for d in raw.decisions] + [
-                a.segment_idx for a in raw.action_items
-            ]
-            # One model call, scored several ways (a paired comparison on identical output).
-            preds: dict[str, tuple[dict, list[bool]]] = {
-                "full": checked_prediction(outcome.decisions, outcome.action_items)
-            }
-            if not args.no_baseline:
-                preds["baseline"] = baseline_prediction(raw)
-            for t in args.thresholds:
-                decs, acts = check_analysis(
-                    raw,
-                    segments=segs,
-                    participants=participants,
+            failure = None
+            try:
+                outcome = await run_analysis(
+                    llm,
+                    title=g["meta"]["title"],
                     meeting_date=meeting_date,
-                    evidence_threshold=t,
+                    participants=participants,
+                    segments=segs,
                 )
-                preds[f"t{t}"] = checked_prediction(decs, acts)
+            except (AnalysisInvalid, ProviderError, TimeoutError) as exc:
+                # The product shows the user an error (E-AI-01/02): score it as no notes.
+                outcome, failure = None, f"{type(exc).__name__}: {exc}"[:200]
+            seconds = time.monotonic() - started
+            preds: dict[str, tuple[dict, list[bool]]]
+            if outcome is None or outcome.raw is None:
+                empty = {"decisions": [], "action_items": []}
+                preds = {name: (empty, []) for name in names}
+                seg_idx: list[int | None] = []
+            else:
+                raw = outcome.raw
+                seg_idx = [d.segment_idx for d in raw.decisions] + [
+                    a.segment_idx for a in raw.action_items
+                ]
+                # One model call, scored several ways (a paired comparison on identical output).
+                preds = {"full": checked_prediction(outcome.decisions, outcome.action_items)}
+                if not args.no_baseline:
+                    preds["baseline"] = baseline_prediction(raw)
+                for t in args.thresholds:
+                    decs, acts = check_analysis(
+                        raw,
+                        segments=segs,
+                        participants=participants,
+                        meeting_date=meeting_date,
+                        evidence_threshold=t,
+                    )
+                    preds[f"t{t}"] = checked_prediction(decs, acts)
             ev = evidence_ok(preds["full"][0], seg_idx, texts)
-            cost = estimate_cost(outcome.model, outcome.input_tokens, outcome.output_tokens)
+            cost = (
+                estimate_cost(outcome.model, outcome.input_tokens, outcome.output_tokens)
+                if outcome
+                else None
+            )
+            similarity = await similarity_for(embedder, _item_texts(g["notes"], preds))
             scores: dict[str, MeetingScore] = {}
             for name, (pred, flags) in preds.items():
                 s = score_meeting(
@@ -192,6 +254,8 @@ async def evaluate(args: argparse.Namespace) -> Path:
                     wer=wer,
                     flags=flags,
                     owners_annotated=owners_annotated,
+                    similarity=similarity,
+                    sim_threshold=getattr(args, "sim_threshold", SIM_THRESHOLD),
                 )
                 scores[name] = s
                 variants.setdefault(name, {}).setdefault(g["id"], []).append(
@@ -201,6 +265,9 @@ async def evaluate(args: argparse.Namespace) -> Path:
             review.extend(review_rows(g, run, full_pred, scores["full"], full_flags))
             items.extend(item_rows(g["id"], run, preds, scores["full"]))
             full = scores["full"]
+            if failure:
+                print(f"{g['id']} run {run}: FAILED ({failure}); scored as no notes")
+                continue
             print(
                 f"{g['id']} run {run}: action F1 {full.actions.f1:.2f},"
                 f" decision P {full.decisions.precision:.2f},"
@@ -235,9 +302,10 @@ def item_rows(meeting: str, run: int, preds: dict, full: MeetingScore) -> list[d
     ]
 
 
-def row(s: MeetingScore, seconds: float, outcome: AnalysisOutcome, cost) -> dict:
+def row(s: MeetingScore, seconds: float, outcome: AnalysisOutcome | None, cost) -> dict:
     f = s.flags
     return {
+        "failed": 0 if outcome else 1,
         "action_precision": s.actions.precision,
         "action_recall": s.actions.recall,
         "action_f1": s.actions.f1,
@@ -254,12 +322,12 @@ def row(s: MeetingScore, seconds: float, outcome: AnalysisOutcome, cost) -> dict
         "unsupported_evidence": s.unsupported_evidence,
         "wer": s.wer,
         "seconds": round(seconds, 2),
-        "llm_calls": outcome.llm_calls,
-        "input_tokens": outcome.input_tokens,
-        "output_tokens": outcome.output_tokens,
+        "llm_calls": outcome.llm_calls if outcome else None,
+        "input_tokens": outcome.input_tokens if outcome else None,
+        "output_tokens": outcome.output_tokens if outcome else None,
         "cost_usd": float(cost) if cost is not None else None,
-        "prompt_version": outcome.prompt_version,
-        "model": outcome.model,
+        "prompt_version": outcome.prompt_version if outcome else None,
+        "model": outcome.model if outcome else None,
     }
 
 
@@ -378,6 +446,12 @@ def write_outputs(out: Path, variants: dict, review: list, items: list, llm, arg
         "model": getattr(llm, "model", None),
         "runs_per_meeting": args.runs,
         "thresholds": list(args.thresholds),
+        "matching": {
+            "dice": MATCH_THRESHOLD,
+            "cosine": None
+            if getattr(args, "lexical", False)
+            else getattr(args, "sim_threshold", SIM_THRESHOLD),
+        },
         "variants": variants,
         "summary": summaries,
         "items": items,
@@ -455,6 +529,15 @@ def main(argv: list[str] | None = None) -> None:
         help="evidence thresholds to re-check the same output at (default 60..95; '' for none)",
     )
     ap.add_argument("--no-baseline", action="store_true", help="skip Baseline A (no verification)")
+    ap.add_argument(
+        "--lexical", action="store_true", help="match by word overlap only (no embeddings)"
+    )
+    ap.add_argument(
+        "--sim-threshold",
+        type=float,
+        default=SIM_THRESHOLD,
+        help="embedding cosine for a candidate match (default 0.80, docs/14 §4.4)",
+    )
     asyncio.run(evaluate(ap.parse_args(argv)))
 
 

@@ -36,6 +36,7 @@ MAIN_ROWS = [
     ("flag_recall", "Flag recall"),
     ("review_load", "Review load"),
     ("unflagged_precision", "Unflagged precision"),
+    ("failed", "Failed runs (share)"),
 ]
 HUMAN_ROWS = [
     ("unfaithful_rate", "Unfaithful (human)"),

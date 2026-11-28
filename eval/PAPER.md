@@ -101,8 +101,10 @@ Run everything on one tagged release with `AIRGAPPED=true`, local models only:
 - **Verification flags items and never deletes them.** F1 is therefore the same with and without
   it, and the gain shows in flagged errors, owner and date accuracy, and errors shown without a
   flag.
-- **AMI references come from abstractive summaries.** Owners are roles, there are no dates, and
-  matching is by content-word overlap (Dice ≥ 0.6) confirmed by a person.
+- **AMI references come from abstractive summaries.** Owners are roles (and the role phrase is
+  removed from the reference task), there are no dates, and matching is word overlap (Dice ≥ 0.6)
+  or embedding cosine ≥ 0.80 (`nomic-embed-text`), confirmed by a person in review.csv. Report
+  the failed-run share.
 - **Limitations:**
   - the size of the own set;
   - role-play recordings;

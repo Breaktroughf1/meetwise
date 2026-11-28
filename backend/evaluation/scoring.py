@@ -1,16 +1,21 @@
 """Scoring for the AI evaluation (docs/14 §4.1, §4.4). Pure functions, no I/O.
 
-Matching: candidate matches by token overlap (Dice coefficient on normalised content words) at
-or above MATCH_THRESHOLD, then one-to-one greedy by score. docs/14 §4.4 asks a human to confirm
-candidate matches: run.py writes them to a review sheet; the automatic numbers are the
-pre-review estimate.
+Matching (docs/14 §4.4): a pair is a candidate when its token overlap (Dice coefficient on
+normalised, lightly stemmed content words) reaches MATCH_THRESHOLD, or when an embedding
+similarity, if given, reaches SIM_THRESHOLD. Abstractive references ("The remote will be sold
+for 25 Euro") rarely share words with an extraction ("Set the price at 25 euros"), so the
+embedding route matters for corpora such as AMI. Then one-to-one greedy by score. docs/14 §4.4
+asks a human to confirm candidate matches: run.py writes them to a review sheet; the automatic
+numbers are the pre-review estimate.
 """
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
 
 MATCH_THRESHOLD = 0.6
+SIM_THRESHOLD = 0.80  # embedding cosine (docs/14 §4.4)
 _STOP = set(
     "a an the to of for and or on in at by with from this that these those is are be will we i you "
     "he she they it our your their my can could should would do does did up as".split()
@@ -22,8 +27,18 @@ def normalise(text: str) -> str:
     return " ".join(re.sub(r"[^\w\s']", " ", text.lower()).replace("'", "").split())
 
 
+def _stem(token: str) -> str:
+    """Plural to singular only ("euros"/"euro", "studies"/"study"); paraphrases are left to the
+    embedding route, so the overlap measure stays predictable."""
+    if len(token) > 4 and token.endswith("ies"):
+        return token[:-3] + "y"
+    if len(token) > 3 and token.endswith("s") and not token.endswith(("ss", "us", "is")):
+        return token[:-1]
+    return token
+
+
 def content_tokens(text: str) -> set[str]:
-    return {t for t in normalise(text).split() if t not in _STOP}
+    return {_stem(t) for t in normalise(text).split() if t not in _STOP}
 
 
 def overlap(a: str, b: str) -> float:
@@ -65,18 +80,22 @@ class Match:
 
 
 def match_items(
-    refs: list[str], preds: list[str], threshold: float = MATCH_THRESHOLD
+    refs: list[str],
+    preds: list[str],
+    threshold: float = MATCH_THRESHOLD,
+    similarity: Callable[[str, str], float] | None = None,
+    sim_threshold: float = SIM_THRESHOLD,
 ) -> list[Match]:
-    """One-to-one matches, best scores first; each reference matches at most one prediction."""
-    pairs = sorted(
-        (
-            Match(i, j, s)
-            for i, r in enumerate(refs)
-            for j, p in enumerate(preds)
-            if (s := overlap(r, p)) >= threshold
-        ),
-        key=lambda m: -m.score,
-    )
+    """One-to-one matches, best scores first; each reference matches at most one prediction.
+    `similarity` (e.g. embedding cosine) is a second route to a candidate match."""
+    candidates = []
+    for i, r in enumerate(refs):
+        for j, p in enumerate(preds):
+            dice = overlap(r, p)
+            sim = similarity(r, p) if similarity else 0.0
+            if dice >= threshold or sim >= sim_threshold:
+                candidates.append(Match(i, j, max(dice, sim)))
+    pairs = sorted(candidates, key=lambda m: -m.score)
     used_r: set[int] = set()
     used_p: set[int] = set()
     out = []
@@ -202,6 +221,8 @@ def score_meeting(
     wer: float | None = None,
     flags: list[bool] | None = None,
     owners_annotated: bool = True,
+    similarity: Callable[[str, str], float] | None = None,
+    sim_threshold: float = SIM_THRESHOLD,
 ) -> MeetingScore:
     """reference: gold notes (eval/README.md); predicted: decisions/action_items as stored
     (decision_text, task_text, owner, due_date, due_date_text). evidence_ok: one flag per
@@ -210,8 +231,18 @@ def score_meeting(
     corpus without owners or dates) leaves owner and date accuracy out."""
     r_act, p_act = reference.get("action_items", []), predicted.get("action_items", [])
     r_dec, p_dec = reference.get("decisions", []), predicted.get("decisions", [])
-    act = match_items([r["task"] for r in r_act], [p["task_text"] for p in p_act])
-    dec = match_items([r["decision"] for r in r_dec], [p["decision_text"] for p in p_dec])
+    act = match_items(
+        [r["task"] for r in r_act],
+        [p["task_text"] for p in p_act],
+        similarity=similarity,
+        sim_threshold=sim_threshold,
+    )
+    dec = match_items(
+        [r["decision"] for r in r_dec],
+        [p["decision_text"] for p in p_dec],
+        similarity=similarity,
+        sim_threshold=sim_threshold,
+    )
 
     owners = [owner_correct(r_act[m.ref].get("owner"), p_act[m.pred].get("owner")) for m in act]
     dates = [
