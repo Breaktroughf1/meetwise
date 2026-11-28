@@ -168,9 +168,11 @@ jobs:
           npm install --prefix e2e --no-save --no-package-lock playwright@1.63.0
           npx --prefix e2e playwright install --with-deps chromium
           node e2e/a11y.cjs
-      - name: End-to-end flows (main flow and the owner's test kit, fake AI providers)
+      - name: End-to-end flows (main flow, auth, two-step verification, owner's test kit; fake AI)
         run: |
           node e2e/full-flow.cjs "$RUNNER_TEMP/e2e" backend/app/samples/sprint-planning.txt test-kit/01-sprint-planning.mp3 "$PWD"
+          node e2e/auth-flows.cjs
+          node e2e/mfa-flow.cjs
           node e2e/test-kit.cjs "$PWD"
       - if: failure()
         run: docker compose -f docker/docker-compose.yml logs --tail 200
