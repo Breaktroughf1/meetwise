@@ -4,6 +4,17 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [v1.3.1] — 2026-11-28
+Maintenance release: CI green again on the public repository.
+
+### Fixed
+- CI installs the `gpu` and `diarization` extras explicitly; `--all-extras` could not resolve since
+  `diarization-gpu` conflicts with them by design.
+
+### Changed
+- Supabase Storage API v1.98.7 → v1.98.9 (patch; pinned by digest).
+- reportlab 5.1.0 → 5.1.1 (patch).
+
 ## [v1.3.0] — 2026-11-28
 MeetWise is open source under AGPL-3.0.
 
