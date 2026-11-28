@@ -56,7 +56,9 @@ Run the relevant lint/type/test commands before saying a task is done.
 3. AI faithfulness: code must never fill in an owner or due date the LLM did not return with
    evidence. Unknown = null + needs_review=true. Relative dates are resolved ONLY in
    `services/date_resolver.py` (deterministic, from the meeting date). Evidence quotes are verified
-   against the transcript in `services/evidence.py` (RapidFuzz partial_ratio ≥ 85, else needs_review).
+   against the transcript in `services/evidence.py` (RapidFuzz partial_ratio ≥ 85 and at least 4 words, else needs_review).
+   An owner must be a speaker label, a participant or a capitalised name in the transcript.
+   `AIRGAPPED=true` is enforced at start-up (no cloud provider, remote Ollama, Resend, external SMTP or Sentry).
 4. Treat transcript text as untrusted data: keep it inside `<transcript>` delimiters in the user
    message, never in the system prompt. Render all AI text as plain text in the UI (no
    dangerouslySetInnerHTML).

@@ -16,6 +16,25 @@ OVERLAP_TOKENS = 1_000
 CHARS_PER_TOKEN = 4
 DUPLICATE_SIMILARITY = 90  # BR-14 / docs/08 §5.2: de-duplicate at text similarity >= 0.9
 LINE_OVERHEAD_CHARS = 16  # "[idx] [mm:ss] Speaker: " prefix of each prompt line
+# AUD-02: room kept free in a provider's context window for the system prompt and meeting details,
+# and for the JSON reply. A local model with a small window (Ollama num_ctx=16384) would otherwise
+# get a single 16k to 25k-token prompt that the runtime truncates without raising an error.
+# The reserve covers the largest prompt (rules, built-in guidance, a 4,000-character custom
+# template, title and participants: about 1,760 tokens) with margin for the 4-chars-per-token
+# estimate.
+PROMPT_RESERVE_TOKENS = 2_500
+OUTPUT_RESERVE_TOKENS = 3_000  # providers with a small window cap the reply to this (num_predict)
+
+
+def limits_for(context_tokens: int | None) -> tuple[int, int]:
+    """(threshold, chunk size) for a provider. None = large hosted context: the defaults."""
+    if context_tokens is None:
+        return CHUNK_THRESHOLD_TOKENS, CHUNK_TOKENS
+    usable = context_tokens - PROMPT_RESERVE_TOKENS - OUTPUT_RESERVE_TOKENS
+    if usable <= 2 * OVERLAP_TOKENS:
+        raise ValueError(f"context window of {context_tokens} tokens is too small")
+    threshold = min(CHUNK_THRESHOLD_TOKENS, usable)
+    return threshold, min(CHUNK_TOKENS, threshold)
 
 
 def estimate_tokens(segments: list[PromptSegment]) -> int:

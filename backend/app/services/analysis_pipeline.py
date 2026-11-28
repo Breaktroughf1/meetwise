@@ -13,7 +13,7 @@ from datetime import date
 from pydantic import BaseModel, ValidationError
 
 from app.schemas.analysis import CombinedNotes, MeetingAnalysis
-from app.services.chunking import merged_analysis, plan_chunks
+from app.services.chunking import limits_for, merged_analysis, plan_chunks
 from app.services.date_resolver import resolve_due_date
 from app.services.evidence import verify_evidence
 from app.services.prompts import (
@@ -88,8 +88,21 @@ def _name_tokens(text: str) -> set[str]:
     return set(re.findall(r"[a-z][a-z'-]+", text.lower()))
 
 
+_CAPITALISED = re.compile(r"\b[A-Z][a-zA-Z'-]+")
+_GROUPS = {"team", "everyone", "everybody", "all", "someone", "somebody", "anyone", "we", "us"}
+
+
+def name_corpus(segments: list[PromptSegment], participants: list[str]) -> set[str]:
+    """Words that can be part of a person's name (AUD-04): speaker labels, the declared
+    participants, and capitalised words in the transcript. Every lower-case transcript word used
+    to count, so "the team" or "the pricing page" passed as an owner."""
+    names = [s.speaker or "" for s in segments] + participants
+    capitalised = [w for s in segments for w in _CAPITALISED.findall(s.text)]
+    return _name_tokens(" ".join(names + capitalised)) - _GROUPS
+
+
 def owner_in_meeting(owner: str, corpus_tokens: set[str]) -> bool:
-    tokens = _name_tokens(owner)
+    tokens = _name_tokens(owner) - {"the"}
     return bool(tokens) and tokens <= corpus_tokens
 
 
@@ -101,7 +114,7 @@ def check_analysis(
     meeting_date: date,
 ) -> tuple[list[CheckedDecision], list[CheckedActionItem]]:
     texts = [s.text for s in segments]
-    corpus = _name_tokens(" ".join(texts + [s.speaker or "" for s in segments] + participants))
+    corpus = name_corpus(segments, participants)
 
     decisions = []
     for d in analysis.decisions:
@@ -179,9 +192,17 @@ async def _generate_valid[M: BaseModel](
     raise AssertionError("unreachable")
 
 
-def planned_calls(segments: list[PromptSegment]) -> int:
+def chunks_for(
+    segments: list[PromptSegment], llm: LLMProvider | None = None
+) -> list[list[PromptSegment]]:
+    """The one place chunking meets a provider: chunks sized to its context window (AUD-02)."""
+    threshold, size = limits_for(getattr(llm, "context_tokens", None))
+    return plan_chunks(segments, threshold=threshold, chunk_tokens=size)
+
+
+def planned_calls(segments: list[PromptSegment], llm: LLMProvider | None = None) -> int:
     """LLM calls a meeting needs without repairs: one per chunk, plus the combine step."""
-    n = len(plan_chunks(segments))
+    n = len(chunks_for(segments, llm))
     return n + (1 if n > 1 else 0)
 
 
@@ -221,7 +242,7 @@ async def run_analysis(
     """Single call for most meetings; chunk + combine + code merge for long ones (AI-08)."""
     template = load_prompt()
     usage = {"calls": 0, "input": 0, "output": 0}
-    chunks = plan_chunks(segments)
+    chunks = chunks_for(segments, llm)
     details = {"title": title, "meeting_date": meeting_date, "participants": participants}
 
     parts: list[MeetingAnalysis] = []

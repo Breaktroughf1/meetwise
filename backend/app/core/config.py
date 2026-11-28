@@ -1,7 +1,9 @@
 """Application settings from environment variables / backend/.env (see .env.example)."""
 
+import ipaddress
 from functools import lru_cache
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, ValidationError, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -141,6 +143,8 @@ class Settings(BaseSettings):
     def _production_guards(self) -> "Settings":
         """PRV-05 / TC-30: hosted environments use real providers and https; production also
         requires the paid AI tier (staging may use the free tier with the honest notice)."""
+        if self.airgapped:
+            self._check_airgapped()
         if self.app_env == "production" and self.gemini_tier != "paid":
             raise ValueError("APP_ENV=production requires GEMINI_TIER=paid (PRV-05)")
         if self.hardened:
@@ -153,6 +157,40 @@ class Settings(BaseSettings):
             if not self.supabase_url.startswith("https://"):
                 raise ValueError(f"{env} needs an https:// SUPABASE_URL")
         return self
+
+    def _check_airgapped(self) -> None:
+        """AUD-01: AIRGAPPED=true is a promise that no meeting content leaves the host, so a
+        setting that would break it stops start-up instead of being silently ignored."""
+        problems = []
+        if self.llm_provider not in ("ollama", "fake"):
+            problems.append("LLM_PROVIDER must be ollama")
+        if self.stt_provider not in ("faster-whisper", "whisper", "fake"):
+            problems.append("STT_PROVIDER must be faster-whisper")
+        if not _is_local_url(self.ollama_base_url):
+            problems.append("OLLAMA_BASE_URL must point to this host or a private network")
+        if self.email_provider == "resend":
+            problems.append("EMAIL_PROVIDER=resend sends mail through an external service")
+        if self.email_provider == "smtp" and not _is_local_url(f"smtp://{self.smtp_host}"):
+            # Reminder digests carry task text and meeting titles.
+            problems.append("SMTP_HOST must be on this host or a private network")
+        if self.sentry_dsn.get_secret_value():
+            problems.append("SENTRY_DSN sends error reports to an external service")
+        if problems:
+            raise ValueError("AIRGAPPED=true but: " + "; ".join(problems))
+
+
+def _is_local_url(url: str) -> bool:
+    """Loopback, private or link-local IPs, and single-label or Docker-internal host names."""
+    host = (urlsplit(url).hostname or "").lower()
+    if not host:
+        return False
+    if host == "localhost" or host.endswith(".docker.internal") or "." not in host:
+        return True
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return ip.is_loopback or ip.is_private or ip.is_link_local
 
 
 class ConfigError(RuntimeError):
