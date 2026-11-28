@@ -53,9 +53,20 @@ exec > >(tee -a "$LOG") 2>&1
 step() { echo; echo "== [$(date +%H:%M:%S)] $*"; }
 fail() { echo "STOP: $*" >&2; exit 1; }
 latest() { find "$1" -mindepth 1 -maxdepth 1 -type d | sort | tail -1; }
-download() {  # url file: resumable, skips files already complete
+download() {  # url file: resumable, patient with a busy server; skips files already complete
   [ -s "$2" ] && return 0
-  curl -fL --retry 3 -C - -o "$2.part" "$1" && mv "$2.part" "$2"
+  local attempt
+  for attempt in 1 2 3 4 5 6 7 8; do
+    if curl -fL -sS -C - -A "meetwise-eval/1.0" -o "$2.part" "$1"; then
+      mv "$2.part" "$2"
+      sleep 2  # be gentle with the AMI mirror between files
+      return 0
+    fi
+    echo "  server refused or busy (attempt $attempt of 8); waiting $((attempt * 20)) s"
+    sleep $((attempt * 20))
+  done
+  echo "  WARNING: could not download $(basename "$2"); continuing without it"
+  return 1
 }
 has_model() { curl -fsS "$OLLAMA/api/tags" | grep -q "\"name\":\"$1"; }
 
@@ -122,15 +133,22 @@ step "3/7 AMI data (last step that uses the internet)"
 ./meetwise eval ami "/$ZIP" --split "$SPLIT" --out /eval/gold-ami
 if [ "$AUDIO" = 1 ]; then
   ids=$(find eval/gold-ami -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort)
-  n=$(echo "$ids" | wc -w); i=0
+  n=$(echo "$ids" | wc -w); i=0; have=()
   for id in $ids; do
     i=$((i + 1)); echo "audio $i/$n: $id"
-    download "$(./meetwise eval ami_audio url "$id")" "eval/ami-audio/$id.Mix-Headset.wav"
+    if download "$(./meetwise eval ami_audio url "$id")" "eval/ami-audio/$id.Mix-Headset.wav"; then
+      have+=("$id")
+    fi
   done
-  ./meetwise eval ami "/$ZIP" --split "$SPLIT" --out /eval/gold-ami-asr --audio-dir /eval/ami-audio
+  echo "AMI audio: ${#have[@]} of $n meetings"
+  if [ ${#have[@]} -gt 0 ]; then
+    # Only meetings whose audio arrived, so the WER run never mixes in reference transcripts.
+    ./meetwise eval ami "/$ZIP" --meetings "$(IFS=,; echo "${have[*]}")" \
+      --out /eval/gold-ami-asr --audio-dir /eval/ami-audio
+  fi
   for id in $(./meetwise eval ami_audio picks "/$ZIP" --minutes 10,30,60); do
     echo "benchmark recording: $id"
-    download "$(./meetwise eval ami_audio url "$id")" "eval/bench/AMI-$id.wav"
+    download "$(./meetwise eval ami_audio url "$id")" "eval/bench/AMI-$id.wav" || true
   done
 fi
 
@@ -140,11 +158,11 @@ docker restart meetwise-worker-1 >/dev/null  # free the worker's GPU memory for 
 ./meetwise eval run --runs "$RUNS" --gold /eval/gold-ami --out "/$OUT/ami"
 ./meetwise eval run --runs "$RUNS" --stt --out "/$OUT/own"
 
-if [ "$AUDIO" = 1 ]; then
+if [ "$AUDIO" = 1 ] && [ -d eval/gold-ami-asr ]; then
   step "5/7 Speech recognition end to end on AMI audio (WER)"
   ./meetwise eval run --runs 1 --stt --gold /eval/gold-ami-asr --out "/$OUT/ami-asr"
 else
-  step "5/7 Speech recognition on AMI audio: skipped (--no-audio)"
+  step "5/7 Speech recognition on AMI audio: skipped (--no-audio, or no audio downloaded)"
 fi
 
 # ---------------------------------------------------------------------------------------------
