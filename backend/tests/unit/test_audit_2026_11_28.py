@@ -167,3 +167,26 @@ async def test_ollama_reply_is_capped_to_the_output_reserve() -> None:
         await llm.generate_json("s", "u", MeetingAnalysis)
     assert sent["options"]["num_predict"] == OUTPUT_RESERVE_TOKENS
     assert sent["options"]["num_ctx"] == 16_384
+
+
+def test_check_analysis_takes_the_evidence_threshold() -> None:
+    """EVAL: the sweep re-checks the same model output at other thresholds."""
+    analysis = MeetingAnalysis.model_validate(
+        {
+            "overview": "x",
+            "key_points": [],
+            "decisions": [
+                {
+                    "decision": "Look at pricing",
+                    "evidence": "the team will look into pricing next",  # drops one word
+                    "segment_idx": 0,
+                }
+            ],
+            "open_questions": [],
+            "action_items": [],
+        }
+    )
+    kw = {"segments": _segments(), "participants": ["Ravi"], "meeting_date": date(2026, 11, 27)}
+    loose, _ = check_analysis(analysis, **kw, evidence_threshold=60)
+    strict, _ = check_analysis(analysis, **kw, evidence_threshold=100)
+    assert loose[0].needs_review is False and strict[0].needs_review is True

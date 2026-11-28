@@ -139,6 +139,49 @@ class MeetingScore:
     unsupported_evidence: float  # automatic proxy for the faithfulness audit
     wer: float | None = None
     matches: dict[str, list[Match]] = field(default_factory=dict)
+    flags: "FlagScore | None" = None
+    wrong: list[bool] = field(default_factory=list)  # per predicted item, decisions first
+
+
+@dataclass
+class FlagScore:
+    """How well "Needs review" flags pick out wrong items (EVAL). An item is wrong when it matches
+    no gold item, or is an action item whose owner or due date is wrong."""
+
+    flagged: int
+    wrong: int
+    flagged_wrong: int
+    total: int
+
+    @property
+    def precision(self) -> float | None:
+        return self.flagged_wrong / self.flagged if self.flagged else None
+
+    @property
+    def recall(self) -> float | None:
+        return self.flagged_wrong / self.wrong if self.wrong else None
+
+    @property
+    def review_load(self) -> float | None:
+        """Share of items a person has to check."""
+        return self.flagged / self.total if self.total else None
+
+    @property
+    def unflagged_precision(self) -> float | None:
+        """Share of the items shown without a flag that are right: what can be trusted as is."""
+        unflagged = self.total - self.flagged
+        return (unflagged - (self.wrong - self.flagged_wrong)) / unflagged if unflagged else None
+
+
+def flag_score(flags: list[bool], wrong: list[bool]) -> FlagScore:
+    if len(flags) != len(wrong):
+        raise ValueError("one flag per predicted item")
+    return FlagScore(
+        flagged=sum(flags),
+        wrong=sum(wrong),
+        flagged_wrong=sum(f and w for f, w in zip(flags, wrong, strict=True)),
+        total=len(flags),
+    )
 
 
 def score_meeting(
@@ -148,10 +191,14 @@ def score_meeting(
     *,
     evidence_ok: list[bool],
     wer: float | None = None,
+    flags: list[bool] | None = None,
+    owners_annotated: bool = True,
 ) -> MeetingScore:
     """reference: gold notes (eval/README.md); predicted: decisions/action_items as stored
     (decision_text, task_text, owner, due_date, due_date_text). evidence_ok: one flag per
-    predicted decision and action item, from services/evidence.py."""
+    predicted decision and action item, from services/evidence.py. flags: the system's
+    needs_review per predicted item (decisions first). owners_annotated=False (e.g. a public
+    corpus without owners or dates) leaves owner and date accuracy out."""
     r_act, p_act = reference.get("action_items", []), predicted.get("action_items", [])
     r_dec, p_dec = reference.get("decisions", []), predicted.get("decisions", [])
     act = match_items([r["task"] for r in r_act], [p["task_text"] for p in p_act])
@@ -166,6 +213,15 @@ def score_meeting(
             p_act[m.pred].get("due_date_text"),
         )
         for m in act
+    ]
+    if not owners_annotated:
+        owners, dates = [], []
+    owner_ok = {m.pred: ok for m, ok in zip(act, owners, strict=False)}
+    date_ok = {m.pred: ok for m, ok in zip(act, dates, strict=False)}
+    matched_act = {m.pred for m in act}
+    wrong = [j not in {m.pred for m in dec} for j in range(len(p_dec))] + [
+        j not in matched_act or not owner_ok.get(j, True) or not date_ok.get(j, True)
+        for j in range(len(p_act))
     ]
     matched_dec = {m.pred for m in dec}
     suggestions = reference.get("not_decisions", [])
@@ -185,6 +241,8 @@ def score_meeting(
         unsupported_evidence=(evidence_ok.count(False) / len(evidence_ok)) if evidence_ok else 0.0,
         wer=wer,
         matches={"action_items": act, "decisions": dec},
+        flags=flag_score(flags, wrong) if flags is not None else None,
+        wrong=wrong,
     )
 
 

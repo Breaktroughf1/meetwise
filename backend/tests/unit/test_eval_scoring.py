@@ -71,19 +71,135 @@ def test_score_meeting_counts_suggestions_as_decisions() -> None:
     assert round(s.unsupported_evidence, 3) == 0.333
 
 
+def _run(tmp_path, **kw):
+    ns = {
+        "gold": eval_run.GOLD,
+        "out": tmp_path,
+        "runs": 1,
+        "fake": True,
+        "stt": False,
+        "thresholds": (60, 85, 95),
+        "no_baseline": False,
+    } | kw
+    return eval_run.asyncio.run(eval_run.evaluate(eval_run.argparse.Namespace(**ns)))
+
+
 def test_offline_run_on_the_gold_meeting(tmp_path) -> None:
-    out = eval_run.asyncio.run(
-        eval_run.evaluate(
-            eval_run.argparse.Namespace(
-                gold=eval_run.GOLD, out=tmp_path, runs=1, fake=True, stt=False
-            )
-        )
-    )
+    out = _run(tmp_path)
     results = json.loads((out / "results.json").read_text())
-    sample = results["meetings"]["sprint-planning"][0]
+    sample = results["variants"]["full"]["sprint-planning"][0]
     # The fake LLM returns the reference-quality notes: the harness must score them as such.
     assert sample["action_f1"] == 1.0 and sample["decision_precision"] == 1.0
     assert sample["owner_accuracy"] == 1.0 and sample["date_accuracy"] == 1.0
     assert sample["suggestions_as_decisions"] == 0
-    assert (out / "report.md").read_text().startswith("# MeetWise evaluation run")
-    assert "human_confirm" in (out / "review.csv").read_text()
+    report = (out / "report.md").read_text()
+    assert report.startswith("# MeetWise evaluation run")
+    assert "Baseline A (no verification) vs full system" in report
+    assert "| 60 |" in report and "| 95 |" in report
+    review = (out / "review.csv").read_text()
+    assert "human_confirm" in review and "human_faithful" in review
+
+
+def test_baseline_and_full_score_the_same_model_output(tmp_path) -> None:
+    """EVAL: the paired comparison. Same items, so F1 is equal; the baseline keeps the model's
+    computed date (wrong for "by Friday" here) and flags nothing."""
+    results = json.loads((_run(tmp_path) / "results.json").read_text())
+    base = results["variants"]["baseline"]["sprint-planning"][0]
+    full = results["variants"]["full"]["sprint-planning"][0]
+    assert base["action_f1"] == full["action_f1"]
+    assert base["review_load"] == 0.0 and base["flag_precision"] is None
+    assert full["review_load"] > 0
+    assert full["date_accuracy"] >= base["date_accuracy"]
+    assert results["variants"]["t85"]["sprint-planning"][0]["review_load"] == full["review_load"]
+    flags = results["items"][0]["flags"]
+    assert set(flags) == {"full", "baseline", "t60", "t85", "t95"}
+
+
+def test_no_baseline_and_no_sweep(tmp_path) -> None:
+    results = json.loads(
+        (_run(tmp_path, thresholds=(), no_baseline=True) / "results.json").read_text()
+    )
+    assert set(results["variants"]) == {"full"}
+
+
+def test_flag_score() -> None:
+    from evaluation.scoring import flag_score
+
+    f = flag_score([True, True, False, False], [True, False, True, False])
+    assert (f.precision, f.recall, f.review_load, f.unflagged_precision) == (0.5, 0.5, 0.5, 0.5)
+    none = flag_score([False, False], [False, False])
+    assert none.precision is None and none.recall is None and none.unflagged_precision == 1.0
+    import pytest
+
+    with pytest.raises(ValueError):
+        flag_score([True], [True, False])
+
+
+def test_wrong_items_include_bad_owners_and_unmatched() -> None:
+    ref = {"action_items": [{"task": "Send the budget report", "owner": "Ravi", "due_date": None}]}
+    pred = {
+        "decisions": [{"decision_text": "Adopt Postgres"}],
+        "action_items": [
+            {"task_text": "Send budget report", "owner": "Anita", "due_date": None},
+        ],
+    }
+    s = score_meeting("m", ref, pred, evidence_ok=[True, True], flags=[False, True])
+    assert s.wrong == [True, True]  # unmatched decision; matched task with the wrong owner
+    assert s.flags.flagged_wrong == 1 and s.flags.recall == 0.5
+    loose = score_meeting(
+        "m", ref, pred, evidence_ok=[True, True], flags=[False, True], owners_annotated=False
+    )
+    assert loose.wrong == [True, False] and loose.owner_accuracy is None
+
+
+def test_human_report_joins_judgements(tmp_path) -> None:
+    import csv
+
+    from evaluation import human
+
+    out = _run(tmp_path)
+    rows = list(csv.DictReader((out / "review.csv").open()))
+    judged = [r for r in rows if r["id"]]
+    for k, r in enumerate(judged):
+        r["human_faithful"] = "no" if k == 0 else "yes"
+    with (out / "review.csv").open("w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=rows[0].keys())
+        w.writeheader()
+        w.writerows(rows)
+    text = human.report(out)
+    assert f"{len(judged)} of {len(judged)} extracted items judged" in text
+    scores = human.score_variants(
+        json.loads((out / "results.json").read_text())["items"],
+        human.judgements(out / "review.csv"),
+    )
+    assert scores["baseline"].unfaithful == 1 and scores["baseline"].flag_recall == 0.0
+    assert scores["baseline"].unflagged_unfaithful_rate == 1 / len(judged)
+    assert (out / "human_report.md").exists()
+
+
+def test_agreement_between_annotators(tmp_path) -> None:
+    from evaluation import agreement
+
+    a = {
+        "decisions": [{"decision": "Use Supabase for auth"}],
+        "action_items": [
+            {"task": "Send the budget report", "owner": "Ravi", "due_date": "2026-11-20"},
+            {"task": "Book the demo room", "owner": "Anita", "due_date": None},
+        ],
+    }
+    b = {
+        "decisions": [{"decision": "Supabase will be used for auth"}],
+        "action_items": [
+            {"task": "Send budget report", "owner": "Ravi Kumar", "due_date": "2026-11-21"},
+        ],
+    }
+    r = agreement.compare("m", a, b)
+    assert r.decision_f1 == 1.0 and r.action_f1 == 2 / 3
+    assert r.owner_agreement == 1.0 and r.date_agreement == 0.0
+    d = tmp_path / "m"
+    d.mkdir()
+    (d / "notes.json").write_text(json.dumps(a))
+    assert "No meeting has a second annotation" in agreement.report(tmp_path)
+    (d / agreement.SECOND).write_text(json.dumps(b))
+    text = agreement.report(tmp_path)
+    assert "| m |" in text and "| all |" in text
