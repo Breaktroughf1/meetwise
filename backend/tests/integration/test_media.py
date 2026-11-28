@@ -64,3 +64,30 @@ async def test_other_users_and_text_meetings_get_404(api, two_users, auth_header
     )
     tid = text.json()["id"]
     assert (await api.get(f"/api/meetings/{tid}/media", headers=auth_header(a))).status_code == 404
+
+
+async def test_media_reads_only_the_requested_range(
+    api, storage, two_users, auth_header, monkeypatch
+) -> None:
+    """Scrubbing reads byte ranges from storage, never the whole recording."""
+    from app.api import meetings
+
+    a, _ = two_users
+    h = auth_header(a)
+    mid = await audio_meeting(api, h)
+    url = f"/api/meetings/{mid}/media"
+
+    async def no_full_read(path):  # the media endpoint must not download whole files
+        raise AssertionError("whole-file download")
+
+    monkeypatch.setattr(storage, "download", no_full_read)
+    monkeypatch.setattr(meetings, "MEDIA_CHUNK", 100)
+
+    part = await api.get(url, headers=h | {"Range": "bytes=10-19"})
+    assert part.status_code == 206 and part.content == MP3[10:20]
+    # Open-ended ranges are capped to one chunk; the player asks for the rest.
+    first = await api.get(url, headers=h | {"Range": "bytes=0-"})
+    assert first.status_code == 206 and first.content == MP3[:100]
+    assert first.headers["content-range"] == f"bytes 0-99/{len(MP3)}"
+    assert first.headers["content-length"] == "100"
+    assert [r[1:] for r in storage.range_reads] == [(10, 19), (0, 99)]

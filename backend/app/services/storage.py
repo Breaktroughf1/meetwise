@@ -3,6 +3,7 @@
 Paths always start with {user_id}/{meeting_id}/ (BR-03).
 """
 
+from collections.abc import AsyncIterator
 from typing import Protocol
 
 import httpx
@@ -17,6 +18,9 @@ class StorageError(Exception):
 class Storage(Protocol):
     async def upload(self, path: str, data: bytes, content_type: str) -> None: ...
     async def download(self, path: str) -> bytes: ...
+    async def size(self, path: str) -> int: ...
+    async def download_range(self, path: str, start: int, end: int) -> bytes: ...
+    def stream(self, path: str) -> AsyncIterator[bytes]: ...
     async def delete(self, paths: list[str]) -> None: ...
     async def create_upload_url(self, path: str) -> str: ...
 
@@ -52,6 +56,39 @@ class SupabaseStorage:
             raise StorageError(f"download failed: HTTP {res.status_code}")
         return res.content
 
+    async def size(self, path: str) -> int:
+        """Object size in bytes (HEAD), so media requests never read the whole file."""
+        async with self._client() as client:
+            res = await client.head(f"{self._base}/object/{self._bucket}/{path}")
+        length = res.headers.get("content-length", "")
+        if res.status_code >= 300 or not length.isdigit():
+            raise StorageError(f"size failed: HTTP {res.status_code}")
+        return int(length)
+
+    async def download_range(self, path: str, start: int, end: int) -> bytes:
+        """Bytes start..end (inclusive) of the object, read with an HTTP Range request."""
+        async with self._client() as client:
+            res = await client.get(
+                f"{self._base}/object/{self._bucket}/{path}",
+                headers={"Range": f"bytes={start}-{end}"},
+            )
+        if res.status_code == 200:  # range ignored: slice the full body
+            return res.content[start : end + 1]
+        if res.status_code != 206:
+            raise StorageError(f"range download failed: HTTP {res.status_code}")
+        return res.content
+
+    async def stream(self, path: str) -> AsyncIterator[bytes]:
+        """The object in chunks, for whole-file responses without holding it in memory."""
+        async with (
+            self._client() as client,
+            client.stream("GET", f"{self._base}/object/{self._bucket}/{path}") as res,
+        ):
+            if res.status_code >= 300:
+                raise StorageError(f"download failed: HTTP {res.status_code}")
+            async for chunk in res.aiter_bytes(256 * 1024):
+                yield chunk
+
     async def delete(self, paths: list[str]) -> None:
         if not paths:
             return
@@ -81,6 +118,7 @@ class MemoryStorage:
     def __init__(self) -> None:
         self.objects: dict[str, tuple[bytes, str]] = {}
         self.upload_urls: list[str] = []
+        self.range_reads: list[tuple[str, int, int]] = []
 
     async def upload(self, path: str, data: bytes, content_type: str) -> None:
         if path in self.objects:
@@ -91,6 +129,23 @@ class MemoryStorage:
         if path not in self.objects:
             raise StorageError("missing")
         return self.objects[path][0]
+
+    def _object(self, path: str) -> bytes:
+        if path not in self.objects:
+            raise StorageError("missing")
+        return self.objects[path][0]
+
+    async def size(self, path: str) -> int:
+        return len(self._object(path))
+
+    async def download_range(self, path: str, start: int, end: int) -> bytes:
+        self.range_reads.append((path, start, end))
+        return self._object(path)[start : end + 1]
+
+    async def stream(self, path: str) -> AsyncIterator[bytes]:
+        data = self._object(path)
+        for i in range(0, len(data), 256 * 1024):
+            yield data[i : i + 256 * 1024]
 
     async def delete(self, paths: list[str]) -> None:
         for p in paths:
