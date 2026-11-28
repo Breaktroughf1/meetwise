@@ -8,6 +8,7 @@ from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile
+from fastapi.responses import StreamingResponse
 from sqlalchemy import delete, func, insert, or_, select, update
 from sqlalchemy import text as sql_text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -89,6 +90,10 @@ from app.services.usage import check_audio_cap
 router = APIRouter(prefix="/meetings", tags=["meetings"])
 log = logging.getLogger("meetwise.api.meetings")
 IST = ZoneInfo("Asia/Kolkata")
+# Largest slice one media request returns. Players ask for open-ended ranges ("bytes=0-") and
+# then request the next part, so scrubbing never reads the whole recording (up to 50 MB).
+MEDIA_CHUNK = 2 * 1024 * 1024
+
 MEDIA_CONTENT_TYPE = {
     "mp3": "audio/mpeg",
     "wav": "audio/wav",
@@ -893,13 +898,12 @@ async def get_meeting_media(
     if not path:
         raise not_found()
     try:
-        data = await storage.download(path)
+        file_size = await storage.size(path)
     except StorageError as exc:
         raise not_found() from exc
 
     ext = m.file_path.rsplit(".", 1)[-1].lower()
     media_type = MEDIA_CONTENT_TYPE.get(ext, "application/octet-stream")
-    file_size = len(data)
 
     try:
         byte_range = parse_byte_range(request.headers.get("range"), file_size)
@@ -907,22 +911,29 @@ async def get_meeting_media(
         return Response(status_code=416, headers={"Content-Range": f"bytes */{file_size}"})
     if byte_range:
         start, end = byte_range
+        end = min(end, start + MEDIA_CHUNK - 1)
+        try:
+            data = await storage.download_range(path, start, end)
+        except StorageError as exc:
+            raise not_found() from exc
         return Response(
-            content=data[start : end + 1],
+            content=data,
             status_code=206,
             headers={
                 "Content-Range": f"bytes {start}-{end}/{file_size}",
                 "Accept-Ranges": "bytes",
-                "Content-Length": str(end - start + 1),
+                "Content-Length": str(len(data)),
             },
             media_type=media_type,
         )
 
-    headers = {
-        "Accept-Ranges": "bytes",
-        "Content-Length": str(file_size),
-    }
-    return Response(content=data, status_code=200, headers=headers, media_type=media_type)
+    # No Range header (rare for players): stream the file instead of loading it into memory.
+    return StreamingResponse(
+        storage.stream(path),
+        status_code=200,
+        headers={"Accept-Ranges": "bytes", "Content-Length": str(file_size)},
+        media_type=media_type,
+    )
 
 
 def segment_out(r: TranscriptSegment, names: dict[str, str] | None = None) -> SegmentOut:

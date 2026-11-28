@@ -113,3 +113,42 @@ async def test_ask_without_hits_skips_the_llm(monkeypatch) -> None:
     monkeypatch.setattr(semantic, "search", none)
     llm = FakeLLMProvider()
     assert (await semantic.ask(None, "q?", None, llm)).found is False and llm.calls == []
+
+
+async def test_supabase_storage_size_ranges_and_stream(monkeypatch) -> None:
+    """Media playback: HEAD for the size, Range for a slice, streaming for whole files."""
+    body = bytes(range(256)) * 4
+    seen: list[tuple[str, str | None]] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen.append((req.method, req.headers.get("range")))
+        if req.method == "HEAD":
+            return httpx.Response(200, headers={"content-length": str(len(body))})
+        rng = req.headers.get("range")
+        if rng:
+            start, end = (int(x) for x in rng.removeprefix("bytes=").split("-"))
+            return httpx.Response(206, content=body[start : end + 1])
+        return httpx.Response(200, content=body)
+
+    st = storage_with(handler, monkeypatch)
+    assert await st.size("u/m/a.mp3") == len(body)
+    assert await st.download_range("u/m/a.mp3", 10, 19) == body[10:20]
+    assert b"".join([c async for c in st.stream("u/m/a.mp3")]) == body
+    assert seen == [("HEAD", None), ("GET", "bytes=10-19"), ("GET", None)]
+
+
+async def test_supabase_storage_range_fallbacks_and_errors(monkeypatch) -> None:
+    body = b"0123456789"
+    ignored = storage_with(lambda req: httpx.Response(200, content=body), monkeypatch)
+    assert await ignored.download_range("p", 2, 4) == b"234"  # server ignored Range: slice
+
+    missing = storage_with(lambda req: httpx.Response(404), monkeypatch)
+    for call in (missing.size("p"), missing.download_range("p", 0, 1)):
+        with pytest.raises(StorageError):
+            await call
+    with pytest.raises(StorageError):
+        _ = [c async for c in missing.stream("p")]
+    with pytest.raises(StorageError):  # a size that is not a number
+        await storage_with(
+            lambda req: httpx.Response(200, headers={"content-length": "x"}), monkeypatch
+        ).size("p")
