@@ -5,6 +5,7 @@
 #   scripts/paper.sh --check              # only check that this machine is ready
 #   scripts/paper.sh --full-ami           # all 140 AMI meetings (about 14 hours more)
 #   scripts/paper.sh --zip ~/Downloads/ami_public_manual_1.6.2.zip --runs 3 --no-audio
+#   scripts/paper.sh --from 5             # resume: keep finished runs, start at step 5 (or 6, 7)
 #
 # What it does:
 #   1. Checks Docker, the NVIDIA GPU, tcpdump, sudo, AIRGAPPED=true, Ollama and its two models,
@@ -25,7 +26,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-RUNS=3 SPLIT="test" AUDIO=1 CHECK_ONLY=0 ZIP_SRC=""
+RUNS=3 SPLIT="test" AUDIO=1 CHECK_ONLY=0 ZIP_SRC="" FROM=1
 while [ $# -gt 0 ]; do
   case "$1" in
     --runs) RUNS=$2; shift ;;
@@ -33,7 +34,8 @@ while [ $# -gt 0 ]; do
     --full-ami) SPLIT="all" ;;
     --no-audio) AUDIO=0 ;;
     --check) CHECK_ONLY=1 ;;
-    -h|--help) sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --from) FROM=$2; shift ;;
+    -h|--help) sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option: $1 (see --help)" >&2; exit 2 ;;
   esac
   shift
@@ -69,6 +71,10 @@ download() {  # url file: resumable, patient with a busy server; skips files alr
   return 1
 }
 has_model() { curl -fsS "$OLLAMA/api/tags" | grep -q "\"name\":\"$1"; }
+# Ask Ollama to drop the LLM from the GPU now (it reloads on the next request): on an 8 GB GPU the
+# speech models and a 7B LLM do not fit together.
+unload_llm() { curl -fsS "$OLLAMA/api/generate" -d "{\"model\":\"$MODEL\",\"keep_alive\":0}" >/dev/null || true; }
+run_dir() { [ -d "$1" ] && latest "$1"; }
 
 # ---------------------------------------------------------------------------------------------
 step "1/7 Checks"
@@ -153,45 +159,63 @@ if [ "$AUDIO" = 1 ]; then
 fi
 
 # ---------------------------------------------------------------------------------------------
-step "4/7 Baseline A vs full system, threshold sweep ($RUNS runs per meeting)"
-docker restart meetwise-worker-1 >/dev/null  # free the worker's GPU memory for the runs
-./meetwise eval run --runs "$RUNS" --gold /eval/gold-ami --out "/$OUT/ami"
-./meetwise eval run --runs "$RUNS" --stt --out "/$OUT/own"
-
-if [ "$AUDIO" = 1 ] && [ -d eval/gold-ami-asr ]; then
-  step "5/7 Speech recognition end to end on AMI audio (WER)"
-  ./meetwise eval run --runs 1 --stt --gold /eval/gold-ami-asr --out "/$OUT/ami-asr"
+if [ "$FROM" -le 4 ]; then
+  step "4/7 Baseline A vs full system, threshold sweep ($RUNS runs per meeting)"
+  docker restart meetwise-worker-1 >/dev/null  # free the worker's GPU memory for the runs
+  ./meetwise eval run --runs "$RUNS" --gold /eval/gold-ami --out "/$OUT/ami"
+  unload_llm
+  ./meetwise eval run --runs "$RUNS" --stt --out "/$OUT/own"
 else
+  step "4/7 Comparison: kept from the earlier run ($(run_dir "$OUT/ami" || echo none))"
+fi
+
+if [ "$FROM" -le 5 ] && [ "$AUDIO" = 1 ] && [ -d eval/gold-ami-asr ]; then
+  step "5/7 Speech recognition end to end on AMI audio (WER)"
+  docker restart meetwise-worker-1 >/dev/null
+  unload_llm
+  ./meetwise eval run --runs 1 --stt --gold /eval/gold-ami-asr --out "/$OUT/ami-asr"
+elif [ "$FROM" -le 5 ]; then
   step "5/7 Speech recognition on AMI audio: skipped (--no-audio, or no audio downloaded)"
+else
+  step "5/7 Speech recognition: kept from the earlier run"
 fi
 
 # ---------------------------------------------------------------------------------------------
-step "6/7 Systems benchmark under packet capture"
-docker restart meetwise-worker-1 >/dev/null
-sleep 10
-stopfile="$PWD/$PAPER/.capture-stop"; rm -f "$stopfile"
-sudo AIRGAP_OUT="$PWD/$PAPER/airgap" scripts/airgap_capture.sh --until "$stopfile" &
-capture_pid=$!
-sleep 5
-: >"$OUT/bench.txt"
-shopt -s nullglob
-recordings=(eval/bench/*.{m4a,mp3,wav,mp4,webm,mov,mkv})
-[ ${#recordings[@]} -gt 0 ] || echo "No recordings in eval/bench/: the systems table will be empty."
-for f in "${recordings[@]}"; do
-  for r in $(seq 1 "$RUNS"); do
-    echo "-- $(basename "$f") run $r"
-    ./meetwise bench "$f" | tee -a "$OUT/bench.txt"
-  done
-done
-./meetwise check-ai >/dev/null || echo "(check-ai reported a problem; see the log above)"
-touch "$stopfile"
 capture_status=0
-wait "$capture_pid" || capture_status=$?
+if [ "$FROM" -le 6 ]; then
+  step "6/7 Systems benchmark under packet capture"
+  docker restart meetwise-worker-1 >/dev/null
+  unload_llm
+  sleep 10
+  stopfile="$PWD/$PAPER/.capture-stop"; rm -f "$stopfile"
+  sudo AIRGAP_OUT="$PWD/$PAPER/airgap" scripts/airgap_capture.sh --until "$stopfile" &
+  capture_pid=$!
+  trap 'touch "$stopfile"' EXIT  # never leave the capture running if something fails
+  sleep 5
+  : >"$OUT/bench.txt"
+  shopt -s nullglob
+  recordings=(eval/bench/*.{m4a,mp3,wav,mp4,webm,mov,mkv})
+  [ ${#recordings[@]} -gt 0 ] || echo "No recordings in eval/bench/: the systems table will be empty."
+  for f in "${recordings[@]}"; do
+    for r in $(seq 1 "$RUNS"); do
+      echo "-- $(basename "$f") run $r"
+      ./meetwise bench "$f" | tee -a "$OUT/bench.txt" || echo "   (benchmark run failed; see above)"
+    done
+  done
+  ./meetwise check-ai >/dev/null || echo "(check-ai reported a problem; see the log above)"
+  touch "$stopfile"
+  wait "$capture_pid" || capture_status=$?
+else
+  step "6/7 Benchmark and capture: kept from the earlier run"
+fi
 
 # ---------------------------------------------------------------------------------------------
 step "7/7 Tables"
-cmd=(./meetwise eval tables --run "ami=/$(latest "$OUT/ami")" --run "own=/$(latest "$OUT/own")")
-[ -d "$OUT/ami-asr" ] && cmd+=(--run "ami-asr=/$(latest "$OUT/ami-asr")")
+cmd=(./meetwise eval tables)
+for d in ami own ami-asr; do
+  r=$(run_dir "$OUT/$d" || true)
+  [ -n "$r" ] && cmd+=(--run "$d=/$r")
+done
 [ -s "$OUT/bench.txt" ] && cmd+=(--bench "/$OUT/bench.txt")
 [ -s "$PAPER/airgap/report.txt" ] && cmd+=(--airgap "/$PAPER/airgap/report.txt")
 cmd+=(--out "/$PAPER")
@@ -204,7 +228,7 @@ Done. Results:
   Tables:         $PAPER/paper_tables.md and $PAPER/paper_tables.tex
   Runs:           $OUT/ (results.json, report.md, review.csv per run)
   Systems:        $OUT/bench.txt
-  Air-gap:        $PAPER/airgap/report.txt ($( [ "$capture_status" = 0 ] && echo "no outbound traffic" || echo "OUTBOUND TRAFFIC FOUND: read the report" ))
+  Air-gap:        $PAPER/airgap/report.txt ($(grep -h '^RESULT' "$PAPER/airgap/report.txt" 2>/dev/null || echo "no capture yet"); exit code $capture_status)
   Log:            $LOG
 
 Still to do by people (the paper needs these; a script must not invent them):

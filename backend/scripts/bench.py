@@ -10,6 +10,8 @@ Runs the same stages as the worker with the providers in backend/.env:
 4. note generation with the configured LLM.
 
 The models load before timing starts, and that load is reported separately as the cold start.
+The speech models are released before note generation (as on an 8 GB GPU they do not fit next to
+the LLM); a failed analysis is recorded, not fatal.
 Prints a short table and one JSON line (prefixed "BENCH ") to collect into the paper's table.
 Only numbers are printed, never transcript text.
 
@@ -131,6 +133,7 @@ def summary(audio_seconds: float, stages: dict, cold_start_s: float, baseline_mi
         "stages": stages,
         "rtf_transcribe": real_time_factor(stages["transcribe"]["seconds"], audio_seconds),
         "rtf_speech_total": real_time_factor(stt_s, audio_seconds),
+        "analyse_failed": stages.get("analyse", {}).get("failed"),
         "total_seconds": round(sum(v["seconds"] for v in stages.values()), 2),
         "gpu_idle_mib": baseline_mib,
         "gpu_peak_mib": max(peaks) if peaks else None,
@@ -181,23 +184,35 @@ def run(path: Path, *, use_llm: bool) -> dict:
         if stt.diarizer is not None:
             with st.stage("diarize"):
                 utterances = assign_speakers(utterances, stt.diarizer.diarize(samples))
+        device = getattr(model, "device", None)
         if use_llm:
+            # Free the speech models first: on an 8 GB GPU, Whisper, the speaker model and a 7B
+            # LLM do not fit together, and Ollama would spill to the CPU and time out.
+            del model
+            release_speech_models(stt)
             llm = get_llm_provider(settings)
             segs = [
                 PromptSegment(i, u.start_ms, u.speaker, u.text) for i, u in enumerate(utterances)
             ]
+            outcome = None
             with st.stage("analyse"):
-                outcome = asyncio.run(
-                    run_analysis(
-                        llm,
-                        title="Benchmark",
-                        meeting_date=date.today(),
-                        participants=[],
-                        segments=segs,
+                try:
+                    outcome = asyncio.run(
+                        run_analysis(
+                            llm,
+                            title="Benchmark",
+                            meeting_date=date.today(),
+                            participants=[],
+                            segments=segs,
+                        )
                     )
-                )
-            st.results["analyse"]["llm_calls"] = outcome.llm_calls
-        result = summary(audio_seconds, st.results, cold, idle, getattr(model, "device", None))
+                except Exception as exc:  # record it; the speech numbers still count
+                    analyse_error = type(exc).__name__
+                else:
+                    analyse_error = None
+            st.results["analyse"]["llm_calls"] = outcome.llm_calls if outcome else None
+            st.results["analyse"]["failed"] = analyse_error
+        result = summary(audio_seconds, st.results, cold, idle, device)
         result.update(
             {
                 "utterances": len(utterances),
@@ -211,6 +226,23 @@ def run(path: Path, *, use_llm: bool) -> dict:
     finally:
         if sampler:
             sampler.stop()
+
+
+def release_speech_models(stt) -> None:
+    """Drop the cached speech and speaker models and return their GPU memory."""
+    import gc
+
+    from app.services.providers import faster_whisper as fw
+    from app.services.providers import pyannote_diarizer as pd
+
+    stt._model = None
+    fw._MODELS.clear()
+    pd._PIPELINES.clear()
+    pd._DEVICES.clear()
+    gc.collect()
+    torch = sys.modules.get("torch")
+    if torch is not None and torch.cuda.is_available():
+        torch.cuda.empty_cache()
 
 
 def _silence(seconds: float):
