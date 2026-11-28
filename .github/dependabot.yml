@@ -29,6 +29,9 @@ updates:
       - { dependency-name: av, versions: [">=19"] }
       # GPU extra matches the CUDA 12.4 drivers (r550) the owner's machine runs.
       - { dependency-name: nvidia-cublas-cu12, versions: [">=12.5"] }
+      # GPU speaker detection (diarization-gpu) keeps every CUDA library on 12.6, the PyTorch build
+      # closest to those drivers.
+      - { dependency-name: nvidia-nvjitlink-cu12, versions: [">=12.7"] }
   - package-ecosystem: npm
     directory: /frontend
     schedule: { interval: weekly }

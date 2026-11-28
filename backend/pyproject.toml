@@ -32,6 +32,15 @@ gpu = [
     "nvidia-cublas-cu12>=12.4,<12.5",  # match the CUDA 12.4 drivers (r550) we target
     "nvidia-cudnn-cu12>=9.1,<10",
 ]
+# GPU transcription and GPU speaker detection together (./meetwise up --gpu --diarize). PyTorch for
+# CUDA 12.6 (the oldest CUDA build of PyTorch >= 2.8) brings its own cuBLAS 12.6 and cuDNN 9, which
+# faster-whisper then shares. CUDA 12.6 runs on r525+ drivers (CUDA minor-version compatibility).
+diarization-gpu = [
+    "pyannote.audio>=4.1,<5",
+    "torch>=2.8",
+    "torchaudio>=2.8",
+    "nvidia-nvjitlink-cu12>=12.6,<12.7",  # keep every CUDA library on 12.6 (cuSPARSE leaves it open)
+]
 
 [dependency-groups]
 dev = [
@@ -43,6 +52,11 @@ dev = [
 
 [tool.uv]
 package = false
+# One PyTorch build per image: CPU (diarization) or CUDA 12.6 (diarization-gpu, which replaces gpu).
+conflicts = [
+    [{ extra = "diarization" }, { extra = "diarization-gpu" }],
+    [{ extra = "gpu" }, { extra = "diarization-gpu" }],
+]
 
 [tool.ruff]
 line-length = 100
@@ -67,13 +81,25 @@ testpaths = ["tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 
-# Speaker detection runs on the CPU build of PyTorch: the default Linux wheels bundle CUDA 12.8
-# libraries that clash with the CUDA 12.4 cuBLAS pinned for faster-whisper on the GPU.
+# Speaker detection on the CPU uses the CPU build of PyTorch: the default Linux wheels bundle CUDA
+# 12.8 libraries that clash with the CUDA 12.4 cuBLAS pinned for faster-whisper on the GPU. On the
+# GPU it uses the CUDA 12.6 build, closest to the r550 drivers we target.
 [[tool.uv.index]]
 name = "pytorch-cpu"
 url = "https://download.pytorch.org/whl/cpu"
 explicit = true
 
+[[tool.uv.index]]
+name = "pytorch-cu126"
+url = "https://download.pytorch.org/whl/cu126"
+explicit = true
+
 [tool.uv.sources]
-torch = { index = "pytorch-cpu" }
-torchaudio = { index = "pytorch-cpu" }
+torch = [
+    { index = "pytorch-cpu", extra = "diarization" },
+    { index = "pytorch-cu126", extra = "diarization-gpu" },
+]
+torchaudio = [
+    { index = "pytorch-cpu", extra = "diarization" },
+    { index = "pytorch-cu126", extra = "diarization-gpu" },
+]

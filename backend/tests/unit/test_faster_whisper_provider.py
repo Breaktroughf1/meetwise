@@ -131,3 +131,24 @@ async def test_download_or_file_errors_do_not_fall_back_to_cpu() -> None:
             provider._load_model()
     assert exc_info.value.code == "E-STT-01"
     assert loads == ["cuda"]  # no pointless second download attempt on the CPU
+
+
+def test_onnxruntime_telemetry_is_switched_off_before_loading() -> None:
+    from app.services.providers import faster_whisper as fw
+
+    calls: list[str] = []
+
+    class FakeWhisperModel:
+        def __init__(self, model, device, compute_type):
+            calls.append("model")
+
+    fw._MODELS.clear()
+    with (
+        patch("onnxruntime.disable_telemetry_events", side_effect=lambda: calls.append("off")),
+        patch.dict(
+            "sys.modules", {"faster_whisper": SimpleNamespace(WhisperModel=FakeWhisperModel)}
+        ),
+    ):
+        fw._load_whisper("tiny", "cpu", "int8")
+    fw._MODELS.clear()
+    assert calls == ["off", "model"]

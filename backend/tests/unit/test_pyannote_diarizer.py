@@ -44,9 +44,11 @@ def fake_pyannote(output, calls):
 @pytest.fixture(autouse=True)
 def fresh_cache(monkeypatch):
     pd._PIPELINES.clear()
+    pd._DEVICES.clear()
     monkeypatch.delenv("PYANNOTE_METRICS_ENABLED", raising=False)
     yield
     pd._PIPELINES.clear()
+    pd._DEVICES.clear()
 
 
 @needs_torch
@@ -163,3 +165,148 @@ def test_settings_wire_the_diarizer() -> None:
     assert isinstance(on.diarizer, pd.PyannoteDiarizer)
     assert (on.diarizer.token, on.diarizer.offline) == ("hf-test", True)
     assert on.diarizer.model == "pyannote/speaker-diarization-community-1"
+    assert on.diarizer.device == "auto"
+    pinned = get_stt_provider(
+        Settings(**base, stt_diarization="pyannote", diarization_device="cpu")
+    )
+    assert pinned.diarizer.device == "cpu"
+
+
+def test_noisy_library_warnings_are_hidden() -> None:
+    """The torchcodec warning starts with a newline; the filters must still match it."""
+    import warnings
+
+    def noisy_pyannote():
+        class Pipeline:
+            @staticmethod
+            def from_pretrained(model, token=None):
+                def run(file):
+                    warnings.warn("std(): degrees of freedom is <= 0.", UserWarning, stacklevel=1)
+                    return FakeAnnotation([])
+
+                return run
+
+        m = ModuleType("pyannote.audio")
+        m.Pipeline = Pipeline
+        return {"pyannote": ModuleType("pyannote"), "pyannote.audio": m}
+
+    with warnings.catch_warnings(record=True) as seen:
+        warnings.simplefilter("always")
+        with patch.dict(sys.modules, noisy_pyannote()):
+            if torch is not None:
+                pd.PyannoteDiarizer().diarize(np.zeros(10, dtype=np.float32))
+        warnings.filterwarnings("ignore", message=r"(?s).*torchcodec")
+        warnings.warn("\ntorchcodec is not installed correctly", UserWarning, stacklevel=1)
+    assert not [w for w in seen if "torchcodec" in str(w.message) or "degrees" in str(w.message)]
+
+
+class DevicePipeline:
+    """A pipeline that records which device it was moved to and can fail on the GPU."""
+
+    def __init__(self, fail_move=False, fail_on_gpu=False):
+        self.device = "cpu"
+        self.moves: list[str] = []
+        self.fail_move = fail_move
+        self.fail_on_gpu = fail_on_gpu
+
+    def to(self, device):
+        if self.fail_move and device.type == "cuda":
+            raise RuntimeError("CUDA error: unknown error\nmore")
+        self.moves.append(device.type)
+        self.device = device.type
+
+    def __call__(self, file):
+        if self.fail_on_gpu and self.device == "cuda":
+            raise torch.OutOfMemoryError("CUDA out of memory.")
+        return FakeAnnotation([(0.0, 1.0, "A"), (1.0, 2.0, "B")])
+
+
+def _with_pipeline(pipeline):
+    class Pipeline:
+        @staticmethod
+        def from_pretrained(model, token=None):
+            return pipeline
+
+    m = ModuleType("pyannote.audio")
+    m.Pipeline = Pipeline
+    return {"pyannote": ModuleType("pyannote"), "pyannote.audio": m}
+
+
+AUDIO = np.zeros(32_000, dtype=np.float32)
+
+
+@needs_torch
+def test_auto_uses_the_gpu_when_pytorch_sees_one(monkeypatch, caplog) -> None:
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    p = DevicePipeline()
+    with patch.dict(sys.modules, _with_pipeline(p)), caplog.at_level("INFO"):
+        d = pd.PyannoteDiarizer()
+        assert len(d.diarize(AUDIO)) == 2
+        d.diarize(AUDIO)
+    assert p.moves == ["cuda"]  # moved once, then cached on the GPU
+    ready = [r for r in caplog.records if r.getMessage() == "speaker detection model ready"]
+    assert len(ready) == 1 and ready[0].device == "cuda"
+
+
+@needs_torch
+def test_auto_without_a_gpu_stays_on_the_cpu(monkeypatch, caplog) -> None:
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+    p = DevicePipeline()
+    with patch.dict(sys.modules, _with_pipeline(p)), caplog.at_level("INFO"):
+        pd.PyannoteDiarizer().diarize(AUDIO)
+    assert p.moves == [] and not [r for r in caplog.records if r.levelname == "WARNING"]
+
+
+@needs_torch
+def test_cpu_setting_never_touches_cuda(monkeypatch) -> None:
+    monkeypatch.setattr(torch.cuda, "is_available", MagicMock(side_effect=AssertionError))
+    p = DevicePipeline()
+    with patch.dict(sys.modules, _with_pipeline(p)):
+        pd.PyannoteDiarizer(device="cpu").diarize(AUDIO)
+    assert p.moves == []
+
+
+@needs_torch
+def test_cuda_setting_without_a_gpu_warns_and_uses_the_cpu(monkeypatch, caplog) -> None:
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+    p = DevicePipeline()
+    with patch.dict(sys.modules, _with_pipeline(p)):
+        assert len(pd.PyannoteDiarizer(device="cuda").diarize(AUDIO)) == 2
+    assert p.moves == []
+    assert "cannot use the GPU" in caplog.text
+
+
+@needs_torch
+def test_gpu_that_fails_to_initialise_falls_back_to_the_cpu(monkeypatch, caplog) -> None:
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    p = DevicePipeline(fail_move=True)
+    with patch.dict(sys.modules, _with_pipeline(p)):
+        assert len(pd.PyannoteDiarizer().diarize(AUDIO)) == 2
+    assert p.device == "cpu"
+    warn = next(r for r in caplog.records if r.levelname == "WARNING")
+    assert warn.error_detail == "CUDA error: unknown error"  # first line only
+
+
+@needs_torch
+def test_gpu_out_of_memory_retries_on_the_cpu(monkeypatch, caplog) -> None:
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    p = DevicePipeline(fail_on_gpu=True)
+    with patch.dict(sys.modules, _with_pipeline(p)):
+        turns = pd.PyannoteDiarizer().diarize(AUDIO)
+    assert [t.speaker for t in turns] == ["A", "B"]
+    assert p.moves == ["cuda", "cpu"]
+    assert "retrying on the CPU" in caplog.text
+
+
+@needs_torch
+def test_other_errors_on_the_cpu_are_not_retried(monkeypatch) -> None:
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+
+    def broken(file):
+        raise RuntimeError("bad input")
+
+    with (
+        patch.dict(sys.modules, _with_pipeline(broken)),
+        pytest.raises(RuntimeError, match="bad input"),
+    ):
+        pd.PyannoteDiarizer().diarize(AUDIO)
