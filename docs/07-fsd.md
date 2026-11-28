@@ -22,6 +22,8 @@ Layout: a left sidebar (Dashboard, Meetings, Tasks, Settings) that collapses to 
 | S-10 | Settings | `/settings` | Profile, retention, data, delete account | AUTH-05, PRV-01, PRV-03 | R0/R1 |
 | S-11 | Workspace and members | `/workspaces/:id` | Team management | TEAM-* | R2 |
 | S-12 | Shared notes (public) | `/s/:token` | Read-only notes | EXP-04 | R2 |
+| S-13 | Ask | `/ask` | Questions across meetings | SRCH-01, SRCH-02 | R2 |
+| S-14 | Meeting templates | `/templates` | Custom AI extraction templates | — (post-M8) | R2 |
 
 ## 2. Screen specifications
 
@@ -47,7 +49,7 @@ Layout: a left sidebar (Dashboard, Meetings, Tasks, Settings) that collapses to 
 | Participants | Optional tag input, up to 20 names (each ≤ 60 characters) |
 | Names and terms | Audio only, optional (STT-05). Text box labelled "Names and terms (optional)", one entry per line or separated by commas: product names, acronyms, unusual names. Up to 50 entries, each ≤ 50 characters and ≤ 6 words. Helper text: "Helps the transcript spell names and jargon correctly." Sent with the participant names to the transcription provider as vocabulary hints; not used for the notes. Invalid input: "Use up to 50 names or terms, each up to 50 characters and 6 words." (server: E-GEN-03 with field `terms`) |
 | Input type | Segmented control: **Audio file** · **Video file** · **Transcript file** · **Paste text** · **Record audio** |
-| Meeting template | Domain extraction persona: **General** (default), **Sprint Planning**, **Sales Discovery & Demo (BANT)**, **1-on-1 Coaching**, or **Executive Brief** (`template_type`). |
+| Meeting template | Built-in: **General meeting** (default; "Summary, decisions and action items."), **Sprint planning or review**, **Sales discovery or demo**, **One-to-one**, **Executive or board briefing**, plus the user's own templates (S-14), shown as "{name} (Custom)" (`template_type`). |
 | File drop zone | Drag-and-drop or browse. Shows accepted formats and limits: "MP3, WAV, M4A up to 50 MB and 60 minutes", "MP4, WebM, MOV, MKV up to 50 MB and 60 minutes", or "TXT, DOCX, VTT, SRT up to 2 MB". |
 | Provider notice | "Meetings are transcribed and analysed locally on-device (100% offline via Faster-Whisper and Ollama) or by the configured AI provider; your content is never used for model training." Links to the privacy notice. With `GEMINI_TIER=free` (AI-03): displays the explicit free-tier notice. |
 | Consent checkbox | Required (ING-06) |
@@ -57,9 +59,9 @@ Client checks run first: extension, size and (audio) duration via the browser's 
 
 ### S-05 Meeting detail
 
-- **Header:** title (editable inline), meeting date, duration, source file name, template badge (when non-general), status badge, and actions: *✉ Draft Follow-up*, *Share*, *Regenerate analysis*, *Export*, *Delete*.
+- **Header:** title (editable inline), meeting date, duration, source file name, template badge (when non-general), status badge, and actions: *Share*, *Export* and a **More actions** menu with *Draft follow-up email*, *Regenerate analysis*, *Move to workspace* and *Delete meeting*.
 - **Sticky Media Player (`MediaPlayer.tsx`):** shown on completed audio/video meetings; streams via `GET /api/meetings/{id}/media` (HTTP 206 Partial Content byte-range seeking) with play/pause, timeline scrubber, volume control, ±10s skip buttons, and playback speed selector (`0.75x`, `1x`, `1.25x`, `1.5x`, `2x`). Clicking any timestamp chip on decisions, action items, evidence quotes, or transcript rows seeks playback immediately and highlights the active spoken segment in real time (**karaoke sync**).
-- **Follow-Up Email Drafter (`FollowUpDialog.tsx`):** opened via *✉ Draft Follow-up* (`POST /api/meetings/{id}/follow-up`); displays a tailored email subject, summary overview, decisions, and per-owner action items with **Copy Email** and **Open in Email Client (`mailto:`)** actions.
+- **Follow-Up Email Drafter (`FollowUpDialog.tsx`):** opened via *More actions → Draft follow-up email* (`POST /api/meetings/{id}/follow-up`); displays a tailored email subject, summary overview, decisions, and per-owner action items with **Copy Email** and **Open in Email Client (`mailto:`)** actions.
 - **Regenerate analysis (AI-11):** confirmation dialog "Regenerate the notes?" — "MeetWise will analyse the transcript again. AI items you have not confirmed or edited will be replaced; items you confirmed or edited are kept." Buttons *Cancel* and *Regenerate*. Only for a completed meeting; the page then shows the processing view until the new notes are ready.
 - **Processing view:** while status ≠ completed, a stepper (Uploaded → Transcribing → Analysing → Done) with elapsed time. On *failed*: error message (catalogue section 5) plus **Retry**.
 - **AI banner (REV-07):** shown while any item has needs_review=true or is unconfirmed: "AI-generated notes may contain errors. Review owners, dates and decisions before sharing."
@@ -90,7 +92,7 @@ Table with Task · Meeting (link) · Owner · Due · Status. Filters: status (de
 
 *Renamed from "My Tasks" (owner decision, 2026-11-23): the page lists every task of the user's meetings, not only the user's own.*
 - **Show:** segmented control "All tasks" (default) / "Assigned to me" (URL `?show=mine`, API `assigned=true`).
-- **Assigned to me:** a task linked to the user's account (TEAM-04); or, when linked to nobody, a task whose owner text matches the user's display name (case- and space-insensitive; the full name or its first word, so "Ravi" matches "Ravi Kumar" and "Ravindra" does not). Matching only filters the list; it never writes an owner (AI faithfulness).
+- **Assigned to me:** a task linked to the user's account (TEAM-04); or, when linked to nobody, a task whose owner text matches the user's display name (case- and space-insensitive; the full name or its first word, so "Ravi" matches "Ravi Kumar" and "Ravindra" does not). A first-name-only match does not count when another participant of that meeting has the same first name (for "Sarah Chen", owner "Sarah" in a meeting with "Sarah Lee" is not hers). Matching only filters the list; it never writes an owner (AI faithfulness).
 - **Chips:** such tasks show "Linked to you" or "Matches your name" in both views.
 - **No display name:** quiet notice "Only tasks linked to you are shown. Add your name in Settings to also see tasks whose owner is you by name."
 - **Empty (Assigned to me):** "No tasks are assigned to you." / "Tasks linked to you, or whose owner matches your name, appear here."
@@ -135,6 +137,13 @@ On the Audio tab of S-04: *Record in the browser* with the hint "Recording stays
 - **Settings (S-10):** section "Email reminders" with "Email me at 8:00 (IST) when I have tasks due today or overdue" (on by default), "Saved".
 - **Workspace invitations** are also emailed to the invited address when email is configured: subject "You're invited to a MeetWise workspace"; S-11 then adds "We also emailed the link to {email}." above the link.
 
+### S-14 Meeting templates (post-M8 extension; no PRD ID yet)
+
+- **Templates** (`/templates`, nav "Templates"): "Meeting templates" — "Create and manage custom AI extraction templates, or duplicate a built-in persona." Cards for the built-in templates ("Built-in") and the user's own ("Custom"), each with *Duplicate*; custom ones also *Edit {name}* and *Delete {name}*. Empty: "No custom templates yet" — "Custom templates guide how MeetWise summarizes and extracts decisions and tasks for a specific meeting type." Loading: "Loading templates"; error: "Couldn’t load templates."
+- **Editor** (dialog "New meeting template" / "Edit template"): "Template name" (1–80 characters; "Enter a template name."), "Short description" (≤ 240; hint "Shown in the template picker when creating a new meeting."), "AI extraction focus instructions" (10–4,000; "Enter at least 10 characters of extraction instructions."), *Create template* / *Save changes*; then the toast "Created “{name}”" or "Updated “{name}”".
+- **Delete:** confirm dialog — "This removes the custom template from your template picker. Existing meetings created with it keep all of their notes and remain filterable." (*Delete template*), then "Deleted “{name}”".
+- **Rules:** at most 50 custom templates per user (more: E-GEN-04). A meeting's template must be built-in or one of the user's own (E-GEN-03). Custom instructions are untrusted text: they go in the user message inside `<template_focus>`, never in the system prompt; built-in guidance stays in the system prompt.
+
 ### S-12 Shared notes and S-13 Ask (built in M6)
 
 - **Share (EXP-04, S-05 owner action *Share*):** dialog "Share read-only notes" — "Anyone with the link can read these notes until it expires: no account needed. The transcript and audio are never shared." — "Link expires after" (1 day / 7 days / 30 days) + *Create link* → read-only "Share link" + *Copy link* ("Link copied"); "Active links" with "Expires {date}" and *Turn off*. Escape or *Close sharing* closes it.
@@ -151,6 +160,18 @@ On the Audio tab of S-04: *Record in the browser* with the hint "Recording stays
 - **Space at upload (TEAM-03):** S-04 shows "Space" (Personal (only you) / {workspace} (workspace)) when the user has a workspace, hint "Workspace members can read the meeting; only you can edit it."
 - **Workspace meetings (TEAM-02):** S-05 shows a badge with the workspace name; for members who are not the owner it adds "· read only" and hides every editing control (notes, decisions, tasks, transcript, speakers, regenerate). Delete is shown to the owner and to workspace admins. The owner of a personal meeting gets *Move to workspace* (dialog "Move to a workspace?" — "Members of the workspace will be able to read this meeting. You stay its owner. A meeting can't be moved back to Personal." — field "Workspace", *Move meeting*).
 - **Linked member (TEAM-04):** in S-06 for workspace meetings, "Linked member" (Not linked / members) with hint "The linked member sees this task in Tasks and can update its status." The linked member sees the task in S-08 and on the dashboard counts, and may change only its status.
+
+### Shared interface text (UI overhaul, 2026; every screen)
+
+- **Footer of sign-in and public pages:** *Privacy notice*, *Terms of use*, *Plans and pricing*, *Source code (AGPL-3.0)*. The source link opens the code of the running version (`VITE_SOURCE_URL`, AGPL-3.0 section 13); Settings "Privacy and terms" lists it too.
+- **Errors in a page:** "Something went wrong." — "This page couldn’t be shown. Reload it, or go back to your dashboard. Your meetings are safe." with *Reload page*; S-03 "The dashboard couldn’t load."; S-05 "This meeting couldn’t load."
+- **S-10 Appearance:** section "Appearance", theme System / Light / Dark, hint "Applies to this browser."
+- **S-05:** review progress "{n} of {m} items checked"; evidence actions *Show in transcript* and *Play from {mm:ss}* (the media player seeks there); "Original wording: …" on edited items; *More actions*; dialog "Move to a workspace?".
+- **Follow-up email (S-05, More actions):** "Draft a follow-up email", "Drafting the email", "Draft ready. Email sending is off on this server, so copy the draft instead.", "Email draft copied to the clipboard.", "Separate email addresses with commas."
+- **S-04:** sections "Recording or transcript" and "Names and terms" ("Names help the notes assign owners. Press Enter after each name."); Space hint "Workspace members can read the meeting; only you can edit it."
+- **S-01 Register:** live password hint "At least 10 characters." (same rule as the E-AUTH messages).
+- **Empty states:** S-08 "Action items from your meetings appear here."; filtered lists "Try another status or due date, or clear the filters."
+- **Narrow tables:** "Scroll sideways to see every column."
 
 ## 3. Processing state machine
 

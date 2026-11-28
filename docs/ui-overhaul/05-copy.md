@@ -19,7 +19,12 @@ Checked with no findings:
 - Every destructive confirm button names its action ("Delete meeting", "Remove member", "Leave workspace").
 - Every loading label says what is loading.
 
-## Proposed FSD changes (not applied: specs are edited only when the owner asks)
+## FSD changes
+
+Applied on 2026-11-28, when the owner asked to close every open risk: see FSD S-08, S-14 and
+"Shared interface text". The original proposal is kept below for reference.
+
+### Original proposal
 
 1. **S-08 name.** FSD calls the screen "My Tasks". Every other label is in sentence case, so
    propose renaming it to "My tasks" in FSD §1, S-08 and the TEAM-04 hint. The UI keeps "My Tasks"
