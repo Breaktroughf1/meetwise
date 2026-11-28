@@ -323,7 +323,7 @@ async def list_tasks(
     ).scalar_one_or_none()
     keys = name_keys(display_name)
     query = (
-        select(ActionItem, Meeting.title, Meeting.meeting_date)
+        select(ActionItem, Meeting.title, Meeting.meeting_date, Meeting.participants)
         .join(Meeting, Meeting.id == ActionItem.meeting_id)
         .where(or_(Meeting.user_id == user.id, ActionItem.owner_user_id == user.id))
     )
@@ -350,15 +350,20 @@ async def list_tasks(
     rows = await session.execute(
         query.order_by(ActionItem.due_date.asc().nulls_last(), ActionItem.created_at).limit(500)
     )
-    return TaskList(
-        items=[
+    items = []
+    for item, title, mdate, participants in rows.all():
+        assignment = assignment_for(
+            item.owner, item.owner_user_id, user.id, keys, participants or ()
+        )
+        if assigned and assignment is None:  # a first name shared with another participant
+            continue
+        items.append(
             TaskOut(
                 **action_item_out(item, {}).model_dump(),
                 meeting_id=item.meeting_id,
                 meeting_title=title,
                 meeting_date=mdate,
-                assignment=assignment_for(item.owner, item.owner_user_id, user.id, keys),
+                assignment=assignment,
             )
-            for item, title, mdate in rows.all()
-        ]
-    )
+        )
+    return TaskList(items=items)

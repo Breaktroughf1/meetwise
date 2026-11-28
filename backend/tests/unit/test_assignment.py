@@ -39,3 +39,15 @@ def test_linked_to_someone_else_is_not_mine():
 
 def test_no_display_name_only_links_count():
     assert assignment_for("Ravi", None, ME, set()) is None
+
+
+def test_first_name_shared_with_another_participant_is_not_mine():
+    keys = name_keys("Sarah Chen")
+    assert assignment_for("Sarah", None, ME, keys, ["Sarah Lee", "Ravi"]) is None
+    # The full name still matches, and so does the first name when nobody else has it.
+    assert assignment_for("Sarah Chen", None, ME, keys, ["Sarah Lee"]) == "name"
+    assert assignment_for("Sarah", None, ME, keys, ["Sarah Chen", "Ravi"]) == "name"
+    assert assignment_for("Sarah", None, ME, keys, ["Sarah", "Ravi"]) == "name"
+    assert assignment_for("Sarah", None, ME, keys, []) == "name"
+    # A one-word display name is the viewer's full name.
+    assert assignment_for("Sarah", None, ME, name_keys("Sarah"), ["Sarah Lee"]) == "name"

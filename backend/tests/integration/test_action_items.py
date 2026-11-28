@@ -11,7 +11,7 @@ from app.services.providers.fake import DEMO_TRANSCRIPT
 pytestmark = pytest.mark.asyncio
 
 
-async def completed_meeting(api, headers) -> dict:
+async def completed_meeting(api, headers, participants=("Priya", "Ravi", "Anita")) -> dict:
     res = await api.post(
         "/api/meetings",
         headers=headers,
@@ -20,7 +20,7 @@ async def completed_meeting(api, headers) -> dict:
             "meeting_date": date.today().isoformat(),
             "source_type": "pasted_text",
             "consent": "true",
-            "participants": ["Priya", "Ravi", "Anita"],
+            "participants": list(participants),
             "text": DEMO_TRANSCRIPT.read_text(),
         },
     )
@@ -216,3 +216,15 @@ async def test_tasks_assigned_to_me_by_display_name(api, two_users, auth_header)
 
     await api.patch("/api/me", headers=h, json={"display_name": "Ravindra"})
     assert await assigned() == []  # no partial-name matches
+
+
+async def test_shared_first_name_is_not_assigned_to_me(api, two_users, auth_header) -> None:
+    """S-08: "Anita" is not mine when another Anita took part in that meeting."""
+    a, _ = two_users
+    h = auth_header(a)
+    await api.patch("/api/me", headers=h, json={"display_name": "Anita Menon"})
+    await completed_meeting(api, h, participants=("Priya", "Ravi", "Anita Rao"))
+    res = await api.get("/api/action-items?assigned=true", headers=h)
+    assert res.status_code == 200 and res.json()["items"] == []
+    everything = (await api.get("/api/action-items", headers=h)).json()["items"]
+    assert everything and all(t["assignment"] is None for t in everything)
