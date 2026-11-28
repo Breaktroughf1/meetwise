@@ -21,6 +21,34 @@ Report that tag and the prompt version (`analysis-v1.2`).
 
 ## 2. Run order
 
+### One command for the automatic parts
+
+On the GPU machine, with `./meetwise up --gpu --diarize`, `AIRGAPPED=true` and Ollama serving
+`qwen2.5:7b-instruct-q4_K_M`, put the 10, 30 and 60-minute recordings in `eval/bench/`, then:
+
+```bash
+scripts/paper_eval.sh
+```
+
+It runs, in order:
+1. downloads and imports the 20-meeting AMI test split;
+2. Baseline A vs full system with the threshold sweep, 3 runs, on AMI and on the own gold set
+   (WER too where meetings have audio);
+3. the systems benchmark, 3 runs per recording;
+4. writes `eval/paper/paper_tables.md` and `paper_tables.tex`.
+
+`--full-ami` uses all 140 AMI meetings, for more action items and owners. Rough time on an 8 GB
+GPU:
+- the AMI test split: about 2 hours;
+- the own set: about 1 hour;
+- the benchmark: about 1 hour;
+- all 140 AMI meetings: about 14 hours.
+
+Then the people's part: human judgements, the second annotator and the air-gap capture. The
+script prints the steps and the command that rebuilds the tables with them.
+
+### Step by step
+
 Run everything on one tagged release with `AIRGAPPED=true`, local models only:
 `large-v3-turbo` with `int8_float16`, `qwen2.5:7b-instruct-q4_K_M`, and pyannote community-1.
 

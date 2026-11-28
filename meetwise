@@ -15,6 +15,7 @@
 #   ./meetwise fetch-models                download the local speech/speaker models once (then offline)
 #   ./meetwise bench <audio-file> [--no-llm]  per-stage time, real-time factor, peak GPU memory
 #   ./meetwise airgap-capture [seconds]    packet capture: prove nothing leaves the host (sudo)
+#   ./meetwise eval <module> [args]        paper evaluation (run, ami, human, agreement, tables)
 #   ./meetwise down      stop (keeps data)
 #   ./meetwise reset     stop and DELETE all local data (asks first; keeps the speech model)
 set -euo pipefail
@@ -150,6 +151,18 @@ case "${1:-help}" in
     file=$2; shift 2
     "${COMPOSE[@]}" exec -T worker python -m scripts.bench "$@" < "$file"
     ;;
+  eval)
+    # Paper evaluation in the API image, with eval/ mounted at /eval (the harness's default gold
+    # and runs folders), backend/.env for settings and the host's Ollama on localhost.
+    [ $# -ge 2 ] || { echo "usage: ./meetwise eval run|ami|human|agreement|tables [args]" >&2; exit 1; }
+    module=$2; shift 2
+    gpu_args=(); [ -f "$GPU_FLAG" ] && gpu_args=(--gpus all)
+    docker run --rm --network host --user "$(id -u):$(id -g)" "${gpu_args[@]}" \
+      -e OLLAMA_BASE_URL="${OLLAMA_URL:-http://localhost:11434}" -e HF_HOME=/models \
+      -v "$(pwd)/backend/.env:/app/.env:ro" -v meetwise_whisper-models:/models \
+      -v "$(pwd)/backend/evaluation:/app/evaluation:ro" -v "$(pwd)/eval:/eval" \
+      -w /app meetwise-api:local python -m "evaluation.$module" "$@"
+    ;;
   airgap-capture)
     shift; exec sudo scripts/airgap_capture.sh "$@"
     ;;
@@ -175,5 +188,5 @@ case "${1:-help}" in
       | grep -v -x 'meetwise_whisper-models' | xargs -r docker volume rm >/dev/null
     echo "Local data deleted (the downloaded speech model is kept)."
     ;;
-  *) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//' ;;
 esac

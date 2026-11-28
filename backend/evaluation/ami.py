@@ -59,7 +59,11 @@ _ROLE_PHRASES = [
 _PLACEHOLDER = re.compile(r"^\W*(?:n/?a|none|nothing)\W*$", re.I)
 _ALT = "|".join(p for p, _ in _ROLE_PHRASES)
 _OWNER = re.compile(r"^\s*(?:the\s+)?(?P<who>" + _ALT + r")\b", re.I)
-TURN_GAP_S = 1.5  # a pause this long starts a new line even for the same speaker
+TURN_GAP_S = 1.5
+# The standard AMI scenario test split used in meeting-summarisation papers (20 meetings).
+TEST_SPLIT = [
+    f"{m}{s}" for m in ("ES2004", "ES2014", "IS1009", "TS3003", "TS3007") for s in "abcd"
+]  # a pause this long starts a new line even for the same speaker
 
 
 @dataclass
@@ -236,10 +240,18 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("zip", type=Path, help="ami_public_manual_1.6.2.zip")
     ap.add_argument("--out", type=Path, required=True, help="gold folder to write")
     ap.add_argument("--meetings", help="comma-separated ids, e.g. ES2008a,TS3003c")
+    ap.add_argument(
+        "--split",
+        choices=["test", "all"],
+        default="all",
+        help="test: the standard 20-meeting split",
+    )
     ap.add_argument("--limit", type=int, help="first N meetings only")
     ap.add_argument("--audio-dir", type=Path, help="folder with <id>.Mix-Headset.wav")
     a = ap.parse_args(argv)
     only = [m.strip() for m in a.meetings.split(",")] if a.meetings else None
+    if a.split == "test":
+        only = TEST_SPLIT
     done = run(a.zip, a.out, only, a.audio_dir, a.limit)
     owners = sum(r["owners"] for r in done)
     actions = sum(r["actions"] for r in done)

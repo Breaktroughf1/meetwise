@@ -203,3 +203,46 @@ def test_agreement_between_annotators(tmp_path) -> None:
     (d / agreement.SECOND).write_text(json.dumps(b))
     text = agreement.report(tmp_path)
     assert "| m |" in text and "| all |" in text
+
+
+def test_paper_tables_from_runs_bench_and_capture(tmp_path) -> None:
+    """EVAL: evaluation.tables builds the paper's tables (Markdown and LaTeX)."""
+    from evaluation import tables
+
+    out = _run(tmp_path / "runs", thresholds=(60, 85))
+    bench = tmp_path / "bench.txt"
+
+    def line(audio, transcribe, peak):
+        stages = {
+            "decode": {"seconds": 1.0, "peak_gpu_mib": None},
+            "transcribe": {"seconds": transcribe, "peak_gpu_mib": peak},
+            "analyse": {"seconds": 30.0, "peak_gpu_mib": peak + 4000},
+        }
+        r = tables.json.dumps(
+            {
+                "audio_seconds": audio,
+                "stages": stages,
+                "rtf_transcribe": transcribe / audio,
+                "rtf_speech_total": (transcribe + 1) / audio,
+                "gpu_peak_mib": peak + 4000,
+                "whisper_model": "large-v3-turbo",
+                "compute_type": "int8_float16",
+                "llm": "qwen2.5:7b-instruct-q4_K_M",
+            }
+        )
+        return f"noise\nBENCH {r}\n"
+
+    bench.write_text(line(600, 30, 2000) + line(602, 32, 2100) + line(1800, 90, 2200))
+    airgap = tmp_path / "report.txt"
+    airgap.write_text(
+        "Packets on the MeetWise network: 5321\n"
+        "Packets with a public (internet) endpoint: 0\n"
+        "Ollama connections to public addresses: 0\nRESULT: no outbound traffic\n"
+    )
+    text = tables.build({"ami": out}, [bench], airgap, tmp_path / "paper")
+    assert "## Main result: ami" in text and "| Flag recall |" in text
+    assert "| 60 |" in text and "| 85 |" in text
+    assert "| 10.0 | 2 |" in text and "| 30.0 | 1 |" in text  # two runs of the 10-min file
+    assert "| Packets with an internet endpoint | 0 |" in text
+    tex = (tmp_path / "paper" / "paper_tables.tex").read_text()
+    assert r"\toprule" in tex and r"$\pm$" in tex and "tab:main-ami" in tex
