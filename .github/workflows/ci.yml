@@ -39,11 +39,11 @@ jobs:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
       - run: uv python install 3.12
-      - run: uv sync --all-extras --dev
+      - run: uv sync --dev --extra gpu --extra diarization
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - name: App imports with runtime dependencies only
-        run: uv sync --frozen --no-dev && uv run --no-dev python -c "import app.main" && uv sync --all-extras --dev
+        run: uv sync --frozen --no-dev && uv run --no-dev python -c "import app.main" && uv sync --dev --extra gpu --extra diarization
       # NFR-08: unit-test coverage floor (the database job measures the full suite).
       - run: uv run pytest -q --cov --cov-report=term --cov-report=markdown-append:"$GITHUB_STEP_SUMMARY" --cov-fail-under=70
         env:
