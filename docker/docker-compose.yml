@@ -115,7 +115,7 @@ services:
       start_period: 30s
 
   storage:
-    image: supabase/storage-api:v1.98.7@sha256:4d72e2a446855a8c5e9c91b5772b39a28e9f492ef032bb30f2bb9e9749efca6f
+    image: supabase/storage-api:v1.98.9@sha256:c00b41487c7c690a67546df8c82f009cb51a9604b549e69e8bd77abffa0c1283
     restart: unless-stopped
     depends_on:
       db: { condition: service_healthy }
