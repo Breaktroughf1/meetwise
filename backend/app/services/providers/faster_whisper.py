@@ -6,6 +6,7 @@ No network calls, zero data egress.
 
 import asyncio
 import logging
+import os
 import tempfile
 import uuid
 from pathlib import Path
@@ -13,6 +14,7 @@ from typing import Protocol
 
 from app.services.diarization import SpeakerTurn, assign_speakers
 from app.services.providers.base import ProviderError, TranscriptionResult, Utterance
+from app.services.providers.hub import go_offline, is_offline
 
 
 class Diarizer(Protocol):
@@ -48,8 +50,10 @@ CPU_COMPUTE_TYPE = "int8"
 
 
 def _no_onnx_telemetry() -> None:
-    """faster-whisper's voice-activity filter runs on onnxruntime, whose builds include telemetry;
-    switch it off before the first session (zero data egress)."""
+    """faster-whisper's voice-activity filter runs on onnxruntime, whose builds send telemetry to
+    Microsoft (1DS). The library reads ORT_DISABLE_TELEMETRY when it starts, so the variable is set
+    before the import (the image sets it too); the call below covers an already-loaded library."""
+    os.environ.setdefault("ORT_DISABLE_TELEMETRY", "1")
     try:
         import onnxruntime
 
@@ -68,7 +72,10 @@ def _load_whisper(model: str, device: str, compute_type: str):
             "loading faster-whisper model",
             extra={"model": model, "device": device, "compute_type": compute_type},
         )
-        _MODELS[key] = WhisperModel(model, device=device, compute_type=compute_type)
+        # Air-gapped: cached model only (otherwise the load asks the Hub for the latest revision).
+        _MODELS[key] = WhisperModel(
+            model, device=device, compute_type=compute_type, local_files_only=is_offline()
+        )
         log.info(
             "faster-whisper model ready",
             extra={"model": model, "device": device, "compute_type": compute_type},
@@ -87,8 +94,10 @@ class FasterWhisperProvider:
         device: str = DEFAULT_DEVICE,
         compute_type: str = DEFAULT_COMPUTE_TYPE,
         diarizer: "Diarizer | None" = None,
+        offline: bool = False,
     ) -> None:
         self.diarizer = diarizer  # STT-03: optional local speaker detection (pyannote)
+        self.offline = offline  # AIRGAPPED=true: never call the Hugging Face Hub
         self.model_size = model_size_or_path
         self.device = device
         self.compute_type = compute_type
@@ -103,6 +112,8 @@ class FasterWhisperProvider:
         except ImportError as exc:
             log.error("faster-whisper is not installed in this image")
             raise ProviderError("E-STT-01", "faster-whisper is not installed") from exc
+        if self.offline:
+            go_offline()
         try:
             self._model = _load_whisper(self.model_size, self.device, self.compute_type)
         except OSError as exc:

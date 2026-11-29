@@ -78,6 +78,10 @@ fi
 if ! tcpdump -nn -q -r "$out/capture.pcap" >"$out/capture.txt" 2>"$out/read.log"; then
   echo "Could not read the capture (see $out/read.log)." >&2
 fi
+# Which container has which address, so the report's local addresses can be named.
+docker ps --format '{{.Names}}' 2>/dev/null | while read -r name; do
+  printf '%s %s\n' "$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' "$name")" "$name"
+done >"$out/containers.txt" 2>/dev/null || true
 status=0
 python3 scripts/airgap_report.py "$out/capture.txt" "$out/ollama-ss.txt" | tee "$out/report.txt" || status=$?
 echo "Saved in $out/ (share capture.pcap and report.txt as the paper's evidence)."

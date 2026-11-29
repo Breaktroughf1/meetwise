@@ -129,12 +129,15 @@ def systems_table(bench: list[dict]) -> list[list[str]]:
             "RTF speech",
             "Peak GPU (MiB)",
             "Diarize on",
+            "Analyse failed",
         ]
     ]
     for g in groups:
 
         def stage(name: str, g=g) -> str:
-            return _mean_sd([b["stages"].get(name, {}).get("seconds") for b in g])
+            # A failed analysis ran into the request timeout: its time is not an analysis time.
+            ok = [b for b in g if not (name == "analyse" and b.get("analyse_failed"))]
+            return _mean_sd([b["stages"].get(name, {}).get("seconds") for b in ok])
 
         rows.append(
             [
@@ -148,6 +151,7 @@ def systems_table(bench: list[dict]) -> list[list[str]]:
                 _mean_sd([b["rtf_speech_total"] for b in g]),
                 _mean_sd([b["gpu_peak_mib"] for b in g]),
                 "/".join(sorted({str(b.get("diarize_device") or "-") for b in g})),
+                f"{sum(bool(b.get('analyse_failed')) for b in g)}/{len(g)}",
             ]
         )
     return rows
