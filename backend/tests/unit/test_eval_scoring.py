@@ -214,7 +214,7 @@ def test_paper_tables_from_runs_bench_and_capture(tmp_path) -> None:
     out = _run(tmp_path / "runs", thresholds=(60, 85))
     bench = tmp_path / "bench.txt"
 
-    def line(audio, transcribe, peak):
+    def line(audio, transcribe, peak, device="cuda"):
         stages = {
             "decode": {"seconds": 1.0, "peak_gpu_mib": None},
             "transcribe": {"seconds": transcribe, "peak_gpu_mib": peak},
@@ -230,11 +230,14 @@ def test_paper_tables_from_runs_bench_and_capture(tmp_path) -> None:
                 "whisper_model": "large-v3-turbo",
                 "compute_type": "int8_float16",
                 "llm": "qwen2.5:7b-instruct-q4_K_M",
+                "device": device,
+                "diarize_device": device,
             }
         )
         return f"noise\nBENCH {r}\n"
 
-    bench.write_text(line(600, 30, 2000) + line(602, 32, 2100) + line(1800, 90, 2200))
+    cpu = line(605, 300, 0, device="cpu")
+    bench.write_text(line(600, 30, 2000) + line(602, 32, 2100) + line(1800, 90, 2200) + cpu)
     airgap = tmp_path / "report.txt"
     airgap.write_text(
         "Packets on the MeetWise network: 5321\n"
@@ -244,7 +247,8 @@ def test_paper_tables_from_runs_bench_and_capture(tmp_path) -> None:
     text = tables.build({"ami": out}, [bench], airgap, tmp_path / "paper")
     assert "## Main result: ami" in text and "| Flag recall |" in text
     assert "| 60 |" in text and "| 85 |" in text
-    assert "| 10.0 | 2 |" in text and "| 30.0 | 1 |" in text  # two runs of the 10-min file
+    assert "| 10.0 | 2 |" in text and "| 30.0 | 1 |" in text  # two GPU runs of the 10-min file
+    assert "1 run(s) that fell back to the CPU are left out" in text
     assert "| Packets with an internet endpoint | 0 |" in text
     assert "## Speech recognition" not in text  # the fake run has no WER
     results = json.loads((out / "results.json").read_text())

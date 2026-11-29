@@ -128,6 +128,7 @@ def systems_table(bench: list[dict]) -> list[list[str]]:
             "RTF ASR",
             "RTF speech",
             "Peak GPU (MiB)",
+            "Diarize on",
         ]
     ]
     for g in groups:
@@ -146,6 +147,7 @@ def systems_table(bench: list[dict]) -> list[list[str]]:
                 _mean_sd([b["rtf_transcribe"] for b in g]),
                 _mean_sd([b["rtf_speech_total"] for b in g]),
                 _mean_sd([b["gpu_peak_mib"] for b in g]),
+                "/".join(sorted({str(b.get("diarize_device") or "-") for b in g})),
             ]
         )
     return rows
@@ -227,13 +229,18 @@ def build(runs: dict[str, Path], bench_files: list[Path], airgap: Path | None, o
         )
         md += ["## Speech recognition", "", cap_w, "", markdown(wer_rows), ""]
         tex.append(latex(wer_rows, cap_w, "tab:wer"))
-    bench = parse_bench([p.read_text(encoding="utf-8") for p in bench_files])
+    bench_all = parse_bench([p.read_text(encoding="utf-8") for p in bench_files])
+    # Only runs whose speech model really ran on the GPU (the provider falls back quietly).
+    bench = [b for b in bench_all if b.get("device") == "cuda"] or bench_all
     if bench:
         b0 = bench[0]
+        dropped = len(bench_all) - len(bench)
         cap3 = (
             f"Systems: per-stage wall time, real-time factor and peak GPU memory (whole device)."
             f" Whisper {b0.get('whisper_model')} ({b0.get('compute_type')}), LLM {b0.get('llm')}."
         )
+        if dropped:
+            cap3 += f" {dropped} run(s) that fell back to the CPU are left out."
         md += ["## Systems", "", cap3, "", markdown(systems_table(bench)), ""]
         tex.append(latex(systems_table(bench), cap3, "tab:systems"))
     if airgap:
