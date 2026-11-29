@@ -54,3 +54,12 @@ def test_main_exit_code(tmp_path, capsys) -> None:
     assert report.main([str(clean), str(ss)]) == 0
     assert "RESULT: no outbound traffic" in capsys.readouterr().out
     assert report.main([str(dirty)]) == 1
+
+
+def test_empty_capture_is_not_clean(tmp_path, capsys) -> None:
+    empty = tmp_path / "e.txt"
+    empty.write_text("")
+    assert report.main([str(empty)]) == 2
+    out = capsys.readouterr().out
+    assert "no packets captured" in out
+    assert "RESULT: no outbound traffic" not in out

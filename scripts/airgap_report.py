@@ -5,7 +5,8 @@
 Input: `tcpdump -nn -q -r capture.pcap` text output, and optionally the `ss -tnpH` samples taken
 during the run for the host's Ollama process. Every packet with an endpoint outside loopback,
 private, link-local or multicast space counts as outbound. Prints counts and endpoints only:
-the capture holds packet headers, never meeting content. Exit code 1 if anything left the host.
+the capture holds packet headers, never meeting content. Exit code 1 if anything left the host,
+2 if nothing was captured.
 Standard library only.
 """
 
@@ -98,6 +99,9 @@ def main(argv: list[str]) -> int:
         print(f"Ollama connections to public addresses: {sum(ollama.values())}")
         for ep, n in ollama.most_common(20):
             print(f"  {ep}  (seen {n} times)")
+    if total == 0:  # an empty capture proves nothing
+        print("RESULT: no packets captured; the capture did not work, run it again")
+        return 2
     clean = not public and not ollama
     print("RESULT: no outbound traffic" if clean else "RESULT: outbound traffic found")
     return 0 if clean else 1
