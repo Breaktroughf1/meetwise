@@ -135,3 +135,4 @@ One line per working session: `- YYYY-MM-DD — Done: … | Next: … | Blocked:
 - 2026-11-29 CI: test_health_reports_the_gemini_tier sets AIRGAPPED=false (CI's environment is air-gapped, and AUD-01 refuses Gemini there); the gitleaks finding on a test placeholder in test_audit_2026_11_28.py is left for the owner to decide.
 - 2026-11-29 CI: .gitleaksignore for the reviewed false positive (test placeholder JWT secret in test_audit_2026_11_28.py, commit f34c86c), owner-approved.
 - 2026-11-29 EVAL: corrected WER 0.215 ± 0.051 (AMI headset mix, 20 meetings) and the rerun end-to-end comparison in eval/RESULTS.md §5–6; paper.sh --asr-runs N for the speech step.
+- 2026-11-30 EVAL: end-to-end comparison on recognised speech rerun with 3 runs (WER 0.216 ± 0.051, dates 0.950→1.000, unflagged P 0.146→0.229, flags 3–4 points above chance); eval/RESULTS.md §5 updated.
