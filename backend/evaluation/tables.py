@@ -100,13 +100,13 @@ def parse_bench(texts: list[str]) -> list[dict]:
     return out
 
 
-def _mean_sd(values: list[float]) -> str:
+def _mean_sd(values: list[float], digits: int = 2) -> str:
     vals = [v for v in values if v is not None]
     if not vals:
         return "-"
     if len(vals) == 1:
-        return f"{vals[0]:.2f}"
-    return f"{statistics.mean(vals):.2f} ± {statistics.stdev(vals):.2f}"
+        return f"{vals[0]:.{digits}f}"
+    return f"{statistics.mean(vals):.{digits}f} ± {statistics.stdev(vals):.{digits}f}"
 
 
 def systems_table(bench: list[dict]) -> list[list[str]]:
@@ -147,9 +147,9 @@ def systems_table(bench: list[dict]) -> list[list[str]]:
                 stage("transcribe"),
                 stage("diarize"),
                 stage("analyse"),
-                _mean_sd([b["rtf_transcribe"] for b in g]),
-                _mean_sd([b["rtf_speech_total"] for b in g]),
-                _mean_sd([b["gpu_peak_mib"] for b in g]),
+                _mean_sd([b["rtf_transcribe"] for b in g], 4),
+                _mean_sd([b["rtf_speech_total"] for b in g], 4),
+                _mean_sd([b["gpu_peak_mib"] for b in g], 0),
                 "/".join(sorted({str(b.get("diarize_device") or "-") for b in g})),
                 f"{sum(bool(b.get('analyse_failed')) for b in g)}/{len(g)}",
             ]

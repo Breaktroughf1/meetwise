@@ -40,6 +40,7 @@ from evaluation.scoring import (
     SIM_THRESHOLD,
     MeetingScore,
     score_meeting,
+    spoken_text,
     word_error_rate,
 )
 
@@ -228,7 +229,7 @@ async def evaluate(args: argparse.Namespace) -> Path:
             if g["id"] not in hypotheses:
                 continue  # transcription failed: never fall back to the reference transcript
             hypothesis = hypotheses[g["id"]]
-            wer = word_error_rate(g["transcript"], hypothesis)
+            wer = word_error_rate(spoken_text(g["transcript"]), spoken_text(hypothesis))
             text = hypothesis
         segs = [
             PromptSegment(s.idx, s.start_ms, s.speaker, s.text) for s in parse_transcript_text(text)
