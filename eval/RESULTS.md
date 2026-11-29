@@ -7,7 +7,6 @@ Draft text for the paper's Results and Error analysis sections. Every number com
 context. The prompt is `analysis-v1.2`.
 
 **Placeholders:**
-- **[WER]:** waits for the rerun of step 5 with the corrected scorer (see §6).
 - **[HUMAN]:** waits for the annotators' `human_faithful` judgements.
 - **[OWN]:** waits for the own gold set (12 meetings or more). The current own set has one meeting,
   so it's a pilot and isn't reported as a result.
@@ -136,27 +135,34 @@ points of recall.
 
 | Metric | Baseline A | Full system |
 | --- | --- | --- |
-| Decision F1 | 0.157 ± 0.253 | 0.157 ± 0.253 |
-| Action F1 | 0.258 ± 0.327 | 0.258 ± 0.327 |
-| Owner accuracy | 0.296 ± 0.455 | 0.296 ± 0.455 |
-| Date accuracy | 0.889 ± 0.333 | **1.000 ± 0.000** |
-| Flag precision | – | 0.865 ± 0.207 |
-| Flag recall | 0.000 | 0.804 ± 0.209 |
-| Review load | 0.000 | 0.803 ± 0.222 |
-| Unflagged precision | 0.149 ± 0.192 | 0.083 ± 0.195 |
-| Word error rate | [WER] | |
+| Word error rate | 0.215 ± 0.051 | |
+| Decision F1 | 0.148 ± 0.247 | 0.148 ± 0.247 |
+| Action F1 | 0.196 ± 0.286 | 0.196 ± 0.286 |
+| Owner accuracy | 0.125 ± 0.354 | 0.125 ± 0.354 |
+| Date accuracy | 0.875 ± 0.354 | **1.000 ± 0.000** |
+| Flag precision | – | 0.909 ± 0.163 |
+| Flag recall | 0.000 | 0.744 ± 0.265 |
+| Review load | 0.000 | 0.707 ± 0.271 |
+| Unflagged precision | 0.135 ± 0.183 | 0.160 ± 0.301 |
+| Failed runs | 0 | 0 |
 
 **Draft text.**
 
-On recognised speech, the date result holds: 0.889 rises to 1.000. Decision F1 falls from 0.227 to
-0.157 compared with the reference transcripts.
+Run end to end from the recordings, at a word error rate of 0.215, the date result holds: date
+accuracy rises from 0.875 to 1.000, so every invented due date is removed. Decision F1 falls from
+0.227 on the reference transcripts to 0.148, and action F1 from 0.204 to 0.196.
 
-The flags are no better than chance here. Item error is about 0.85, and review load is 0.80,
-against a flag precision of 0.865 and a flag recall of 0.804. Unflagged precision falls to 0.083,
-but at a review load of 0.80, few items per meeting go unflagged, so this mean rests on very few
-items.
+**The flags are only a little better than chance here.** Item error is about 0.87 (baseline
+precision 0.135). At a review load of 0.707, random flagging would give a flag precision of about
+0.87 and a flag recall of about 0.71. The full system reaches 0.909 and 0.744, about 4 points above
+both. Unflagged precision rises only from 0.135 to 0.160.
 
-Owner accuracy falls from 0.700 to 0.296. The reason is in the evaluation, not the extraction:
+The threshold sweep (paper_tables) follows the same trade-off as on the reference transcripts.
+At 95, almost everything is flagged (review load 0.94), and the few unflagged items are all wrong
+against the reference (unflagged precision 0.000). That is a sign of how sparse AMI's references
+are, not of the threshold.
+
+**Owner accuracy (0.125) is a lower bound**, for two reasons:
 - **Anonymous speaker labels:** speaker detection labels voices "Speaker 1" to "Speaker 4" and
   doesn't know the AMI roles, while the reference owners are role names. In the product, users
   rename speakers (STT-04), which this run doesn't simulate.
@@ -164,22 +170,26 @@ Owner accuracy falls from 0.700 to 0.296. The reason is in the evaluation, not t
   speaker label, so the model saw the label as part of the text. This is a limitation of the
   harness.
 
-Report this owner accuracy as a lower bound.
+**One run per meeting.** This condition was run once per meeting, so it carries run-to-run
+variance that the 3-run AMI comparison averages out. An earlier run of the same condition, before
+the WER scorer was fixed, gave flag P/R of 0.865/0.804 and unflagged precision of 0.083. Before
+submission, rerun with 3 runs (`scripts/paper.sh --only 5 --asr-runs 3`, about 2 hours) or report this variance.
 
-## 6. Speech recognition [WER]
+## 6. Speech recognition
 
-The previous figure (0.660) was a scoring error and must not be used. The reference was the AMI
-transcript file with `[mm:ss] Role:` at the start of every turn, and the recogniser's output
-carried `Speaker N:` on every line. Those labels were scored as words. The scorer now compares only
-the spoken words (`evaluation.scoring.spoken_text`).
+**Draft text.**
 
-For comparison, Whisper large-class models are usually reported in the mid-teens to mid-twenties
-WER on the AMI headset mix. The exact figure depends on the normalisation, so check the corrected
-number against that range.
+"On the AMI headset mix, faster-whisper `large-v3-turbo` (int8_float16) with voice-activity
+filtering reaches a word error rate of 0.215 ± 0.051 over the 20 test meetings. WER is computed
+on the spoken words only, after lowercasing, removing punctuation and removing filled pauses (um,
+uh, mm-hmm), which the AMI transcripts record and the recogniser usually leaves out."
 
-Draft sentence, to complete: "On the AMI headset mix, the recogniser reaches a WER of
-[WER] ± [sd] over the 20 test meetings, after lowercasing, removing punctuation and removing
-filled pauses."
+This is in the range usually reported for Whisper large-class models on this data, roughly the
+mid-teens to mid-twenties; the exact figure depends on the normalisation.
+
+Note for the record: an earlier figure of 0.660 came from a scoring error and must not be used.
+Timestamps and speaker labels were counted as words. The scorer now strips them
+(`evaluation.scoring.spoken_text`, with a test).
 
 ## 7. Systems (RTX 3070 Laptop GPU, 8 GB; 3 runs per recording)
 
@@ -253,12 +263,12 @@ revealed them.
 ## 9. Error analysis (to complete with [HUMAN])
 
 Patterns visible without human labels:
-1. **Invented due dates:** about 16% of AMI action items (11% on recognised speech) carried a due date
+1. **Invented due dates:** about 16% of AMI action items (about 12% on recognised speech) carried a due date
    the meeting never mentioned. Removed in every case by the evidence-bound date resolver.
 2. **Reference mismatch:** most of the "errors" against AMI are true but unsummarised content.
    This is why flag precision is only modestly above chance against the reference. Human
    judgements separate unfaithful items from unsummarised ones.
-3. **High review load:** 76% of items flagged on reference transcripts, and 80% on recognised
+3. **High review load:** 76% of items flagged on reference transcripts, and 71% on recognised
    speech. For a 7B quantised model this is the cost of a conservative verifier, and a limitation
    to report.
 4. **Speaker identity on recognised speech:** owners can't be resolved to names or roles without a
