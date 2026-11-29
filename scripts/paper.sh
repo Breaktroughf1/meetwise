@@ -198,8 +198,12 @@ if [ "$FROM" -le 6 ]; then
   unload_llm
   sleep 10
   stopfile="$PWD/$PAPER/.capture-stop"; rm -f "$stopfile"
-  sudo AIRGAP_OUT="$PWD/$PAPER/airgap" scripts/airgap_capture.sh --until "$stopfile" &
-  capture_pid=$!
+  report="$PWD/$PAPER/airgap/report.txt"; sudo rm -f "$report"
+  # sudo -b backgrounds the capture itself: a plain `sudo ... &` can be stopped by the terminal
+  # (SIGTTOU) when it exits, and the script would wait for it forever.
+  # shellcheck disable=SC2024  # the log is meant to be written by you, not root
+  sudo -b AIRGAP_OUT="$PWD/$PAPER/airgap" scripts/airgap_capture.sh --until "$stopfile" \
+    >>"$PAPER/airgap-capture.log" 2>&1
   trap 'touch "$stopfile"' EXIT  # never leave the capture running if something fails
   sleep 5
   : >"$OUT/bench.txt"
@@ -217,9 +221,18 @@ if [ "$FROM" -le 6 ]; then
       ./meetwise bench "$f" | tee -a "$OUT/bench.txt" || echo "   (benchmark run failed; see above)"
     done
   done
-  ./meetwise check-ai >/dev/null || echo "(check-ai reported a problem; see the log above)"
+  echo "-- analysis run (check-ai), at most 10 minutes"
+  timeout 600 ./meetwise check-ai || echo "   (check-ai reported a problem or timed out; see above)"
+  echo "-- stopping the packet capture"
   touch "$stopfile"
-  wait "$capture_pid" || capture_status=$?
+  for _ in $(seq 1 120); do [ -s "$report" ] && break; sleep 1; done
+  if [ ! -s "$report" ]; then
+    echo "   capture did not finish by itself; stopping it"
+    sudo pkill -INT -f "airgap_capture.sh --until" || true
+    for _ in $(seq 1 30); do [ -s "$report" ] && break; sleep 1; done
+  fi
+  grep -q "RESULT: no outbound traffic" "$report" 2>/dev/null || capture_status=1
+  cat "$report" 2>/dev/null || echo "   no capture report (see $PAPER/airgap-capture.log)"
 else
   step "6/7 Benchmark and capture: kept from the earlier run"
 fi
