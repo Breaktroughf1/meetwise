@@ -1,0 +1,3 @@
+# Reviewed false positives for the CI secrets scan (gitleaks reads this file by fingerprint).
+# test-jwt-secret-... is a placeholder in a unit test that builds Settings directly, not a secret.
+f34c86c5ecfc23771d91776d13a0edebfcac89d9:backend/tests/unit/test_audit_2026_11_28.py:generic-api-key:20
