@@ -1,7 +1,7 @@
 # Paper checklist: what the submission needs
 
 This is the evaluation plan for the MeetWise paper (docs/14 §4.6), with what's done and what's
-left. Every number in the paper should come from a command below, run on a tagged release.
+left; the results draft is `eval/RESULTS.md`. Every number in the paper should come from a command below, run on a tagged release.
 Report that tag and the prompt version (`analysis-v1.2`).
 
 ## 1. Status
@@ -11,11 +11,11 @@ Report that tag and the prompt version (`analysis-v1.2`).
 | 1 | Own gold set: 12 meetings minimum, 30 if possible, with audio for WER | `eval/gold/<meeting>/` (format in README) | **1 of 12** (sprint-planning) | Team: record with consent, then annotate |
 | 2 | Public data for reproducibility | `python -m evaluation.ami` (140 AMI meetings) | **Ready** | Run once |
 | 3 | Second annotator on at least 4 own meetings, with agreement reported | `notes.annotator2.json` and `python -m evaluation.agreement` | Tool ready; no annotations yet | Second annotator |
-| 4 | Baseline A (no verification) vs full system, 3 runs each | `python -m evaluation.run` | **Ready** | Run on the GPU machine |
+| 4 | Baseline A (no verification) vs full system, 3 runs each | `python -m evaluation.run` | **Done** (AMI, 20 × 3) | — |
 | 5 | Faithfulness judged by annotators | `human_faithful` in review.csv, then `python -m evaluation.human` | Tool ready | Annotators |
-| 6 | Evidence threshold 60–95 | Same run (`--thresholds`) | **Ready** | Automatic |
-| 7 | Systems numbers on 10, 30 and 60-minute meetings | `./meetwise bench` | **Ready** | GPU machine, 3 runs each |
-| 8 | No outbound connections in air-gapped mode | `./meetwise airgap-capture` | **Ready** | GPU machine |
+| 6 | Evidence threshold 60–95 | Same run (`--thresholds`) | **Done** | — |
+| 7 | Systems numbers on 10, 30 and 60-minute meetings | `./meetwise bench` | **Done** (v1.4.0, RTX 3070 Laptop) | — |
+| 8 | No outbound connections in air-gapped mode | `./meetwise airgap-capture` | **Done**: 0 of 61,774 packets outbound (v1.4.0) | — |
 | 9 | Air-gapped mode enforced in code | AUD-01 (v1.3.2) | **Done** | — |
 | 10 | Citable software | `CITATION.cff`; Zenodo DOI | CFF done; DOI not set up | Owner: link Zenodo |
 

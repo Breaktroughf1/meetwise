@@ -4,6 +4,22 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [v1.4.0] — 2026-11-29
+The evaluation behind the research paper, and air-gap fixes it found. Results draft: `eval/RESULTS.md`.
+
+### Fixed
+- **Air-gapped mode sent library traffic (found by the paper's packet capture):** onnxruntime 1.32,
+  used by Whisper's voice-activity filter, sends telemetry to Microsoft, and loading the speech
+  model asked the Hugging Face Hub for its latest revision. `ORT_DISABLE_TELEMETRY=1` and
+  `HF_HUB_DISABLE_TELEMETRY=1` are set in the image and before the import; with `AIRGAPPED=true`
+  the speech model loads from the local cache only. No meeting content was sent. A second capture
+  shows no outbound traffic.
+- Evaluation: WER is scored on the spoken words only (timestamps and speaker labels were counted
+  as words); a timed-out analysis is counted, not averaged, in the systems table.
+- Packet capture: stops tcpdump by closing its pipe (AppArmor refuses signals to tcpdump, even
+  from root); an empty capture is reported as failed, not clean; the report names the container
+  behind outbound packets. `paper.sh` no longer hangs on check-ai; `--only N` reruns one step.
+
 ### Added
 - **Evaluation for the paper (EVAL):** paired Baseline A (no verification) vs full system on the
   same model output; evidence threshold sweep (60-95); flag precision/recall, review load and
