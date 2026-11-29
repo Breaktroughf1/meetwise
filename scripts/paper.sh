@@ -75,6 +75,16 @@ has_model() { curl -fsS "$OLLAMA/api/tags" | grep -q "\"name\":\"$1"; }
 # speech models and a 7B LLM do not fit together.
 unload_llm() { curl -fsS "$OLLAMA/api/generate" -d "{\"model\":\"$MODEL\",\"keep_alive\":0}" >/dev/null || true; }
 run_dir() { [ -d "$1" ] && latest "$1"; }
+# A fresh worker with the GPU visible. Restarting also restores GPU access when the host's systemd
+# reloaded and the container lost it ("Failed to initialize NVML"), a known NVIDIA toolkit issue.
+fresh_worker() {
+  docker restart meetwise-worker-1 >/dev/null
+  for _ in $(seq 1 60); do
+    [ "$(docker inspect -f '{{.State.Health.Status}}' meetwise-worker-1 2>/dev/null)" = healthy ] && break
+    sleep 2
+  done
+  docker exec meetwise-worker-1 nvidia-smi -L >/dev/null 2>&1
+}
 
 # ---------------------------------------------------------------------------------------------
 step "1/7 Checks"
@@ -199,6 +209,11 @@ if [ "$FROM" -le 6 ]; then
   for f in "${recordings[@]}"; do
     for r in $(seq 1 "$RUNS"); do
       echo "-- $(basename "$f") run $r"
+      unload_llm
+      if ! fresh_worker; then
+        echo "   SKIPPED: the worker cannot see the GPU (see docker/README.md, GPU section)"
+        continue
+      fi
       ./meetwise bench "$f" | tee -a "$OUT/bench.txt" || echo "   (benchmark run failed; see above)"
     done
   done

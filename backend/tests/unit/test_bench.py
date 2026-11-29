@@ -71,3 +71,25 @@ def test_run_times_every_stage_without_printing_text(monkeypatch, capsys) -> Non
     bench.print_table(r)
     out = capsys.readouterr().out
     assert "BENCH {" in out and "secret" not in out
+
+
+def test_ollama_is_unloaded_before_each_run(monkeypatch) -> None:
+    """One run's LLM must not hold the next run's speech memory (8 GB GPU)."""
+    calls = []
+
+    class Resp:
+        status_code = 200
+
+    def post(url, json, timeout):
+        calls.append((url, json))
+        return Resp()
+
+    monkeypatch.setattr("httpx.post", post)
+    monkeypatch.setattr(bench.time, "sleep", lambda s: None)
+    bench.unload_ollama("http://host.docker.internal:11434/", "qwen2.5:7b-instruct-q4_K_M")
+    assert calls == [
+        (
+            "http://host.docker.internal:11434/api/generate",
+            {"model": "qwen2.5:7b-instruct-q4_K_M", "keep_alive": 0},
+        )
+    ]

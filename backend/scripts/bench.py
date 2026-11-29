@@ -156,6 +156,8 @@ def run(path: Path, *, use_llm: bool) -> dict:
     if not isinstance(stt, FasterWhisperProvider):
         raise SystemExit("bench measures local transcription: set STT_PROVIDER=faster-whisper")
 
+    if settings.llm_provider == "ollama":
+        unload_ollama(settings.ollama_base_url, settings.ollama_model)  # start from a free GPU
     idle = read_gpu_mib()
     sampler = GpuSampler().start() if idle is not None else None
     try:
@@ -165,6 +167,7 @@ def run(path: Path, *, use_llm: bool) -> dict:
             stt.diarizer.diarize(_silence(1.0))  # loads the speaker model and moves it to the GPU
         cold = time.perf_counter() - started
 
+        diarize_device = None
         st = Stages(sampler)
         with st.stage("decode"):
             samples = decode_audio(str(path), sampling_rate=SAMPLE_RATE)
@@ -184,7 +187,9 @@ def run(path: Path, *, use_llm: bool) -> dict:
         if stt.diarizer is not None:
             with st.stage("diarize"):
                 utterances = assign_speakers(utterances, stt.diarizer.diarize(samples))
-        device = getattr(model, "device", None)
+            diarize_device = _diarize_device(stt)
+        # The device the speech model really runs on (the provider falls back to the CPU quietly).
+        device = getattr(getattr(model, "model", None), "device", None) or stt.device
         if use_llm:
             # Free the speech models first: on an 8 GB GPU, Whisper, the speaker model and a 7B
             # LLM do not fit together, and Ollama would spill to the CPU and time out.
@@ -218,6 +223,7 @@ def run(path: Path, *, use_llm: bool) -> dict:
                 "utterances": len(utterances),
                 "speakers": len({u.speaker for u in utterances}),
                 "whisper_model": stt.model_size,
+                "diarize_device": diarize_device,
                 "compute_type": stt.compute_type,
                 "llm": getattr(get_llm_provider(settings), "model", None) if use_llm else None,
             }
@@ -226,6 +232,30 @@ def run(path: Path, *, use_llm: bool) -> dict:
     finally:
         if sampler:
             sampler.stop()
+
+
+def unload_ollama(base_url: str, model: str) -> None:
+    """Ask Ollama to drop the LLM from the GPU (it reloads on the next request), so one run's
+    model does not take the next run's speech memory. Best effort."""
+    import httpx
+
+    try:
+        httpx.post(
+            f"{base_url.rstrip('/')}/api/generate",
+            json={"model": model, "keep_alive": 0},
+            timeout=30,
+        )
+    except httpx.HTTPError:
+        pass
+    time.sleep(2)
+
+
+def _diarize_device(stt) -> str | None:
+    if stt.diarizer is None:
+        return None
+    from app.services.providers import pyannote_diarizer as pd
+
+    return pd._DEVICES.get(getattr(stt.diarizer, "model", ""))
 
 
 def release_speech_models(stt) -> None:
