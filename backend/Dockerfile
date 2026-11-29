@@ -30,10 +30,12 @@ WORKDIR /app
 COPY --from=build /app/.venv /app/.venv
 COPY backend/app ./app
 COPY backend/scripts ./scripts
+# ORT_DISABLE_TELEMETRY / HF_HUB_DISABLE_TELEMETRY: no library telemetry (zero data egress).
 # HF_HOME: where faster-whisper keeps downloaded speech models (a volume on the worker).
 # LD_LIBRARY_PATH: where CTranslate2 finds the pip-installed CUDA libraries (absent without STT_GPU).
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 HF_HOME=/models PYANNOTE_METRICS_ENABLED=false \
+    ORT_DISABLE_TELEMETRY=1 HF_HUB_DISABLE_TELEMETRY=1 \
     MPLCONFIGDIR=/tmp/matplotlib \
     LD_LIBRARY_PATH=/app/.venv/lib/python3.12/site-packages/nvidia/cublas/lib:/app/.venv/lib/python3.12/site-packages/nvidia/cudnn/lib:/app/.venv/lib/python3.12/site-packages/nvidia/cuda_nvrtc/lib
 USER app

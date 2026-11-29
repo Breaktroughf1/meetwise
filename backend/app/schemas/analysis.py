@@ -3,7 +3,7 @@
 from datetime import date
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class Decision(BaseModel):
@@ -21,6 +21,22 @@ class ActionItem(BaseModel):
     segment_idx: int | None
     confidence: Literal["high", "medium", "low"]
     needs_review: bool
+
+    @field_validator("due_date", mode="before")
+    @classmethod
+    def _no_placeholder_dates(cls, v: object) -> object:
+        """A placeholder such as "0000-01-01" or an impossible date is no date at all: None, so one
+        bad field does not fail the whole analysis. The item still goes to review, because code
+        never trusts a date the model computed (CLAUDE.md rule 3, check_analysis)."""
+        if v is None or isinstance(v, date):
+            return None if isinstance(v, date) and v.year < 1900 else v
+        if isinstance(v, str):
+            try:
+                parsed = date.fromisoformat(v.strip())
+            except ValueError:
+                return None
+            return parsed if parsed.year >= 1900 else None
+        return v
 
 
 # Upper bounds keep a misbehaving model from storing or rendering unbounded output; anything

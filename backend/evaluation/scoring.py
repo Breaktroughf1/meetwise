@@ -1,16 +1,21 @@
 """Scoring for the AI evaluation (docs/14 §4.1, §4.4). Pure functions, no I/O.
 
-Matching: candidate matches by token overlap (Dice coefficient on normalised content words) at
-or above MATCH_THRESHOLD, then one-to-one greedy by score. docs/14 §4.4 asks a human to confirm
-candidate matches: run.py writes them to a review sheet; the automatic numbers are the
-pre-review estimate.
+Matching (docs/14 §4.4): a pair is a candidate when its token overlap (Dice coefficient on
+normalised, lightly stemmed content words) reaches MATCH_THRESHOLD, or when an embedding
+similarity, if given, reaches SIM_THRESHOLD. Abstractive references ("The remote will be sold
+for 25 Euro") rarely share words with an extraction ("Set the price at 25 euros"), so the
+embedding route matters for corpora such as AMI. Then one-to-one greedy by score. docs/14 §4.4
+asks a human to confirm candidate matches: run.py writes them to a review sheet; the automatic
+numbers are the pre-review estimate.
 """
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
 
 MATCH_THRESHOLD = 0.6
+SIM_THRESHOLD = 0.80  # embedding cosine (docs/14 §4.4)
 _STOP = set(
     "a an the to of for and or on in at by with from this that these those is are be will we i you "
     "he she they it our your their my can could should would do does did up as".split()
@@ -22,8 +27,18 @@ def normalise(text: str) -> str:
     return " ".join(re.sub(r"[^\w\s']", " ", text.lower()).replace("'", "").split())
 
 
+def _stem(token: str) -> str:
+    """Plural to singular only ("euros"/"euro", "studies"/"study"); paraphrases are left to the
+    embedding route, so the overlap measure stays predictable."""
+    if len(token) > 4 and token.endswith("ies"):
+        return token[:-3] + "y"
+    if len(token) > 3 and token.endswith("s") and not token.endswith(("ss", "us", "is")):
+        return token[:-1]
+    return token
+
+
 def content_tokens(text: str) -> set[str]:
-    return {t for t in normalise(text).split() if t not in _STOP}
+    return {_stem(t) for t in normalise(text).split() if t not in _STOP}
 
 
 def overlap(a: str, b: str) -> float:
@@ -34,9 +49,34 @@ def overlap(a: str, b: str) -> float:
     return 2 * len(ta & tb) / (len(ta) + len(tb))
 
 
+# Filled pauses are dropped from both sides before WER, as Whisper's English normaliser does:
+# corpora such as AMI transcribe every "um", most recognisers leave them out.
+FILLERS = {"um", "uh", "hmm", "mm", "mhm", "mmhmm", "uhhuh", "er", "erm", "ah"}
+
+
+def _wer_words(text: str) -> list[str]:
+    return [w for w in normalise(text).replace("-", "").split() if w not in FILLERS]
+
+
+_STAMP = re.compile(r"^\[?(?:\d{1,2}:)?\d{1,2}:\d{2}\]?\s+")
+_LABEL = re.compile(r"^[A-Za-z][\w'-]*(?: [\w'-]+){0,2}:\s+")
+
+
+def spoken_text(transcript: str) -> str:
+    """The spoken words of a transcript: each line without its leading timestamp and speaker label
+    ("[00:12] Project Manager:", "Speaker 1:", "SPEAKER_02:"). WER is scored on these only."""
+    words = []
+    for raw in transcript.splitlines():
+        line = _STAMP.sub("", raw.strip())
+        line = _LABEL.sub("", line, count=1)
+        if line:
+            words.append(line)
+    return " ".join(words)
+
+
 def word_error_rate(reference: str, hypothesis: str) -> float:
-    """WER = (S + D + I) / N on normalised words (Levenshtein over words)."""
-    ref, hyp = normalise(reference).split(), normalise(hypothesis).split()
+    """WER = (S + D + I) / N on normalised words without filled pauses (Levenshtein over words)."""
+    ref, hyp = _wer_words(reference), _wer_words(hypothesis)
     if not ref:
         return 0.0 if not hyp else 1.0
     prev = list(range(len(hyp) + 1))
@@ -56,18 +96,22 @@ class Match:
 
 
 def match_items(
-    refs: list[str], preds: list[str], threshold: float = MATCH_THRESHOLD
+    refs: list[str],
+    preds: list[str],
+    threshold: float = MATCH_THRESHOLD,
+    similarity: Callable[[str, str], float] | None = None,
+    sim_threshold: float = SIM_THRESHOLD,
 ) -> list[Match]:
-    """One-to-one matches, best scores first; each reference matches at most one prediction."""
-    pairs = sorted(
-        (
-            Match(i, j, s)
-            for i, r in enumerate(refs)
-            for j, p in enumerate(preds)
-            if (s := overlap(r, p)) >= threshold
-        ),
-        key=lambda m: -m.score,
-    )
+    """One-to-one matches, best scores first; each reference matches at most one prediction.
+    `similarity` (e.g. embedding cosine) is a second route to a candidate match."""
+    candidates = []
+    for i, r in enumerate(refs):
+        for j, p in enumerate(preds):
+            dice = overlap(r, p)
+            sim = similarity(r, p) if similarity else 0.0
+            if dice >= threshold or sim >= sim_threshold:
+                candidates.append(Match(i, j, max(dice, sim)))
+    pairs = sorted(candidates, key=lambda m: -m.score)
     used_r: set[int] = set()
     used_p: set[int] = set()
     out = []
@@ -139,6 +183,49 @@ class MeetingScore:
     unsupported_evidence: float  # automatic proxy for the faithfulness audit
     wer: float | None = None
     matches: dict[str, list[Match]] = field(default_factory=dict)
+    flags: "FlagScore | None" = None
+    wrong: list[bool] = field(default_factory=list)  # per predicted item, decisions first
+
+
+@dataclass
+class FlagScore:
+    """How well "Needs review" flags pick out wrong items (EVAL). An item is wrong when it matches
+    no gold item, or is an action item whose owner or due date is wrong."""
+
+    flagged: int
+    wrong: int
+    flagged_wrong: int
+    total: int
+
+    @property
+    def precision(self) -> float | None:
+        return self.flagged_wrong / self.flagged if self.flagged else None
+
+    @property
+    def recall(self) -> float | None:
+        return self.flagged_wrong / self.wrong if self.wrong else None
+
+    @property
+    def review_load(self) -> float | None:
+        """Share of items a person has to check."""
+        return self.flagged / self.total if self.total else None
+
+    @property
+    def unflagged_precision(self) -> float | None:
+        """Share of the items shown without a flag that are right: what can be trusted as is."""
+        unflagged = self.total - self.flagged
+        return (unflagged - (self.wrong - self.flagged_wrong)) / unflagged if unflagged else None
+
+
+def flag_score(flags: list[bool], wrong: list[bool]) -> FlagScore:
+    if len(flags) != len(wrong):
+        raise ValueError("one flag per predicted item")
+    return FlagScore(
+        flagged=sum(flags),
+        wrong=sum(wrong),
+        flagged_wrong=sum(f and w for f, w in zip(flags, wrong, strict=True)),
+        total=len(flags),
+    )
 
 
 def score_meeting(
@@ -148,14 +235,30 @@ def score_meeting(
     *,
     evidence_ok: list[bool],
     wer: float | None = None,
+    flags: list[bool] | None = None,
+    owners_annotated: bool = True,
+    similarity: Callable[[str, str], float] | None = None,
+    sim_threshold: float = SIM_THRESHOLD,
 ) -> MeetingScore:
     """reference: gold notes (eval/README.md); predicted: decisions/action_items as stored
     (decision_text, task_text, owner, due_date, due_date_text). evidence_ok: one flag per
-    predicted decision and action item, from services/evidence.py."""
+    predicted decision and action item, from services/evidence.py. flags: the system's
+    needs_review per predicted item (decisions first). owners_annotated=False (e.g. a public
+    corpus without owners or dates) leaves owner and date accuracy out."""
     r_act, p_act = reference.get("action_items", []), predicted.get("action_items", [])
     r_dec, p_dec = reference.get("decisions", []), predicted.get("decisions", [])
-    act = match_items([r["task"] for r in r_act], [p["task_text"] for p in p_act])
-    dec = match_items([r["decision"] for r in r_dec], [p["decision_text"] for p in p_dec])
+    act = match_items(
+        [r["task"] for r in r_act],
+        [p["task_text"] for p in p_act],
+        similarity=similarity,
+        sim_threshold=sim_threshold,
+    )
+    dec = match_items(
+        [r["decision"] for r in r_dec],
+        [p["decision_text"] for p in p_dec],
+        similarity=similarity,
+        sim_threshold=sim_threshold,
+    )
 
     owners = [owner_correct(r_act[m.ref].get("owner"), p_act[m.pred].get("owner")) for m in act]
     dates = [
@@ -166,6 +269,15 @@ def score_meeting(
             p_act[m.pred].get("due_date_text"),
         )
         for m in act
+    ]
+    if not owners_annotated:
+        owners, dates = [], []
+    owner_ok = {m.pred: ok for m, ok in zip(act, owners, strict=False)}
+    date_ok = {m.pred: ok for m, ok in zip(act, dates, strict=False)}
+    matched_act = {m.pred for m in act}
+    wrong = [j not in {m.pred for m in dec} for j in range(len(p_dec))] + [
+        j not in matched_act or not owner_ok.get(j, True) or not date_ok.get(j, True)
+        for j in range(len(p_act))
     ]
     matched_dec = {m.pred for m in dec}
     suggestions = reference.get("not_decisions", [])
@@ -185,6 +297,8 @@ def score_meeting(
         unsupported_evidence=(evidence_ok.count(False) / len(evidence_ok)) if evidence_ok else 0.0,
         wer=wer,
         matches={"action_items": act, "decisions": dec},
+        flags=flag_score(flags, wrong) if flags is not None else None,
+        wrong=wrong,
     )
 
 

@@ -1,6 +1,7 @@
 """Tests for FasterWhisper local speech-to-text provider (offline air-gapped transcription)."""
 
 import asyncio
+import os
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -101,7 +102,7 @@ async def test_loaded_model_is_shared_between_providers() -> None:
     built: list[str] = []
 
     class FakeWhisperModel:
-        def __init__(self, model, device, compute_type):
+        def __init__(self, model, device, compute_type, local_files_only):
             built.append(model)
 
     fake_module = SimpleNamespace(WhisperModel=FakeWhisperModel)
@@ -139,7 +140,7 @@ def test_onnxruntime_telemetry_is_switched_off_before_loading() -> None:
     calls: list[str] = []
 
     class FakeWhisperModel:
-        def __init__(self, model, device, compute_type):
+        def __init__(self, model, device, compute_type, local_files_only):
             calls.append("model")
 
     fw._MODELS.clear()
@@ -152,3 +153,42 @@ def test_onnxruntime_telemetry_is_switched_off_before_loading() -> None:
         fw._load_whisper("tiny", "cpu", "int8")
     fw._MODELS.clear()
     assert calls == ["off", "model"]
+
+
+def test_onnxruntime_telemetry_variable_is_set_before_import(monkeypatch) -> None:
+    from app.services.providers import faster_whisper as fw
+
+    monkeypatch.delenv("ORT_DISABLE_TELEMETRY", raising=False)
+    with patch("onnxruntime.disable_telemetry_events"):
+        fw._no_onnx_telemetry()
+    assert os.environ["ORT_DISABLE_TELEMETRY"] == "1"
+
+
+def test_airgapped_load_uses_the_cache_only(monkeypatch) -> None:
+    """AIRGAPPED=true: loading the speech model must not ask the Hugging Face Hub for updates."""
+    import huggingface_hub.constants as hf_constants
+
+    from app.services.providers import faster_whisper as fw
+
+    seen: list[bool] = []
+
+    class FakeWhisperModel:
+        def __init__(self, model, device, compute_type, local_files_only):
+            seen.append(local_files_only)
+
+    monkeypatch.delenv("HF_HUB_OFFLINE", raising=False)
+    fw._MODELS.clear()
+    with patch.dict(
+        "sys.modules", {"faster_whisper": SimpleNamespace(WhisperModel=FakeWhisperModel)}
+    ):
+        FasterWhisperProvider(
+            model_size_or_path="tiny", device="cpu", compute_type="int8"
+        )._load_model()
+        fw._MODELS.clear()
+        FasterWhisperProvider(
+            model_size_or_path="tiny", device="cpu", compute_type="int8", offline=True
+        )._load_model()
+    fw._MODELS.clear()
+    assert seen == [False, True]
+    assert os.environ["HF_HUB_OFFLINE"] == "1"
+    monkeypatch.setattr(hf_constants, "HF_HUB_OFFLINE", False)

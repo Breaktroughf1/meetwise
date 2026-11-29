@@ -160,3 +160,17 @@ def test_storage_public_base() -> None:
         Settings(_env_file=None, storage_public_url="/storage/v1/").storage_public_base
         == "/storage/v1"
     )
+
+
+def test_empty_values_mean_default(tmp_path, monkeypatch) -> None:
+    """`API_DOCS=` in backend/.env means "use the default" (.env.example); an empty value must not
+    fail validation when the file is read directly (e.g. ./meetwise eval)."""
+    from app.core.config import Settings
+
+    env = tmp_path / ".env"
+    env.write_text("API_DOCS=\nSUPABASE_JWT_SECRET=" + "x" * 40 + "\nADMIN_USER_IDS=\n")
+    monkeypatch.delenv("API_DOCS", raising=False)
+    s = Settings(_env_file=env)
+    assert s.api_docs is None and s.admin_user_ids == ""
+    monkeypatch.setenv("API_DOCS", "")
+    assert Settings(_env_file=env).api_docs is None

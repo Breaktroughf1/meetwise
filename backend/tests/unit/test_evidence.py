@@ -58,3 +58,15 @@ def test_empty_quote_or_transcript_is_not_verified() -> None:
 def test_out_of_range_index_is_handled() -> None:
     r = verify_evidence("Yes, I'll send the API spec by Friday.", SEGMENTS, 99)
     assert (r.verified, r.segment_idx) == (True, 2)
+
+
+def test_threshold_is_a_parameter_for_the_sensitivity_sweep() -> None:
+    """EVAL: the paper varies the threshold (60-95); the default stays 85 (CLAUDE.md rule 3)."""
+    segments = ["We will move the launch to the second week of March after the audit."]
+    quote = "we will move launch to second week in March after audit"  # close paraphrase
+    loose = verify_evidence(quote, segments, 0, threshold=60)
+    strict = verify_evidence(quote, segments, 0, threshold=99)
+    default = verify_evidence(quote, segments, 0)
+    assert loose.verified is True and strict.verified is False
+    assert loose.score == strict.score == default.score  # the score itself does not change
+    assert default.verified is (default.score >= 85)

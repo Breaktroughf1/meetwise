@@ -167,3 +167,77 @@ async def test_ollama_reply_is_capped_to_the_output_reserve() -> None:
         await llm.generate_json("s", "u", MeetingAnalysis)
     assert sent["options"]["num_predict"] == OUTPUT_RESERVE_TOKENS
     assert sent["options"]["num_ctx"] == 16_384
+
+
+def test_check_analysis_takes_the_evidence_threshold() -> None:
+    """EVAL: the sweep re-checks the same model output at other thresholds."""
+    analysis = MeetingAnalysis.model_validate(
+        {
+            "overview": "x",
+            "key_points": [],
+            "decisions": [
+                {
+                    "decision": "Look at pricing",
+                    "evidence": "the team will look into pricing next",  # drops one word
+                    "segment_idx": 0,
+                }
+            ],
+            "open_questions": [],
+            "action_items": [],
+        }
+    )
+    kw = {"segments": _segments(), "participants": ["Ravi"], "meeting_date": date(2026, 11, 27)}
+    loose, _ = check_analysis(analysis, **kw, evidence_threshold=60)
+    strict, _ = check_analysis(analysis, **kw, evidence_threshold=100)
+    assert loose[0].needs_review is False and strict[0].needs_review is True
+
+
+@pytest.mark.parametrize("raw", ["0000-01-01", "0001-01-01", "not a date", "2026-13-40", ""])
+def test_placeholder_or_impossible_due_date_becomes_none(raw) -> None:
+    """A model wrote due_date "0000-01-01" for "no date" and the whole analysis failed. Such a
+    value is no date at all: it becomes None (the item still goes to review in check_analysis)."""
+    item = {
+        "task": "Send the slides",
+        "owner": None,
+        "due_date": raw,
+        "due_date_text": None,
+        "evidence": "I will send the slides",
+        "segment_idx": 0,
+        "confidence": "high",
+        "needs_review": False,
+    }
+    a = MeetingAnalysis.model_validate(
+        {
+            "overview": "x",
+            "key_points": [],
+            "decisions": [],
+            "open_questions": [],
+            "action_items": [item],
+        }
+    )
+    assert a.action_items[0].due_date is None
+
+
+def test_real_due_dates_are_kept() -> None:
+    item = {
+        "task": "Send the slides",
+        "owner": "Ravi",
+        "due_date": "2026-12-04",
+        "due_date_text": "on 4 December",
+        "evidence": "I will send the slides on 4 December",
+        "segment_idx": 0,
+        "confidence": "high",
+        "needs_review": False,
+    }
+    a = MeetingAnalysis.model_validate(
+        {
+            "overview": "x",
+            "key_points": [],
+            "decisions": [],
+            "open_questions": [],
+            "action_items": [item],
+        }
+    )
+    from datetime import date as d
+
+    assert a.action_items[0].due_date == d(2026, 12, 4)

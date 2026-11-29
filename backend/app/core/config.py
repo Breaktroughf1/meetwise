@@ -5,7 +5,7 @@ from functools import lru_cache
 from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import Field, SecretStr, ValidationError, model_validator
+from pydantic import Field, SecretStr, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -33,6 +33,12 @@ class Settings(BaseSettings):
     storage_public_url: str = ""
     # Interactive API docs (/docs). Default: on only in development; the Docker stack turns it off.
     api_docs: bool | None = None
+
+    @field_validator("api_docs", mode="before")
+    @classmethod
+    def _empty_means_default(cls, v: object) -> object:
+        """`API_DOCS=` (empty, as in .env.example) means "on in development only"."""
+        return None if isinstance(v, str) and not v.strip() else v
 
     stt_provider: Literal["assemblyai", "faster-whisper", "whisper", "fake"] = "fake"
     assemblyai_api_key: SecretStr = SecretStr("")
