@@ -17,7 +17,7 @@ command -v ss >/dev/null || { echo "Install iproute2 (ss) first." >&2; exit 1; }
 [ "$(id -u)" = 0 ] || { echo "Run with sudo: capturing packets needs root." >&2; exit 1; }
 # One capture at a time: two tcpdumps writing the same file would corrupt the evidence.
 # (Checked by the tcpdump process: sudo's own processes also carry this script's name.)
-if pgrep -f "tcpdump .*-w .*capture.pcap" >/dev/null; then
+if pgrep -f "tcpdump .*-s 96 -nn -U -w " >/dev/null; then
   echo "Another air-gap capture is already running. Stop it first:" >&2
   echo "  sudo pkill -INT -f airgap_capture.sh" >&2
   exit 1
@@ -33,30 +33,51 @@ out="${AIRGAP_OUT:-airgap-$(date -u +%Y%m%dT%H%M%SZ)}"
 mkdir -p "$out"
 echo "Capturing on $iface (all MeetWise containers) into $out/ ..."
 echo "Now process a meeting in MeetWise (upload a recording and wait until the notes are ready)."
-tcpdump -i "$iface" -s 96 -nn -U -w "$out/capture.pcap" 2>"$out/tcpdump.log" &
-tcpdump_pid=$!
+# tcpdump writes into a pipe this script owns. Debian's AppArmor profile for tcpdump refuses
+# signals from other processes, root included, so tcpdump is never killed: closing the pipe makes
+# its next write fail and it exits by itself.
+tcpdump -i "$iface" -s 96 -nn -U -w - 2>"$out/tcpdump.log" | cat >"$out/capture.pcap" &
+writer_pid=$!
+sleep 1
+tcpdump_pid=$(pgrep -n -f "tcpdump -i $iface -s 96 -nn -U -w -" || true)
+alive() { [ -n "${1:-}" ] && [ -d "/proc/$1" ]; }
 (
-  while kill -0 "$tcpdump_pid" 2>/dev/null; do
+  while alive "$tcpdump_pid"; do
     ss -tnpH state established 2>/dev/null | grep -i ollama || true
     sleep 2
   done
 ) >"$out/ollama-ss.txt" &
 sampler_pid=$!
 
+nudge() {  # one packet across the bridge, so tcpdump makes its next (failing) write
+  local ip
+  ip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' meetwise-db-1 2>/dev/null || true)
+  [ -n "$ip" ] && ping -c 2 -W 1 "$ip" >/dev/null 2>&1 || true
+}
 stop() {
-  kill "$tcpdump_pid" 2>/dev/null || true
-  wait "$tcpdump_pid" 2>/dev/null || true
+  kill "$writer_pid" 2>/dev/null || true
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    alive "$tcpdump_pid" || break
+    nudge
+    sleep 1
+  done
+  alive "$tcpdump_pid" && echo "Note: tcpdump (pid $tcpdump_pid) did not exit; it stops at its next packet." >&2
   wait "$sampler_pid" 2>/dev/null || true
 }
 trap 'stop; trap - INT TERM' INT TERM
 if [ "${1:-}" = "--until" ]; then
   [ -n "${2:-}" ] || { echo "usage: --until FILE" >&2; stop; exit 2; }
-  while [ ! -e "$2" ] && kill -0 "$tcpdump_pid" 2>/dev/null; do sleep 1; done
+  while [ ! -e "$2" ] && alive "$tcpdump_pid"; do sleep 1; done
   stop
 elif [ -n "${1:-}" ]; then sleep "$1"; stop
-else wait "$tcpdump_pid" || true; stop; fi
+else
+  while alive "$tcpdump_pid"; do sleep 1; done
+  stop
+fi
 
-tcpdump -nn -q -r "$out/capture.pcap" >"$out/capture.txt" 2>/dev/null || true
+if ! tcpdump -nn -q -r "$out/capture.pcap" >"$out/capture.txt" 2>"$out/read.log"; then
+  echo "Could not read the capture (see $out/read.log)." >&2
+fi
 status=0
 python3 scripts/airgap_report.py "$out/capture.txt" "$out/ollama-ss.txt" | tee "$out/report.txt" || status=$?
 echo "Saved in $out/ (share capture.pcap and report.txt as the paper's evidence)."

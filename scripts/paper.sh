@@ -197,12 +197,19 @@ if [ "$FROM" -le 6 ]; then
   docker restart meetwise-worker-1 >/dev/null
   unload_llm
   sleep 10
-  if pgrep -f "airgap_capture.sh" >/dev/null || pgrep -f "tcpdump .*capture.pcap" >/dev/null; then
+  if pgrep -f "airgap_capture.sh" >/dev/null || pgrep -f "tcpdump .*-s 96 -nn -U -w " >/dev/null; then
     echo "-- stopping captures left over from an earlier run"
     touch "$PWD/$PAPER/.capture-stop"; sleep 3
     sudo pkill -INT -f "airgap_capture.sh" || true
-    sudo pkill -INT -f "tcpdump .*capture.pcap" || true
     sleep 3
+    if pgrep -f "tcpdump .*-s 96 -nn -U -w " >/dev/null; then
+      # AppArmor's tcpdump profile refuses signals, even from root.
+      echo "An old tcpdump is still running and cannot be signalled (AppArmor). Clear it with:" >&2
+      echo "  sudo apparmor_parser -R /etc/apparmor.d/usr.bin.tcpdump && sudo pkill tcpdump" >&2
+      echo "  sudo apparmor_parser -a /etc/apparmor.d/usr.bin.tcpdump" >&2
+      echo "or reboot, then run: scripts/paper.sh --from 6" >&2
+      exit 1
+    fi
   fi
   sudo rm -rf "$PWD/$PAPER/airgap"  # a fresh capture folder, never a mix of runs
   stopfile="$PWD/$PAPER/.capture-stop"; rm -f "$stopfile"
