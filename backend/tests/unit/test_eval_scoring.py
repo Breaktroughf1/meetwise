@@ -255,6 +255,7 @@ def test_paper_tables_from_runs_bench_and_capture(tmp_path) -> None:
     row10 = next(r for r in text.splitlines() if r.startswith("| 10.0 |"))
     assert "| 30.00 ± 0.00 |" in row10  # the timed-out analysis is not averaged in
     assert row10.endswith("| 1/3 |")
+    assert "| 0.0516 ± 0.0016 |" in row10 and "| 6033 ± 58 |" in row10  # RTF 4 digits, MiB whole
     assert "1 run(s) that fell back to the CPU are left out" in text
     assert "| Packets with an internet endpoint | 0 |" in text
     assert "## Speech recognition" not in text  # the fake run has no WER
@@ -271,6 +272,18 @@ def test_paper_tables_from_runs_bench_and_capture(tmp_path) -> None:
     assert "## Speech recognition" in text and "| ami-asr | 1 | 0.182 ± 0.021 |" in text
     tex = (tmp_path / "paper" / "paper_tables.tex").read_text()
     assert r"\toprule" in tex and r"$\pm$" in tex and "tab:main-ami" in tex
+
+
+def test_wer_scores_spoken_words_not_timestamps_or_speaker_labels() -> None:
+    """The AMI reference is "[mm:ss] Role: words" lines and the recogniser's is "Speaker 1: words";
+    the stamps and labels are not speech and must not count as errors."""
+    from evaluation.scoring import spoken_text
+
+    ref = "[00:01] Project Manager: Okay, let's start.\n[01:02:03] Marketing Expert: Sure."
+    hyp = "Speaker 1: okay let's start\nSPEAKER_02: sure"
+    assert spoken_text(ref) == "Okay, let's start. Sure."
+    assert word_error_rate(spoken_text(ref), spoken_text(hyp)) == 0.0
+    assert spoken_text("no labels at all") == "no labels at all"
 
 
 def test_embedding_similarity_is_a_second_route_to_a_match() -> None:

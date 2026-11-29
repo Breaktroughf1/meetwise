@@ -58,6 +58,22 @@ def _wer_words(text: str) -> list[str]:
     return [w for w in normalise(text).replace("-", "").split() if w not in FILLERS]
 
 
+_STAMP = re.compile(r"^\[?(?:\d{1,2}:)?\d{1,2}:\d{2}\]?\s+")
+_LABEL = re.compile(r"^[A-Za-z][\w'-]*(?: [\w'-]+){0,2}:\s+")
+
+
+def spoken_text(transcript: str) -> str:
+    """The spoken words of a transcript: each line without its leading timestamp and speaker label
+    ("[00:12] Project Manager:", "Speaker 1:", "SPEAKER_02:"). WER is scored on these only."""
+    words = []
+    for raw in transcript.splitlines():
+        line = _STAMP.sub("", raw.strip())
+        line = _LABEL.sub("", line, count=1)
+        if line:
+            words.append(line)
+    return " ".join(words)
+
+
 def word_error_rate(reference: str, hypothesis: str) -> float:
     """WER = (S + D + I) / N on normalised words without filled pauses (Levenshtein over words)."""
     ref, hyp = _wer_words(reference), _wer_words(hypothesis)

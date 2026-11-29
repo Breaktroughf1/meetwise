@@ -6,6 +6,7 @@
 #   scripts/paper.sh --full-ami           # all 140 AMI meetings (about 14 hours more)
 #   scripts/paper.sh --zip ~/Downloads/ami_public_manual_1.6.2.zip --runs 3 --no-audio
 #   scripts/paper.sh --from 5             # resume: keep finished runs, start at step 5 (or 6, 7)
+#   scripts/paper.sh --only 5             # redo one step (4, 5 or 6), keep the others, rebuild tables
 #
 # What it does:
 #   1. Checks Docker, the NVIDIA GPU, tcpdump, sudo, AIRGAPPED=true, Ollama and its two models,
@@ -26,7 +27,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-RUNS=3 SPLIT="test" AUDIO=1 CHECK_ONLY=0 ZIP_SRC="" FROM=1
+RUNS=3 SPLIT="test" AUDIO=1 CHECK_ONLY=0 ZIP_SRC="" FROM=1 TO=7
 while [ $# -gt 0 ]; do
   case "$1" in
     --runs) RUNS=$2; shift ;;
@@ -35,6 +36,7 @@ while [ $# -gt 0 ]; do
     --no-audio) AUDIO=0 ;;
     --check) CHECK_ONLY=1 ;;
     --from) FROM=$2; shift ;;
+    --only) FROM=$2; TO=$2; shift ;;
     -h|--help) sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option: $1 (see --help)" >&2; exit 2 ;;
   esac
@@ -169,7 +171,8 @@ if [ "$AUDIO" = 1 ]; then
 fi
 
 # ---------------------------------------------------------------------------------------------
-if [ "$FROM" -le 4 ]; then
+want() { [ "$FROM" -le "$1" ] && [ "$1" -le "$TO" ]; }  # step $1 runs this time
+if want 4; then
   step "4/7 Baseline A vs full system, threshold sweep ($RUNS runs per meeting)"
   docker restart meetwise-worker-1 >/dev/null  # free the worker's GPU memory for the runs
   ./meetwise eval run --runs "$RUNS" --gold /eval/gold-ami --out "/$OUT/ami"
@@ -179,12 +182,12 @@ else
   step "4/7 Comparison: kept from the earlier run ($(run_dir "$OUT/ami" || echo none))"
 fi
 
-if [ "$FROM" -le 5 ] && [ "$AUDIO" = 1 ] && [ -d eval/gold-ami-asr ]; then
+if want 5 && [ "$AUDIO" = 1 ] && [ -d eval/gold-ami-asr ]; then
   step "5/7 Speech recognition end to end on AMI audio (WER)"
   docker restart meetwise-worker-1 >/dev/null
   unload_llm
   ./meetwise eval run --runs 1 --stt --gold /eval/gold-ami-asr --out "/$OUT/ami-asr"
-elif [ "$FROM" -le 5 ]; then
+elif want 5; then
   step "5/7 Speech recognition on AMI audio: skipped (--no-audio, or no audio downloaded)"
 else
   step "5/7 Speech recognition: kept from the earlier run"
@@ -192,7 +195,7 @@ fi
 
 # ---------------------------------------------------------------------------------------------
 capture_status=0
-if [ "$FROM" -le 6 ]; then
+if want 6; then
   step "6/7 Systems benchmark under packet capture"
   docker restart meetwise-worker-1 >/dev/null
   unload_llm
