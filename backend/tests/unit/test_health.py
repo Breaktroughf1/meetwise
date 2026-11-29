@@ -31,6 +31,7 @@ def test_health_reports_the_gemini_tier(monkeypatch) -> None:  # AI-03: drives t
 
     monkeypatch.setenv("LLM_PROVIDER", "gemini")
     monkeypatch.setenv("GEMINI_TIER", "free")
+    monkeypatch.setenv("AIRGAPPED", "false")  # a cloud provider is refused in air-gapped mode
     get_settings.cache_clear()
     try:
         with patch("app.api.health.database_ok", AsyncMock(return_value=True)):
