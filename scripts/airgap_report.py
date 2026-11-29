@@ -51,17 +51,28 @@ def is_public(addr: str) -> bool:
 
 def outbound(lines: list[str]) -> tuple[int, Counter]:
     """(packets read, Counter of 'address:port' for packets with a public endpoint)."""
-    total, public = 0, Counter()
+    total, public, _local = scan(lines)
+    return total, public
+
+
+def scan(lines: list[str]) -> tuple[int, Counter, Counter]:
+    """Like outbound(), plus the local (MeetWise) address on the other side of those packets,
+    which names the container that talked to the internet."""
+    total, public, local = 0, Counter(), Counter()
     for line in lines:
         m = _LINE.search(line)
         if not m:
             continue
         total += 1
-        for text in (m["src"], m["dst"]):
-            addr, port = split_endpoint(text)
-            if is_public(addr):
-                public[f"{addr}:{port}" if port else addr] += 1
-    return total, public
+        ends = [split_endpoint(t) for t in (m["src"], m["dst"])]
+        pub = [(a, p) for a, p in ends if is_public(a)]
+        for addr, port in pub:
+            public[f"{addr}:{port}" if port else addr] += 1
+        if pub:
+            for addr, _ in ends:
+                if not is_public(addr):
+                    local[addr] += 1
+    return total, public, local
 
 
 def ollama_public(lines: list[str]) -> Counter:
@@ -85,7 +96,7 @@ def main(argv: list[str]) -> int:
     if not argv:
         print(__doc__)
         return 2
-    total, public = outbound(Path(argv[0]).read_text(errors="replace").splitlines())
+    total, public, local = scan(Path(argv[0]).read_text(errors="replace").splitlines())
     ollama = (
         ollama_public(Path(argv[1]).read_text(errors="replace").splitlines())
         if len(argv) > 1
@@ -95,6 +106,10 @@ def main(argv: list[str]) -> int:
     print(f"Packets with a public (internet) endpoint: {sum(public.values())}")
     for ep, n in public.most_common(20):
         print(f"  {ep}  ({n} packets)")
+    if local:
+        print("MeetWise addresses in those packets (see containers.txt for the names):")
+        for addr, n in local.most_common(10):
+            print(f"  {addr}  ({n} packets)")
     if len(argv) > 1:
         print(f"Ollama connections to public addresses: {sum(ollama.values())}")
         for ep, n in ollama.most_common(20):

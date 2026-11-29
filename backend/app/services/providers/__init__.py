@@ -27,6 +27,7 @@ def get_stt_provider(settings: Settings) -> TranscriptionProvider:
             device=settings.faster_whisper_device,
             compute_type=settings.faster_whisper_compute_type,
             diarizer=diarizer,
+            offline=settings.airgapped,
         )
     from app.services.providers.fake import FakeTranscriptionProvider
 

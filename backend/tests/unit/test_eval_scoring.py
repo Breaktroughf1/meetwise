@@ -214,11 +214,11 @@ def test_paper_tables_from_runs_bench_and_capture(tmp_path) -> None:
     out = _run(tmp_path / "runs", thresholds=(60, 85))
     bench = tmp_path / "bench.txt"
 
-    def line(audio, transcribe, peak, device="cuda"):
+    def line(audio, transcribe, peak, device="cuda", analyse_failed=None):
         stages = {
             "decode": {"seconds": 1.0, "peak_gpu_mib": None},
             "transcribe": {"seconds": transcribe, "peak_gpu_mib": peak},
-            "analyse": {"seconds": 30.0, "peak_gpu_mib": peak + 4000},
+            "analyse": {"seconds": 120.0 if analyse_failed else 30.0, "peak_gpu_mib": peak + 4000},
         }
         r = tables.json.dumps(
             {
@@ -232,12 +232,16 @@ def test_paper_tables_from_runs_bench_and_capture(tmp_path) -> None:
                 "llm": "qwen2.5:7b-instruct-q4_K_M",
                 "device": device,
                 "diarize_device": device,
+                "analyse_failed": analyse_failed,
             }
         )
         return f"noise\nBENCH {r}\n"
 
     cpu = line(605, 300, 0, device="cpu")
-    bench.write_text(line(600, 30, 2000) + line(602, 32, 2100) + line(1800, 90, 2200) + cpu)
+    timed_out = line(601, 31, 2000, analyse_failed="ProviderError")
+    bench.write_text(
+        line(600, 30, 2000) + line(602, 32, 2100) + timed_out + line(1800, 90, 2200) + cpu
+    )
     airgap = tmp_path / "report.txt"
     airgap.write_text(
         "Packets on the MeetWise network: 5321\n"
@@ -247,7 +251,10 @@ def test_paper_tables_from_runs_bench_and_capture(tmp_path) -> None:
     text = tables.build({"ami": out}, [bench], airgap, tmp_path / "paper")
     assert "## Main result: ami" in text and "| Flag recall |" in text
     assert "| 60 |" in text and "| 85 |" in text
-    assert "| 10.0 | 2 |" in text and "| 30.0 | 1 |" in text  # two GPU runs of the 10-min file
+    assert "| 10.0 | 3 |" in text and "| 30.0 | 1 |" in text  # three GPU runs of the 10-min file
+    row10 = next(r for r in text.splitlines() if r.startswith("| 10.0 |"))
+    assert "| 30.00 ± 0.00 |" in row10  # the timed-out analysis is not averaged in
+    assert row10.endswith("| 1/3 |")
     assert "1 run(s) that fell back to the CPU are left out" in text
     assert "| Packets with an internet endpoint | 0 |" in text
     assert "## Speech recognition" not in text  # the fake run has no WER

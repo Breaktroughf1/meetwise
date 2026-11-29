@@ -13,6 +13,7 @@ import warnings
 from typing import Any, Literal
 
 from app.services.diarization import SpeakerTurn
+from app.services.providers.hub import go_offline
 
 log = logging.getLogger("meetwise.providers.pyannote")
 
@@ -72,13 +73,7 @@ def _load_pipeline(model: str, token: str | None, offline: bool) -> Any:
     if model not in _PIPELINES:
         os.environ["PYANNOTE_METRICS_ENABLED"] = "false"  # no telemetry, ever (zero egress)
         if offline:  # air-gapped: use the cached model only, never call the Hub
-            os.environ["HF_HUB_OFFLINE"] = "1"
-            try:  # the library reads the variable at import, which has usually happened by now
-                import huggingface_hub.constants as hf_constants
-
-                hf_constants.HF_HUB_OFFLINE = True
-            except ImportError:  # pragma: no cover - comes with faster-whisper
-                pass
+            go_offline()
         try:
             with warnings.catch_warnings():
                 # Audio is passed in memory, so torchcodec's file decoding is never needed.

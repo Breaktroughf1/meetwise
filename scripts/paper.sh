@@ -237,7 +237,9 @@ if [ "$FROM" -le 6 ]; then
     done
   done
   echo "-- analysis run (check-ai), at most 10 minutes"
-  timeout 600 ./meetwise check-ai || echo "   (check-ai reported a problem or timed out; see above)"
+  # --foreground and </dev/null: without them timeout runs check-ai in a background process
+  # group, the terminal stops it as soon as docker touches the tty, and it sits silent until killed.
+  timeout --foreground 600 ./meetwise check-ai </dev/null || echo "   (check-ai reported a problem or timed out; see above)"
   echo "-- stopping the packet capture"
   touch "$stopfile"
   for _ in $(seq 1 120); do [ -s "$report" ] && break; sleep 1; done

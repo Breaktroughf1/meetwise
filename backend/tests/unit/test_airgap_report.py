@@ -63,3 +63,11 @@ def test_empty_capture_is_not_clean(tmp_path, capsys) -> None:
     out = capsys.readouterr().out
     assert "no packets captured" in out
     assert "RESULT: no outbound traffic" not in out
+
+
+def test_report_names_the_local_side_of_outbound_packets(tmp_path, capsys) -> None:
+    dirty = tmp_path / "d.txt"
+    dirty.write_text("\n".join(LOCAL + OUT))
+    assert report.main([str(dirty)]) == 1
+    out = capsys.readouterr().out
+    assert "MeetWise addresses in those packets" in out
