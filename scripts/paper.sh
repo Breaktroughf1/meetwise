@@ -197,6 +197,14 @@ if [ "$FROM" -le 6 ]; then
   docker restart meetwise-worker-1 >/dev/null
   unload_llm
   sleep 10
+  if pgrep -f "airgap_capture.sh" >/dev/null || pgrep -f "tcpdump .*capture.pcap" >/dev/null; then
+    echo "-- stopping captures left over from an earlier run"
+    touch "$PWD/$PAPER/.capture-stop"; sleep 3
+    sudo pkill -INT -f "airgap_capture.sh" || true
+    sudo pkill -INT -f "tcpdump .*capture.pcap" || true
+    sleep 3
+  fi
+  sudo rm -rf "$PWD/$PAPER/airgap"  # a fresh capture folder, never a mix of runs
   stopfile="$PWD/$PAPER/.capture-stop"; rm -f "$stopfile"
   report="$PWD/$PAPER/airgap/report.txt"; sudo rm -f "$report"
   # sudo -b backgrounds the capture itself: a plain `sudo ... &` can be stopped by the terminal

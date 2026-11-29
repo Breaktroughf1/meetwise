@@ -15,6 +15,13 @@ cd "$(dirname "$0")/.."
 command -v tcpdump >/dev/null || { echo "Install tcpdump first (e.g. sudo apt-get install -y tcpdump)." >&2; exit 1; }
 command -v ss >/dev/null || { echo "Install iproute2 (ss) first." >&2; exit 1; }
 [ "$(id -u)" = 0 ] || { echo "Run with sudo: capturing packets needs root." >&2; exit 1; }
+# One capture at a time: two tcpdumps writing the same file would corrupt the evidence.
+# (Checked by the tcpdump process: sudo's own processes also carry this script's name.)
+if pgrep -f "tcpdump .*-w .*capture.pcap" >/dev/null; then
+  echo "Another air-gap capture is already running. Stop it first:" >&2
+  echo "  sudo pkill -INT -f airgap_capture.sh" >&2
+  exit 1
+fi
 
 net_id=$(docker network inspect -f '{{.Id}}' meetwise_default 2>/dev/null) \
   || { echo "The MeetWise network is not up: run ./meetwise up first." >&2; exit 1; }
