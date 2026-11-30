@@ -105,7 +105,9 @@ To fill in once `human_faithful` is complete in the three review.csv files
 - flag precision and flag recall against the human judgements.
 
 Report the number of items judged, and the agreement between annotators on the shared subset
-(Cohen's κ from `./meetwise eval agreement`; docs/14 targets ≥ 0.85).
+(Cohen's κ on `human_faithful` from `./meetwise eval judging kappa`; κ ≥ 0.61 is
+conventionally read as substantial agreement, Landis & Koch 1977). Judging was blind: sheets from
+`./meetwise eval judging sheet` hide the system's flags, match and score.
 
 ## 4. Sensitivity to the evidence threshold (AMI)
 

@@ -4,6 +4,11 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Added
+- `./meetwise eval judging`: blind judging sheets (the system's flags, match and score hidden), a
+  reproducible sample for a second annotator, merging answers into review.csv without overwriting,
+  and Cohen's kappa on `human_faithful`.
+
 ## [v1.4.0] — 2026-11-29
 The evaluation behind the research paper, and air-gap fixes it found. Results draft: `eval/RESULTS.md`.
 
