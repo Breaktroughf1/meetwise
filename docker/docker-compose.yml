@@ -44,7 +44,7 @@ services:
       start_period: 20s
 
   auth:
-    image: supabase/gotrue:v2.198.0@sha256:ba8c0c82c574756c835c696df2a2c698020cc408a42034013d3712e34de7964d
+    image: supabase/gotrue:v2.199.0@sha256:85c8323c05854ba911a8b2968c513e7e1b4cf7ebf75a30124ae923e7127cf01f
     restart: unless-stopped
     depends_on:
       db: { condition: service_healthy }
@@ -115,7 +115,7 @@ services:
       start_period: 30s
 
   storage:
-    image: supabase/storage-api:v1.98.9@sha256:c00b41487c7c690a67546df8c82f009cb51a9604b549e69e8bd77abffa0c1283
+    image: supabase/storage-api:v1.101.1@sha256:5599ff7a67047ed97cffbfa194f289151ebf600632f0077ceb91a89fe7321f7f
     restart: unless-stopped
     depends_on:
       db: { condition: service_healthy }
