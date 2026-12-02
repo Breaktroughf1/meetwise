@@ -110,7 +110,7 @@ async def require_admin(session: AsyncSession, workspace_id: uuid.UUID, user: Cu
 async def create_workspace(
     body: WorkspaceCreate,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
 ) -> WorkspaceSummary:
     name = " ".join(body.name.split())
     if not name:
@@ -122,7 +122,7 @@ async def create_workspace(
 @router.get("", response_model=list[WorkspaceSummary])
 async def list_workspaces(
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
 ) -> list[WorkspaceSummary]:
     counts = (
         select(WorkspaceMember.workspace_id, func.count().label("n"))
@@ -143,7 +143,7 @@ async def list_workspaces(
 async def get_workspace(
     workspace_id: uuid.UUID,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
 ) -> WorkspaceDetail:
     role = await member_role(session, workspace_id, user.id)
     ws = (await session.execute(select(Workspace).where(Workspace.id == workspace_id))).scalar_one()
@@ -211,7 +211,7 @@ async def create_invite(
     workspace_id: uuid.UUID,
     body: InviteCreate,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
 ) -> InviteCreated:
     """TEAM-01: a 7-day link for one email address. The token is returned once (only its hash
     is stored); the admin shares the link. Members + open invites stay within 20."""
@@ -270,7 +270,7 @@ async def revoke_invite(
     workspace_id: uuid.UUID,
     invite_id: uuid.UUID,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
 ) -> None:
     await require_admin(session, workspace_id, user)
     invite = (
@@ -290,7 +290,7 @@ async def remove_member(
     workspace_id: uuid.UUID,
     member_id: uuid.UUID,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
 ) -> None:
     """An admin removes a member, or a member leaves. The last admin cannot leave or be
     removed (the workspace would have nobody to manage it)."""
@@ -326,7 +326,7 @@ async def remove_member(
 async def accept_invite(
     body: AcceptInvite,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
 ) -> Accepted:
     """The signed-in user's email must be the invited address. Every reason an invite cannot be
     used (unknown, expired, revoked, used, other address, workspace full) gives the same 404."""

@@ -132,7 +132,7 @@ async def _counts_by_template(session: AsyncSession, user: CurrentUser) -> dict[
 @router.get("", response_model=TemplateList)
 async def list_templates(
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
 ) -> TemplateList:
     """List built-in templates and the signed-in user's custom templates with meeting counts."""
     counts = await _counts_by_template(session, user)
@@ -168,7 +168,7 @@ async def list_templates(
 async def create_template(
     body: TemplateCreate,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
 ) -> TemplateOut:
     name = " ".join(body.name.split())
     description = " ".join(body.description.split())
@@ -228,7 +228,7 @@ async def create_template(
 async def get_template(
     template_id: uuid.UUID,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
 ) -> TemplateOut:
     row = await session.scalar(
         select(MeetingTemplate).where(
@@ -246,7 +246,7 @@ async def update_template(
     template_id: uuid.UUID,
     body: TemplateUpdate,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
 ) -> TemplateOut:
     row = await session.scalar(
         select(MeetingTemplate).where(
@@ -280,7 +280,7 @@ async def update_template(
 async def delete_template(
     template_id: uuid.UUID,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
 ) -> Response:
     row = await session.scalar(
         select(MeetingTemplate).where(

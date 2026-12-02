@@ -56,7 +56,7 @@ def _out(h: semantic.Hit) -> HitOut:
 async def semantic_search(
     q: str = Query(min_length=2, max_length=200),
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
     settings: Settings = Depends(get_settings),
 ) -> SearchResults:
     """SRCH-01: the transcript moments closest in meaning to `q`, from meetings the user can see."""
@@ -73,7 +73,7 @@ async def semantic_search(
 async def ask(
     body: AskIn,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
     settings: Settings = Depends(get_settings),
 ) -> AnswerOut:
     """SRCH-02: an answer only from the user's meeting excerpts, with verified citations, or

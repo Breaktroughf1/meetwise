@@ -30,7 +30,7 @@ class WaitlistOut(WaitlistIn):
 @router.get("", response_model=WaitlistOut | None)
 async def my_entry(
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
 ) -> WaitlistOut | None:
     row = (
         await session.execute(
@@ -47,7 +47,7 @@ async def my_entry(
 async def join(
     body: WaitlistIn,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
 ) -> WaitlistOut:
     note = " ".join(body.note.split()) if body.note else None
     row = (
@@ -69,6 +69,6 @@ async def join(
 @router.delete("", status_code=204)
 async def leave(
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
 ) -> None:
     await session.execute(text("delete from public.waitlist where user_id = :u"), {"u": user.id})
