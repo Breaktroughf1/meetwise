@@ -4,6 +4,9 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [v1.4.2] — 2026-12-02
+Bug fix release. Cite this version in the paper.
+
 ### Fixed
 - Saved changes could look unsaved: the API committed after sending the response (FastAPI's
   default scope for `yield` dependencies), so a page that re-read right away could get the old
@@ -11,7 +14,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
   before it responds; a test checks all routes.
 
 ## [v1.4.1] — 2026-12-02
-Security fixes and the paper's final evaluation data. Cite this version in the paper.
+Security fixes and the paper's final evaluation data.
 
 ### Security
 - minimatch 11.0.9 (high: quadratic compile time for long wildcard patterns) and cross-spawn 7.1.2
