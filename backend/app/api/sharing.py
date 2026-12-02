@@ -90,7 +90,7 @@ async def create_share_link(
     meeting_id: uuid.UUID,
     body: ShareCreate,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
 ) -> ShareCreated:
     m = await get_owned_meeting(session, user, meeting_id)
     if m.status != "completed":
@@ -120,7 +120,7 @@ async def create_share_link(
 async def list_share_links(
     meeting_id: uuid.UUID,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
 ) -> list[ShareLinkOut]:
     await get_owned_meeting(session, user, meeting_id)
     rows = await session.execute(
@@ -138,7 +138,7 @@ async def revoke_share_link(
     meeting_id: uuid.UUID,
     link_id: uuid.UUID,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
 ) -> None:
     await get_owned_meeting(session, user, meeting_id)
     result = await session.execute(
@@ -235,7 +235,7 @@ async def give_feedback(
     meeting_id: uuid.UUID,
     body: FeedbackIn,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
 ) -> FeedbackOut:
     """ENG-02: thumbs up/down plus an optional comment, one per user per meeting (stored with
     the meeting id). Anyone who can see the meeting may rate it."""
@@ -258,7 +258,7 @@ async def give_feedback(
 async def my_feedback(
     meeting_id: uuid.UUID,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
 ) -> FeedbackOut | None:
     await get_visible_meeting(session, user, meeting_id)
     row = (
