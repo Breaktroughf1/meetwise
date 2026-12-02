@@ -4,6 +4,30 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [v1.4.1] — 2026-12-02
+Security fixes and the paper's final evaluation data. Cite this version in the paper.
+
+### Security
+- minimatch 11.0.9 (high: quadratic compile time for long wildcard patterns) and cross-spawn 7.1.2
+  (critical: command injection on Windows batch files), both forced with pnpm overrides; both
+  are build and lint tools, not shipped in the app.
+
+### Changed
+- Dependency updates: Sentry React 11.20, lucide-react 1.82, eslint 10.16, vitest coverage 5.1.2,
+  httpx 0.29.0, reportlab 5.1.2, GoTrue 2.199.0, Storage API 1.101.1.
+
+### Added
+- `./meetwise eval judging`: blind judging sheets (the system's flags, match and score hidden), a
+  reproducible sample for a second annotator, merging answers into review.csv without overwriting,
+  and Cohen's kappa on `human_faithful`.
+- `eval/judge/`: the annotators' blind faithfulness judgements (261 items, second annotator on 52,
+  κ = 1.00), the data behind `eval/RESULTS.md` §3 and §9.
+- `scripts/paper.sh --asr-runs N`.
+
+### Changed (evaluation)
+- `eval/RESULTS.md` is final: corrected WER (0.216), end-to-end results with 3 runs, human
+  faithfulness results broken down by kind, and the error analysis of missed decisions.
+
 ## [v1.4.0] — 2026-11-29
 The evaluation behind the research paper, and air-gap fixes it found. Results draft: `eval/RESULTS.md`.
 

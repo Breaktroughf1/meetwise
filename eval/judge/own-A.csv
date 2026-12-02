@@ -1,0 +1,7 @@
+id,meeting,run,kind,extracted,owner,due_date,evidence,human_faithful,note
+sprint-planning/1/decisions/0,sprint-planning,1,decisions,"Tech stack: FastAPI, React with Vite, Supabase",,,"For the backend, I still think FastAPI is the right choice. We already know Python, and the docs are good. (1)",yes,
+sprint-planning/1/action_items/0,sprint-planning,1,action_items,Write API spec for the upload and meeting endpoints,Ravi,2026-11-13,"Ravi, can you write the API spec for the upload and meeting endpoints? (8)",yes,Friday = 13 Nov 2026 (meeting on Tue 10 Nov; demo Sat 14th)
+sprint-planning/1/action_items/1,sprint-planning,1,action_items,Create wireframes for the dashboard and the meeting page,Anita,,"Anita, you take the wireframes for the dashboard and the meeting page? (10)",yes,
+sprint-planning/1/action_items/2,sprint-planning,1,action_items,Set up Supabase project and invite team members,Ravi,2026-11-11,"Anita, could you also set up the Supabase project and invite us? (14)",yes,Anita was asked but handed it to Ravi; tomorrow = 11 Nov 2026
+sprint-planning/1/action_items/3,sprint-planning,1,action_items,Update project slides with the new architecture diagram,,,"Also, someone should update the project slides with the new architecture diagram. (12)",yes,"Recap says the slides still need an owner, so empty owner is right"
+sprint-planning/1/action_items/4,sprint-planning,1,action_items,Demo the upload-to-notes flow,,,And we demo on Saturday. (18),yes,
