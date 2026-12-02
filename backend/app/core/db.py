@@ -89,6 +89,11 @@ async def user_session(user: CurrentUser) -> AsyncIterator[AsyncSession]:
 async def get_user_session(
     user: CurrentUser = Depends(get_current_user),
 ) -> AsyncIterator[AsyncSession]:
+    """The request's database session; it commits when the endpoint returns.
+
+    Use it as `Depends(get_user_session, scope="function")`: FastAPI's default scope ends a
+    `yield` dependency after the response is sent, so a client could receive 200 and read the old
+    row before the commit (tests/unit/test_session_commit_scope.py)."""
     async with user_session(user) as session:
         # A valid token for a deleted account (AUTH-05) must not keep working until it expires.
         # RR-5: once the user has a verified TOTP factor, only second-factor (aal2) tokens work.

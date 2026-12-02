@@ -69,7 +69,7 @@ async def create_action_item(
     meeting_id: uuid.UUID,
     body: ActionItemCreate,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
 ) -> ActionItemOut:
     await get_owned_meeting(session, user, meeting_id)
     item = ActionItem(
@@ -96,7 +96,7 @@ async def update_action_item(
     item_id: uuid.UUID,
     body: ActionItemPatch,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
 ) -> ActionItemOut:
     changes = body.model_dump(exclude_unset=True)
     meeting = await get_visible_meeting(session, user, meeting_id)
@@ -178,7 +178,7 @@ async def delete_action_item(
     meeting_id: uuid.UUID,
     item_id: uuid.UUID,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
 ) -> None:
     item = await _owned_item(session, user, meeting_id, item_id)
     await session.execute(delete(ActionItem).where(ActionItem.id == item.id))
@@ -191,7 +191,7 @@ async def update_decision(
     decision_id: uuid.UUID,
     body: DecisionPatch,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
 ) -> DecisionOut:
     await get_owned_meeting(session, user, meeting_id)
     d = (
@@ -221,7 +221,7 @@ async def create_decision(
     meeting_id: uuid.UUID,
     body: DecisionCreate,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
 ) -> DecisionOut:
     """REV-02: a decision the user adds. It has no AI evidence; it counts as reviewed."""
     await get_owned_meeting(session, user, meeting_id)
@@ -244,7 +244,7 @@ async def delete_decision(
     meeting_id: uuid.UUID,
     decision_id: uuid.UUID,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
 ) -> None:
     await get_owned_meeting(session, user, meeting_id)
     result = await session.execute(
@@ -259,7 +259,7 @@ async def update_analysis(
     meeting_id: uuid.UUID,
     body: AnalysisPatch,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
 ) -> AnalysisOut:
     """REV-02: edit the overview, key points or open questions of the current analysis. Edited
     sections are marked and survive a regenerate (AI-11)."""
@@ -310,7 +310,7 @@ async def list_tasks(
     due: Annotated[Literal["all", "overdue", "week", "none"], Query()] = "all",
     assigned: Annotated[bool, Query()] = False,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
 ) -> TaskList:
     """Tasks (TSK-02, S-08): tasks of my meetings plus workspace tasks linked to me (TEAM-04),
     due date ascending, undated last. `assigned` keeps the ones that are mine: linked to me, or

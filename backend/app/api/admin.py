@@ -21,7 +21,10 @@ def is_admin(user: CurrentUser) -> bool:
 
 @router.get(
     "/metrics",
-    dependencies=[Depends(get_user_session), Depends(rate_limit("admin_metrics", 120, 3600))],
+    dependencies=[
+        Depends(get_user_session, scope="function"),
+        Depends(rate_limit("admin_metrics", 120, 3600)),
+    ],
 )
 async def metrics(
     days: int = Query(default=30, ge=7, le=180),

@@ -28,7 +28,7 @@ class Dashboard(BaseModel):
 async def dashboard(
     template: Annotated[str | None, Query(max_length=64)] = None,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
 ) -> Dashboard:
     tpl_rows = (
         await session.execute(

@@ -192,7 +192,7 @@ async def create_meeting(
     template: Annotated[str, Form(max_length=64)] = "general",
     series_id: Annotated[uuid.UUID | None, Form()] = None,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
     storage: Storage = Depends(get_storage),
     settings: Settings = Depends(get_settings),
 ) -> MeetingCreated:
@@ -313,7 +313,7 @@ async def create_meeting(
 async def request_upload(
     body: UploadRequest,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
     storage: Storage = Depends(get_storage),
     settings: Settings = Depends(get_settings),
 ) -> UploadTicket:
@@ -376,7 +376,7 @@ async def _discard_draft(meeting_id: uuid.UUID, path: str, storage: Storage) -> 
 async def finalize_upload(
     meeting_id: uuid.UUID,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
     storage: Storage = Depends(get_storage),
     settings: Settings = Depends(get_settings),
 ) -> MeetingCreated:
@@ -539,7 +539,7 @@ async def list_meetings(
     space: Annotated[str | None, Query(max_length=40)] = None,
     template: Annotated[str | None, Query(max_length=64)] = None,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
 ) -> MeetingList:
     """Own meetings, newest first; optional title search, date range and template filter (HIS-02,
     T-18). With content=true, `q` searches inside transcripts and notes instead, best match first,
@@ -717,7 +717,7 @@ def _meeting_filters(
 async def get_meeting_route(
     meeting_id: uuid.UUID,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
     settings: Settings = Depends(get_settings),
 ) -> MeetingDetail:
     detail = await get_meeting(meeting_id, user=user, session=session, settings=settings)
@@ -850,7 +850,7 @@ def action_item_out(a: ActionItem, starts: dict[int, int | None]) -> ActionItemO
 async def get_status(
     meeting_id: uuid.UUID,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
     settings: Settings = Depends(get_settings),
 ) -> MeetingStatus:
     m = await get_visible_meeting(session, user, meeting_id)
@@ -869,7 +869,7 @@ async def get_status(
 async def get_transcript(
     meeting_id: uuid.UUID,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
 ) -> Transcript:
     m = await get_visible_meeting(session, user, meeting_id)
     rows = (
@@ -887,7 +887,7 @@ async def get_meeting_media(
     meeting_id: uuid.UUID,
     request: Request,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
     storage: Storage = Depends(get_storage),
 ) -> Response:
     """Stream audio or video recording for the meeting with HTTP Range scrubbing support."""
@@ -959,7 +959,7 @@ async def update_meeting(
     meeting_id: uuid.UUID,
     body: MeetingPatch,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
     settings: Settings = Depends(get_settings),
 ) -> MeetingDetail:
     """Rename the meeting (S-05 header) or its speakers (STT-04). Speaker names apply to the
@@ -1009,7 +1009,7 @@ async def edit_transcript(
     meeting_id: uuid.UUID,
     body: TranscriptPatch,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
 ) -> Transcript:
     """REV-05: edit segment text; `original_text` is never changed ("View original"). Evidence of
     AI items that are neither confirmed nor edited is checked again against the new text, and
@@ -1064,7 +1064,7 @@ async def edit_transcript(
 async def retry_meeting(
     meeting_id: uuid.UUID,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
 ) -> MeetingStatus:
     m = await get_owned_meeting(session, user, meeting_id)
     # Resume at the stage that failed (FSD §3): audio that failed in transcription restarts there.
@@ -1111,7 +1111,7 @@ async def retry_meeting(
 async def regenerate_analysis(
     meeting_id: uuid.UUID,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
 ) -> MeetingStatus:
     """AI-11: run the analysis again on the current transcript. The worker replaces only AI
     items that are unconfirmed and unedited; the rest are kept and de-duplicated (BR-14)."""
@@ -1143,7 +1143,7 @@ async def regenerate_analysis(
 async def delete_meeting(
     meeting_id: uuid.UUID,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
     storage: Storage = Depends(get_storage),
 ) -> None:
     """BR-16: storage object, rows (cascade) and a content-free deletion_log entry. The owner,
@@ -1173,7 +1173,7 @@ async def export_meeting(
     format: Annotated[Literal["md", "pdf", "chat"], Query()] = "md",
     include_unconfirmed: bool = True,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
     settings: Settings = Depends(get_settings),
 ) -> Response:
     """Markdown (EXP-02), PDF (EXP-01) or chat text (EXP-03); same content, plain text only."""
@@ -1225,7 +1225,7 @@ async def export_meeting_tasks(
     meeting_id: uuid.UUID,
     body: TaskExportRequest,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
     settings: Settings = Depends(get_settings),
 ) -> TaskExportResponse:
     """Format the meeting's action items for issue trackers (GitHub, Linear, Jira, Markdown).
@@ -1298,7 +1298,7 @@ async def generate_follow_up_email(
     meeting_id: uuid.UUID,
     body: FollowUpEmailRequest,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
     settings: Settings = Depends(get_settings),
 ) -> FollowUpEmailResponse:
     """Draft, and optionally send, a follow-up email. The app gets plain text only; the email's

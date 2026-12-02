@@ -103,7 +103,7 @@ async def complete_onboarding(
 @router.get("", response_model=Profile)
 async def get_me(
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
 ) -> Profile:
     return await _profile(session, user)
 
@@ -112,7 +112,7 @@ async def get_me(
 async def update_me(
     body: ProfilePatch,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
 ) -> Profile:
     changes = body.model_dump(exclude_unset=True)
     if "display_name" in changes:
@@ -144,7 +144,7 @@ class SampleMeeting(BaseModel):
 )
 async def sample_meeting(
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
 ) -> SampleMeeting:
     """ENG-04: the user's sample meeting, created on first use (no AI provider is called)."""
     found = await existing_sample(session, user.id)
@@ -167,7 +167,7 @@ async def sample_meeting(
 @router.get("/export", dependencies=[Depends(rate_limit("data_export", 10, 3600))])
 async def export_my_data(
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
 ) -> Response:
     """PRV-03: a JSON file with the profile and every meeting the user owns."""
     email = user.claims.get("email")
@@ -188,7 +188,7 @@ async def export_my_data(
 async def delete_me(
     body: DeleteAccount,
     user: CurrentUser = Depends(get_current_user),
-    session: AsyncSession = Depends(get_user_session),
+    session: AsyncSession = Depends(get_user_session, scope="function"),
     storage: Storage = Depends(get_storage),
 ) -> None:
     """Delete the account and everything in it (AUTH-05): stored files, meetings, transcripts,
