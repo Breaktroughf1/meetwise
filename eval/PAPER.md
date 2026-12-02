@@ -9,7 +9,7 @@ Report that tag and the prompt version (`analysis-v1.2`).
 | # | Requirement | Tool | Status | Who |
 | --- | --- | --- | --- | --- |
 | 1 | Own gold set: 12 meetings minimum, 30 if possible, with audio for WER | `eval/gold/<meeting>/` (format in README) | **Pilot only** (owner decision): AMI test split is the dataset | — |
-| 2 | Public data for reproducibility | `python -m evaluation.ami` (140 AMI meetings) | **Ready** | Run once |
+| 2 | Public data for reproducibility | `python -m evaluation.ami` (140 AMI meetings) | **Done** (test split, 20 meetings) | — |
 | 3 | Second annotator on at least 4 own meetings, with agreement reported | Faithfulness double-judged instead (row 5) | **Done** | — |
 | 4 | Baseline A (no verification) vs full system, 3 runs each | `python -m evaluation.run` | **Done** (AMI, 20 × 3) | — |
 | 5 | Faithfulness judged by annotators | Blind sheets, merge and Cohen's κ: `./meetwise eval judging sheet\|merge\|kappa`; then `python -m evaluation.human` | **Done**: 261 items, κ = 1.00 on 52 | — |
