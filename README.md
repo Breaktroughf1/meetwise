@@ -171,7 +171,7 @@ If you use MeetWise in research, please cite it. GitHub's **Cite this repository
 [`CITATION.cff`](CITATION.cff)) gives APA and BibTeX:
 
 > Thaleeparambil, N. R., Biju, A., M P, G., & Breaktroughf1 (2026). *MeetWise: offline,
-> evidence-backed meeting notes* (Version 1.4.0) [Computer software].
+> evidence-backed meeting notes* (Version 1.4.1) [Computer software].
 > https://github.com/Breaktroughf1/meetwise
 
 ## Licence
