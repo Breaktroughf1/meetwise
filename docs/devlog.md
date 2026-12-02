@@ -137,3 +137,4 @@ One line per working session: `- YYYY-MM-DD — Done: … | Next: … | Blocked:
 - 2026-11-29 EVAL: corrected WER 0.215 ± 0.051 (AMI headset mix, 20 meetings) and the rerun end-to-end comparison in eval/RESULTS.md §5–6; paper.sh --asr-runs N for the speech step.
 - 2026-11-30 EVAL: end-to-end comparison on recognised speech rerun with 3 runs (WER 0.216 ± 0.051, dates 0.950→1.000, unflagged P 0.146→0.229, flags 3–4 points above chance); eval/RESULTS.md §5 updated.
 - 2026-11-30 EVAL: evaluation.judging (blind sheets, 2nd-annotator sample, merge into review.csv, Cohen's kappa on human_faithful), test-first (6 tests); RESULTS §3 now points to it. Backend 427 passed.
+- 2026-12-02 EVAL: human faithfulness results in eval/RESULTS.md §3/§9 (unfaithful 0.437/0.460; unfaithful-and-unwarned 0.437→0.067 and 0.460→0.095; vs random flagging at the same rate 29%/21% fewer; kappa 1.00 on 52 items, flagged for confirmation of independence).

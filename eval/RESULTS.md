@@ -7,9 +7,9 @@ Draft text for the paper's Results and Error analysis sections. Every number com
 context. The prompt is `analysis-v1.2`.
 
 **Placeholders:**
-- **[HUMAN]:** waits for the annotators' `human_faithful` judgements.
-- **[OWN]:** waits for the own gold set (12 meetings or more). The current own set has one meeting,
-  so it's a pilot and isn't reported as a result.
+- **[COUNTS]:** error counts by kind for §9 (command in §9).
+- **[OWN]:** the decision on the own gold set. Either it stays a one-meeting pilot (AMI is the
+  dataset), or 11 more meetings are recorded and annotated.
 
 Don't submit while any placeholder remains.
 
@@ -88,7 +88,7 @@ meeting, quoted word for word, still counts as "wrong" when the summary leaves i
 
 Evidence verification tests faithfulness to the transcript, not agreement with a summary. The
 reference-based flag numbers are therefore a conservative proxy. The faithfulness question itself
-is answered by the annotators' judgements in §3 [HUMAN].
+is answered by the annotators' judgements in §3.
 
 > These numbers do not show that verification makes the notes more accurate against a reference
 > summary. What they show:
@@ -96,18 +96,62 @@ is answered by the annotators' judgements in §3 [HUMAN].
 > - It roughly doubles the precision of what users accept unchecked.
 > - It flags wrong items somewhat above chance, at a high review cost.
 
-## 3. Faithfulness judged by annotators [HUMAN]
+## 3. Faithfulness judged by annotators
 
-To fill in once `human_faithful` is complete in the three review.csv files
-(`bash eval/paper/rebuild-tables.sh`). Report these rows for each condition:
-- unfaithful rate;
-- unfaithful and unflagged rate (the harm that matters: a wrong item the user is not warned about);
-- flag precision and flag recall against the human judgements.
+Annotators judged each extracted item of run 1 (135 items on reference transcripts, 126 on
+recognised speech) against the meeting transcript. An item was marked faithful when the meeting
+supports it, with its owner and due date. Judging was blind: the sheets hid the system's flags,
+its match to the reference and its score.
 
-Report the number of items judged, and the agreement between annotators on the shared subset
-(Cohen's κ on `human_faithful` from `./meetwise eval judging kappa`; κ ≥ 0.61 is
-conventionally read as substantial agreement, Landis & Koch 1977). Judging was blind: sheets from
-`./meetwise eval judging sheet` hide the system's flags, match and score.
+| Human-judged | Reference transcripts | | Recognised speech | |
+| --- | --- | --- | --- | --- |
+| | Baseline A | Full system | Baseline A | Full system |
+| Unfaithful items | 0.437 | 0.437 | 0.460 | 0.460 |
+| **Unfaithful and shown without a warning** | **0.437** | **0.067** | **0.460** | **0.095** |
+| Flag precision | – | 0.472 | – | 0.495 |
+| Flag recall | 0.000 | 0.847 | 0.000 | 0.793 |
+| Items flagged (derived) | 0 | 0.784 | 0 | 0.737 |
+| Random flagging at the same rate: unfaithful and unwarned (derived) | | 0.094 | | 0.121 |
+
+**Agreement.** A second annotator independently judged a random 20% sample of the same items
+(27 on reference transcripts, 25 on recognised speech), drawn with a fixed seed. Agreement was
+complete: 52 of 52 items (Cohen's κ = 1.00 on both sets; reference transcripts 15 faithful and 12
+unfaithful, recognised speech 10 and 15).
+
+> **Before submission, confirm and state how the second annotation was done.** Perfect agreement
+> on 52 items is unusual, and reviewers will ask about it. State that the second annotator worked
+> without seeing the first annotator's answers or the system's flags, and that both are authors.
+> If either condition doesn't hold, don't report κ as inter-annotator agreement. With complete
+> agreement on a small sample, a reviewer may also ask for a larger overlap; doubling it to 40%
+> makes the figure harder to dismiss.
+
+**Draft text.**
+
+Judged by people, 44% of the items the 7B model extracts from AMI reference transcripts are not
+supported by the meeting, and 46% on recognised speech. Without verification, every one of them
+reaches the user looking as trustworthy as the rest.
+
+With verification, the share of items that are unfaithful **and** shown without a warning falls
+from 0.437 to 0.067 on reference transcripts, and from 0.460 to 0.095 on recognised speech. The
+flags catch 85% and 79% of unfaithful items. Of the items left unflagged, 69% and 64% are
+faithful, against 56% and 54% of all items.
+
+**Most of that reduction comes from flagging most items.** The verifier flags 78% and 74% of
+items, and its flag precision (0.47 and 0.50) is only 3.5 points above the share of unfaithful
+items. A random flagger at the same rate would already leave 0.094 and 0.121 of items unfaithful
+and unwarned. The verifier leaves 29% and 21% fewer than that.
+
+So the evidence check does separate unfaithful from faithful items, but weakly. Its practical
+value is as a conservative gate: it lets through about a fifth of the items, and those are more
+often faithful. It is not a precise detector.
+
+**Comparison with the reference-based metrics.** Human judgement gives a very different picture
+from §2. Against AMI's summaries, about 81% of items count as wrong; people found 44% unfaithful.
+The rest are true statements that the short summaries leave out. This confirms that
+reference-based precision understates faithfulness on abstractive references, and that the
+reference-based flag precision (0.86) overstates how precise the flags are.
+
+**Scope.** Human judgements cover run 1 only. The automatic metrics average 3 runs.
 
 ## 4. Sensitivity to the evidence threshold (AMI)
 
@@ -265,23 +309,31 @@ The lesson for privacy-preserving systems is that third-party ML libraries can o
 connections on their own. Verifying at the network level, not by configuration review, is what
 revealed them.
 
-## 9. Error analysis (to complete with [HUMAN])
+## 9. Error analysis
 
-Patterns visible without human labels:
-1. **Invented due dates:** about 16% of AMI action items (about 5% on recognised speech) carried a due date
-   the meeting never mentioned. Removed in every case by the evidence-bound date resolver.
-2. **Reference mismatch:** most of the "errors" against AMI are true but unsummarised content.
-   This is why flag precision is only modestly above chance against the reference. Human
-   judgements separate unfaithful items from unsummarised ones.
-3. **High review load:** 76% of items flagged on reference transcripts, and 75% on recognised
-   speech. For a 7B quantised model this is the cost of a conservative verifier, and a limitation
-   to report.
-4. **Speaker identity on recognised speech:** owners can't be resolved to names or roles without a
+1. **Unfaithful items are common at 7B.** People judged 44% (reference transcripts) and 46%
+   (recognised speech) of extracted items unsupported by the meeting. Recognition errors at a WER
+   of 0.216 add only about 2 points, so the language model, not the recogniser, is the main source
+   of unfaithful notes.
+2. **Invented due dates:** about 16% of AMI action items (about 5% on recognised speech) carried a
+   due date the meeting never mentioned. The evidence-bound date resolver removed every one.
+3. **Reference mismatch:** against AMI's summaries, about 81% of items count as wrong, but people
+   found only 44% unfaithful. The difference is true content that the summaries leave out. This
+   is why the reference-based metrics alone mislead (§3).
+4. **High review load, weak separation:** the verifier flags about three in four items. Its
+   human-judged flag precision is only about 3.5 points above the base rate of unfaithful items,
+   so it works as a conservative gate rather than a precise detector. Better evidence matching,
+   such as entailment checking in place of string similarity, is the obvious next step.
+5. **Missed unfaithful items:** 9 of 59 unfaithful items (reference transcripts) and 12 of 58
+   (recognised speech) passed without a flag. The likely mechanism, to be confirmed by reading
+   these items, is over-claiming: the model's quote does appear in the transcript, but the item
+   claims more than the quote says, which a verbatim quote check can't catch.
+6. **Speaker identity on recognised speech:** owners can't be resolved to names or roles without a
    naming step (§5).
 
-Once [HUMAN] is in, add counts by category for each condition: unfaithful decision, unfaithful
-action, wrong owner, wrong date, unfaithful but unflagged. Give two or three short paraphrased
-examples. Use no quotes from the own meetings without consent.
+[COUNTS] Add the number of unfaithful decisions and unfaithful action items for each condition,
+and two or three short paraphrased examples of missed items (point 5). Use no quotes from the own
+meetings without consent.
 
 ## 10. Threats to validity
 
@@ -290,6 +342,9 @@ examples. Use no quotes from the own meetings without consent.
 - **One model:** one quantised 7B model was tested. Results may differ for larger models.
 - **One machine:** all timings come from a single laptop GPU.
 - **Pilot own data:** the own gold set is a pilot until it reaches 12 meetings [OWN].
+- **Annotators are authors:** both annotators are authors of the paper, a possible source of bias.
+  The judging was blind to the system's output.
+- **Small agreement sample:** agreement was measured on 52 items.
 - **Possible version mismatch:** the comparison runs (§2 and §4) were produced on `develop` before
   the release tag. The analysis code they used is identical to the release apart from the
   egress and table fixes; rerun on the tag if the venue requires it.
