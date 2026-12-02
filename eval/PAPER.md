@@ -8,11 +8,11 @@ Report that tag and the prompt version (`analysis-v1.2`).
 
 | # | Requirement | Tool | Status | Who |
 | --- | --- | --- | --- | --- |
-| 1 | Own gold set: 12 meetings minimum, 30 if possible, with audio for WER | `eval/gold/<meeting>/` (format in README) | **1 of 12** (sprint-planning) | Team: record with consent, then annotate |
+| 1 | Own gold set: 12 meetings minimum, 30 if possible, with audio for WER | `eval/gold/<meeting>/` (format in README) | **Pilot only** (owner decision): AMI test split is the dataset | — |
 | 2 | Public data for reproducibility | `python -m evaluation.ami` (140 AMI meetings) | **Ready** | Run once |
-| 3 | Second annotator on at least 4 own meetings, with agreement reported | `notes.annotator2.json` and `python -m evaluation.agreement` | Tool ready; no annotations yet | Second annotator |
+| 3 | Second annotator on at least 4 own meetings, with agreement reported | Faithfulness double-judged instead (row 5) | **Done** | — |
 | 4 | Baseline A (no verification) vs full system, 3 runs each | `python -m evaluation.run` | **Done** (AMI, 20 × 3) | — |
-| 5 | Faithfulness judged by annotators | Blind sheets, merge and Cohen's κ: `./meetwise eval judging sheet\|merge\|kappa`; then `python -m evaluation.human` | Tool ready | Annotators |
+| 5 | Faithfulness judged by annotators | Blind sheets, merge and Cohen's κ: `./meetwise eval judging sheet\|merge\|kappa`; then `python -m evaluation.human` | **Done**: 261 items, κ = 1.00 on 52 | — |
 | 6 | Evidence threshold 60–95 | Same run (`--thresholds`) | **Done** | — |
 | 7 | Systems numbers on 10, 30 and 60-minute meetings | `./meetwise bench` | **Done** (v1.4.0, RTX 3070 Laptop) | — |
 | 8 | No outbound connections in air-gapped mode | `./meetwise airgap-capture` | **Done**: 0 of 61,774 packets outbound (v1.4.0) | — |

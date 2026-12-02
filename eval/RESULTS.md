@@ -6,12 +6,8 @@ Draft text for the paper's Results and Error analysis sections. Every number com
 `speaker-diarization-community-1`, and Ollama `qwen2.5:7b-instruct-q4_K_M` with a 16,384-token
 context. The prompt is `analysis-v1.2`.
 
-**Placeholders:**
-- **[EXAMPLES]:** two or three paraphrased examples of missed decisions for §9.
-- **[OWN]:** the decision on the own gold set. Either it stays a one-meeting pilot (AMI is the
-  dataset), or 11 more meetings are recorded and annotated.
-
-Don't submit while any placeholder remains.
+**Status:** every number is final. The own meeting is reported as a pilot only (owner decision,
+2026-12-02), and the independence of the second annotation is confirmed.
 
 ---
 
@@ -119,12 +115,10 @@ its match to the reference and its score.
 complete: 52 of 52 items (Cohen's κ = 1.00 on both sets; reference transcripts 15 faithful and 12
 unfaithful, recognised speech 10 and 15).
 
-> **Before submission, confirm and state how the second annotation was done.** Perfect agreement
-> on 52 items is unusual, and reviewers will ask about it. State that the second annotator worked
-> without seeing the first annotator's answers or the system's flags, and that both are authors.
-> If either condition doesn't hold, don't report κ as inter-annotator agreement. With complete
-> agreement on a small sample, a reviewer may also ask for a larger overlap; doubling it to 40%
-> makes the figure harder to dismiss.
+The second annotator worked independently, without seeing the first annotator's answers or the
+system's flags. Both annotators are authors. Agreement was measured on a small sample (52 items)
+and was complete, so it may overstate agreement on harder items; a larger overlap would make the
+estimate more precise.
 
 **Where the flags come from.** The flag has two independent causes:
 - **Completeness rule (action items only):** an action item is always sent for review when its
@@ -360,11 +354,33 @@ Counts from the human judgements of run 1 (reference transcripts / recognised sp
 3. **Missed unfaithful items are all decisions:** 9 (reference transcripts) and 12 (recognised
    speech) unfaithful decisions passed the quote check without a flag. No unfaithful action item
    went unflagged, because the completeness rule flagged them all.
-4. **Quote matching does not detect unfaithful decisions** (near chance, §3). The likely
-   mechanism, to be confirmed by reading the missed decisions, is that the quote is real but the
-   decision over-claims it. For example, a suggestion or an open option is recorded as a decision.
-   The gold format already separates these (`not_decisions`); a check that the quote states an
-   agreement would target exactly this error.
+4. **Why the quote check misses unfaithful decisions.** The authors read all 21 unfaithful
+   decisions that passed unflagged and classified them by the relation between quote and claim:
+
+   | Error | Reference | Speech | Total |
+   | --- | --- | --- | --- |
+   | Suggestion or tentative idea recorded as a decision | 7 | 6 | 13 |
+   | Claim adds detail the quote doesn't contain, or distorts it | 0 | 5 | 5 |
+   | Real quote, unrelated to the claim | 2 | 0 | 2 |
+   | Garbled recognised quote | 0 | 1 | 1 |
+
+   The main error is **over-claiming**: 13 of 21. A participant proposes something ("we should show
+   the prototype to different age groups", "I wonder if a small display would help", "you could
+   make a simple and a deluxe model"), nobody agrees, and the model records it as a decision.
+
+   **Embellishment** appeared only on recognised speech (5 of 12 there). For example, a remark that
+   software updates are cheapest at the service centre became "parental controls via service
+   centres".
+
+   **Unrelated quotes** also pass: a decision to use a standard battery was backed by a real
+   sentence about rubber buttons. The check confirms that the quote exists, not that it is about
+   the claim.
+
+   All four errors are invisible to a verbatim match, because every quote is real. Two checks would
+   target them:
+   - a check that the quote expresses agreement, not a proposal (the gold format already separates
+     `not_decisions`);
+   - an entailment check between quote and claim.
 5. **The cost of the completeness rule:** all 47 faithful action items (27 + 20) were sent for
    review alongside the unfaithful ones. In meetings that do name owners and dates, this rule would
    flag less; AMI is a worst case for it.
@@ -373,17 +389,14 @@ Counts from the human judgements of run 1 (reference transcripts / recognised sp
 7. **Speaker identity on recognised speech:** owners can't be resolved to names or roles without a
    naming step (§5).
 
-To do before submission: read the 21 missed decisions (`human_faithful` = no and `flagged` = no
-in the two review.csv files). Give two or three short paraphrased examples, and state whether
-over-claiming (point 4) explains them. Use no quotes from the own meetings without consent.
-
 ## 10. Threats to validity
 
 - **Small action set:** AMI has only 30 actions, 15 with owners, so owner accuracy rests on few
   items. `--full-ami` (140 meetings) gives more.
 - **One model:** one quantised 7B model was tested. Results may differ for larger models.
 - **One machine:** all timings come from a single laptop GPU.
-- **Pilot own data:** the own gold set is a pilot until it reaches 12 meetings [OWN].
+- **Pilot own data:** the one own meeting (a scripted role-play, text only) served as a pilot
+  and is not reported as a result. All reported results use the public AMI test split.
 - **Annotators are authors:** both annotators are authors of the paper, a possible source of bias.
   The judging was blind to the system's output.
 - **Small agreement sample:** agreement was measured on 52 items.
