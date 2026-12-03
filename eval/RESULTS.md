@@ -111,13 +111,13 @@ its match to the reference and its score.
 | Items flagged (derived) | 0 | 0.784 | 0 | 0.737 |
 | Random flagging at the same rate: unfaithful and unwarned (derived) | | 0.094 | | 0.121 |
 
-**Agreement.** A second annotator independently judged a random 20% sample of the same items
+**Agreement.** A second annotator (A.B.) independently judged a random 20% sample of the same items
 (27 on reference transcripts, 25 on recognised speech), drawn with a fixed seed. Agreement was
 complete: 52 of 52 items (Cohen's κ = 1.00 on both sets; reference transcripts 15 faithful and 12
 unfaithful, recognised speech 10 and 15).
 
 The second annotator worked independently, without seeing the first annotator's answers or the
-system's flags. Both annotators are authors. Agreement was measured on a small sample (52 items)
+system's flags. Both annotators are authors: N.R.T. judged all items, A.B. the sample. Agreement was measured on a small sample (52 items)
 and was complete, so it may overstate agreement on harder items; a larger overlap would make the
 estimate more precise.
 
@@ -398,7 +398,7 @@ Counts from the human judgements of run 1 (reference transcripts / recognised sp
 - **One machine:** all timings come from a single laptop GPU.
 - **Pilot own data:** the one own meeting (a scripted role-play, text only) served as a pilot
   and is not reported as a result. All reported results use the public AMI test split.
-- **Annotators are authors:** both annotators are authors of the paper, a possible source of bias.
+- **Annotators are authors:** both annotators (N.R.T. and A.B.) are authors of the paper, a possible source of bias.
   The judging was blind to the system's output.
 - **Small agreement sample:** agreement was measured on 52 items.
 - **Possible version mismatch:** the comparison runs (§2 and §4) were produced on `develop` before
