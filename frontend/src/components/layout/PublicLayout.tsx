@@ -4,7 +4,7 @@ import { SourceLink } from '../SourceLink'
 import { useAuth } from '../../features/auth/authContext'
 import { BrandMark } from './BrandMark'
 
-/** Frame for public pages (pricing, legal, shared notes, unsubscribe): brand, one way in or back,
+/** Frame for public pages (legal, shared notes, unsubscribe): brand, one way in or back,
  * the content column and the legal footer. */
 export function PublicLayout({ children, width = 'max-w-3xl' }: { children: ReactNode; width?: string }) {
   const { session } = useAuth()
@@ -28,9 +28,6 @@ export function PublicLayout({ children, width = 'max-w-3xl' }: { children: Reac
           </Link>
           <Link to="/terms" className="inline-flex min-h-11 items-center hover:text-text">
             Terms of use
-          </Link>
-          <Link to="/pricing" className="inline-flex min-h-11 items-center hover:text-text">
-            Plans and pricing
           </Link>
           <SourceLink className="inline-flex min-h-11 items-center hover:text-text" />
         </div>

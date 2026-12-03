@@ -14,7 +14,6 @@ def test_report_shapes_weeks_rates_and_breakdowns() -> None:
         active_users=4,
         breakdowns=EMPTY | {"sources": {"audio": 4}},
         activation=(2, 1),
-        waitlist={"pro monthly": 1},
     )
     assert r["processing"]["success_rate"] == 0.75
     assert [w["week"] for w in r["weekly"]] == ["2026-11-02", "2026-11-09"]
@@ -36,6 +35,5 @@ def test_no_processing_means_no_rate() -> None:
         active_users=0,
         breakdowns=EMPTY,
         activation=(0, 0),
-        waitlist={},
     )
     assert r["processing"]["success_rate"] is None and r["weekly"] == []

@@ -119,11 +119,6 @@ export function SettingsPage() {
             </Link>
           </li>
           <li>
-            <Link to="/pricing" className="inline-flex min-h-11 items-center font-medium text-accent underline underline-offset-2">
-              Plans and pricing
-            </Link>
-          </li>
-          <li>
             <SourceLink className="inline-flex min-h-11 items-center font-medium text-accent underline underline-offset-2" />
           </li>
           {profile.is_admin && (

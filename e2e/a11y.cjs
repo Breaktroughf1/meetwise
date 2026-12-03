@@ -75,7 +75,6 @@ async function check(page, name) {
     ['/tasks', /^Tasks$/, 'tasks'],
     ['/templates', 'Meeting templates', 'templates'],
     ['/settings', 'Settings', 'settings'],
-    ['/pricing', 'Plans and pricing', 'pricing'],
   ]) {
     await page.goto(BASE + url);
     await page.getByRole('heading', { name: heading, level: 1 }).waitFor();

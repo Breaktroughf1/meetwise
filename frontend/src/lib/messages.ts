@@ -29,7 +29,7 @@ export function message(code: MessageCode, params: Record<string, string> = {}):
 }
 
 export const SIGNUP_SUCCESS = 'Check your inbox to verify your email.'
-export const PRIVACY_NOTICE_VERSION = 'v0.3'
+export const PRIVACY_NOTICE_VERSION = 'v0.4'
 
 // Client-side upload limits; the server re-checks everything (BR-01..04).
 export const LIMITS = { audioMb: 50, audioMin: 60, transcriptMb: 2, transcriptChars: 120_000 }

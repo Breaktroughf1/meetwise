@@ -147,3 +147,4 @@ One line per working session: `- YYYY-MM-DD — Done: … | Next: … | Blocked:
 - 2026-12-03 EVAL: annotators named in RESULTS.md and eval/judge/README.md (first N.R.T., second A.B.).
 - 2026-12-03 Citation: Zenodo DOI 10.5281/zenodo.24766534 (v1.4.2) in CITATION.cff, README, RESULTS.md and PAPER.md; judge README tool version corrected to v1.4.1.
 - 2026-12-03 Legal name: copyright holder BreaktroughF1 LLP in CITATION.cff, README and CONTRIBUTORS (GitHub handle unchanged); CITATION date-released 2026-12-03 to match the GitHub release and Zenodo.
+- 2026-12-03 Removed the pricing page and waitlist (ENG-05) at the owner's request (no paid plans): page, links, /api/waitlist, metrics and export fields, analytics event; migration 023 drops the table; privacy notice v0.4. Frontend 140, backend 428 passed. Spec follow-up: docs/06 ENG-05 and docs/07 pricing screen to be marked removed.
