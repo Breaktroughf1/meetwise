@@ -149,3 +149,4 @@ One line per working session: `- YYYY-MM-DD — Done: … | Next: … | Blocked:
 - 2026-12-03 Legal name: copyright holder BreaktroughF1 LLP in CITATION.cff, README and CONTRIBUTORS (GitHub handle unchanged); CITATION date-released 2026-12-03 to match the GitHub release and Zenodo.
 - 2026-12-03 Removed the pricing page and waitlist (ENG-05) at the owner's request (no paid plans): page, links, /api/waitlist, metrics and export fields, analytics event; migration 023 drops the table; privacy notice v0.4. Frontend 140, backend 428 passed. Spec follow-up: docs/06 ENG-05 and docs/07 pricing screen to be marked removed.
 - 2026-12-03 Specs (owner request): docs/06 ENG-05 and docs/07 pricing screen, metrics waitlist tile, footer link and privacy version updated for the removal (v1.4.3).
+- 2026-12-03 Release v1.4.3 prepared: pricing/waitlist removed, specs updated; citation stays on v1.4.2 + DOI (paper version). Merged to main after CI on develop is green.
