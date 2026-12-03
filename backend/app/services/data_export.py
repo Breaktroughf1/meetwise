@@ -120,11 +120,6 @@ async def build_export(session: AsyncSession, user_id: uuid.UUID, email: str | N
             p,
         )
     )
-    waitlist = await _rows(
-        session,
-        "select plan, billing, note, created_at from public.waitlist where user_id = :u",
-        p,
-    )
     for m in meetings:
         mid = m["id"]
         analysis = notes.get(mid, [])
@@ -138,7 +133,6 @@ async def build_export(session: AsyncSession, user_id: uuid.UUID, email: str | N
         "format": FORMAT,
         "exported_at": datetime.now(UTC).isoformat(),
         "account": {"id": str(user_id), "email": email, **profile},
-        "waitlist": waitlist[0] if waitlist else None,
         "meetings": meetings,
         "note": "Audio recordings are not included in this file.",
     }

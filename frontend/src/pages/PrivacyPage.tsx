@@ -45,8 +45,7 @@ export function PrivacyPage() {
           <p>
             Your email address and password (handled by our sign-in provider), your confirmation that you
             are 18 or older, and the meetings you upload: recordings or transcripts, the notes MeetWise
-            creates, and your edits. If you join a workspace, its members see your name or email address. If you
-            join the pricing waitlist, we keep the plan you chose.
+            creates, and your edits. If you join a workspace, its members see your name or email address.
           </p>
           <p>
             We also record product events without any meeting content (for example "notes viewed" or

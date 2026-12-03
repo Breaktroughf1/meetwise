@@ -21,9 +21,6 @@ export function AuthLayout({ title, children }: { title: string; children: React
         <Link to="/terms" className="inline-flex min-h-11 items-center hover:text-text">
           Terms of use
         </Link>
-        <Link to="/pricing" className="inline-flex min-h-11 items-center hover:text-text">
-          Plans and pricing
-        </Link>
         <SourceLink className="inline-flex min-h-11 items-center hover:text-text" />
       </footer>
     </div>

@@ -446,13 +446,6 @@ export function exportMeeting(
 /** ENG-04: the user's sample meeting (created on first use). */
 export const openSampleMeeting = () => apiFetch<{ id: string }>('/api/me/sample-meeting', { method: 'POST' })
 
-export type WaitlistPlan = 'student' | 'pro' | 'team'
-export type WaitlistEntry = { plan: WaitlistPlan; billing: 'monthly' | 'yearly'; note: string | null; created_at: string }
-/** ENG-05 pricing waitlist (no payment). */
-export const getWaitlist = () => apiFetch<WaitlistEntry | null>('/api/waitlist')
-export const joinWaitlist = (plan: WaitlistPlan, billing: 'monthly' | 'yearly') =>
-  apiFetch<WaitlistEntry>('/api/waitlist', { method: 'PUT', body: JSON.stringify({ plan, billing }) })
-export const leaveWaitlist = () => apiFetch<void>('/api/waitlist', { method: 'DELETE' })
 
 type WeekRow = {
   week: string
@@ -477,7 +470,6 @@ export type Metrics = {
   feedback: Record<string, number>
   item_edits_by_field: Record<string, number>
   trust: { confirmed: number; edited: number; deleted: number }
-  waitlist: Record<string, number>
 }
 /** M8 analytics dashboard (admins only; 404 for everyone else). */
 export const getMetrics = (days: number) => apiFetch<Metrics>(`/api/admin/metrics?days=${days}`)

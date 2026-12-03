@@ -4,7 +4,18 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [v1.4.3] — 2026-12-03
+The pricing page and waitlist are removed: MeetWise offers no paid plans. The paper keeps citing
+v1.4.2 (https://doi.org/10.5281/zenodo.24766534); the analysis and results are unchanged.
+
+### Removed
+- The pricing page and its waitlist (ENG-05): MeetWise offers no paid plans. Its links, the
+  `/api/waitlist` endpoint, the waitlist totals on the admin metrics page and in the data export,
+  and the `waitlist_joined` event are gone; migration 023 drops the table. No payment was ever
+  taken. The privacy notice no longer mentions it (version v0.4).
+
 ### Changed
+- Specs: PRD ENG-05 and the FSD pricing screen are marked removed.
 - Copyright holder written with its registered name, BreaktroughF1 LLP (the GitHub organisation
   stays `Breaktroughf1`). Zenodo DOI 10.5281/zenodo.24766534 for v1.4.2 in the citation.
 

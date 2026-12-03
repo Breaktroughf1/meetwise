@@ -29,7 +29,6 @@ const api = vi.hoisted(() => ({
   getMe: vi.fn(),
   listWorkspaces: vi.fn(),
   getWorkspace: vi.fn(),
-  getWaitlist: vi.fn(),
   getMetrics: vi.fn(),
 }))
 vi.mock('../lib/api', async (orig) => ({ ...(await orig<typeof import('../lib/api')>()), ...api }))
@@ -85,20 +84,13 @@ test('dashboard with the first-run guide (ENG-04)', async () => {
   await expectNoAxeViolations()
 })
 
-test('pricing page (ENG-05)', async () => {
-  api.getWaitlist.mockResolvedValue({ plan: 'pro', billing: 'monthly', note: null, created_at: '2026-11-15T00:00:00Z' })
-  renderApp(<App />, '/pricing')
-  await screen.findByText(/You're on the waitlist for Pro/)
-  await expectNoAxeViolations()
-})
-
 test('metrics dashboard (M8)', async () => {
   api.getMetrics.mockResolvedValue({
     days: 30, totals: { meeting_created: 2 }, active_users: 2,
     weekly: [{ week: '2026-11-09', active_users: 2, signed_up: 1, meeting_created: 2, processing_completed: 2, processing_failed: 0, notes_viewed: 3, export: 1 }],
     processing: { completed: 2, failed: 0, success_rate: 1, failures_by_code: {} },
     activation: { signed_up: 1, created_a_meeting: 1 }, meetings_by_source: { audio: 2 }, meetings_by_duration: {},
-    exports_by_format: {}, feedback: {}, item_edits_by_field: {}, trust: { confirmed: 1, edited: 0, deleted: 0 }, waitlist: {},
+    exports_by_format: {}, feedback: {}, item_edits_by_field: {}, trust: { confirmed: 1, edited: 0, deleted: 0 },
   })
   renderApp(<App />, '/admin/metrics')
   await screen.findByRole('heading', { name: 'By week' })

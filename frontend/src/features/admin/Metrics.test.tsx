@@ -26,7 +26,6 @@ const metrics: Metrics = {
   feedback: { up: 3, down: 1 },
   item_edits_by_field: {},
   trust: { confirmed: 7, edited: 2, deleted: 1 },
-  waitlist: { 'student monthly': 2 },
 }
 
 beforeEach(() => {
