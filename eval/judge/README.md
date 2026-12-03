@@ -19,14 +19,15 @@ from the AMI zip and the tagged code (`scripts/paper.sh`), the judgements cannot
   otherwise.
 - `note`: free text.
 
-**How they were made:** with `./meetwise eval judging sheet` (MeetWise v1.4.0). The sheets are
+**How they were made:** with `./meetwise eval judging sheet` (MeetWise v1.4.1). The sheets are
 blind: they hide the system's flag, its match to the reference and its score. Annotators judged
 against the meeting's reference transcript (`eval/gold-ami/<meeting>/transcript.txt`, imported
 with `python -m evaluation.ami`).
 - Agreement: `./meetwise eval judging kappa ami-A.csv ami-B.csv`.
 - Merging into a run: `./meetwise eval judging merge <run> ami-A.csv`.
 
-**Annotators:** the paper's authors, independently.
+**Annotators:** first annotator (`*-A.csv`) Noeal Rajeev Thaleeparambil (N.R.T.); second annotator
+(`*-B.csv`) Abiya Biju (A.B.). Both are authors of the paper and judged independently.
 
 **Licence:**
 - **AMI text:** the `extracted` and `evidence` columns contain model output and quotations derived

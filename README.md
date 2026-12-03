@@ -170,13 +170,16 @@ cloud providers, process real recordings only with paid API tiers that do not tr
 If you use MeetWise in research, please cite it. GitHub's **Cite this repository** button (from
 [`CITATION.cff`](CITATION.cff)) gives APA and BibTeX:
 
-> Thaleeparambil, N. R., Biju, A., M P, G., & Breaktroughf1 (2026). *MeetWise: offline,
-> evidence-backed meeting notes* (Version 1.4.2) [Computer software].
-> https://github.com/Breaktroughf1/meetwise
+> Thaleeparambil, N. R., Biju, A., M P, G., & BreaktroughF1 LLP (2026). *MeetWise: offline,
+> evidence-backed meeting notes* (Version 1.4.2) [Computer software]. Zenodo.
+> https://doi.org/10.5281/zenodo.24766534
+
+The Zenodo record archives the exact v1.4.2 source, including the evaluation data used in the
+paper.
 
 ## Licence
 
-Copyright (C) 2026 [Breaktroughf1](https://github.com/Breaktroughf1) and the MeetWise contributors
+Copyright (C) 2026 [BreaktroughF1 LLP](https://github.com/Breaktroughf1) and the MeetWise contributors
 ([`CONTRIBUTORS.md`](CONTRIBUTORS.md)).
 
 MeetWise is free software: you can redistribute it and/or modify it under the terms of the
