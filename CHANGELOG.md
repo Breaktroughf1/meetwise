@@ -4,6 +4,12 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Removed
+- The pricing page and its waitlist (ENG-05): MeetWise offers no paid plans. Its links, the
+  `/api/waitlist` endpoint, the waitlist totals on the admin metrics page and in the data export,
+  and the `waitlist_joined` event are gone; migration 023 drops the table. No payment was ever
+  taken. The privacy notice no longer mentions it (version v0.4).
+
 ### Changed
 - Copyright holder written with its registered name, BreaktroughF1 LLP (the GitHub organisation
   stays `Breaktroughf1`). Zenodo DOI 10.5281/zenodo.24766534 for v1.4.2 in the citation.

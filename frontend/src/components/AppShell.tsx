@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react'
-import { FileText, LayoutDashboard, LayoutTemplate, ListChecks, LogOut, Menu as MenuIcon, MessageCircleQuestionMark, Plus, Settings, Tag, UserRound, Users } from 'lucide-react'
+import { FileText, LayoutDashboard, LayoutTemplate, ListChecks, LogOut, Menu as MenuIcon, MessageCircleQuestionMark, Plus, Settings, UserRound, Users } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../features/auth/authContext'
@@ -23,7 +23,6 @@ const MORE: { to: string; label: string; icon: LucideIcon }[] = [
   { to: '/templates', label: 'Templates', icon: LayoutTemplate },
   { to: '/workspaces', label: 'Workspaces', icon: Users },
   { to: '/settings', label: 'Settings', icon: Settings },
-  { to: '/pricing', label: 'Plans and pricing', icon: Tag },
 ]
 
 const itemBase =

@@ -1,6 +1,6 @@
-"""Analytics dashboard (M8): aggregate counts from the content-free events (ENG-03) and the
-waitlist (ENG-05). Only totals leave this module: no user hashes, ids or per-user rows. Feeds the
-pilot's metrics analysis and the Gate 4 go/no-go (MRD section 7 hypotheses H2 and H4)."""
+"""Analytics dashboard (M8): aggregate counts from the content-free events (ENG-03). Only totals
+leave this module: no user hashes, ids or per-user rows. Feeds the pilot's metrics analysis and the
+Gate 4 go/no-go (MRD section 7 hypothesis H2)."""
 
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -88,9 +88,6 @@ async def compute_metrics(days: int) -> dict[str, Any]:
                 p,
             )
         ).one()
-        waitlist = await _pairs(
-            s, "select plan || ' ' || billing, count(*) from public.waitlist group by 1", {}
-        )
 
     return build_report(
         days,
@@ -107,7 +104,6 @@ async def compute_metrics(days: int) -> dict[str, Any]:
             "edits": edits,
         },
         activation=(int(signed[0]), int(signed[1])),
-        waitlist=waitlist,
     )
 
 
@@ -120,7 +116,6 @@ def build_report(
     active_users: int,
     breakdowns: dict[str, dict[str, int]],
     activation: tuple[int, int],
-    waitlist: dict[str, int],
 ) -> dict[str, Any]:
     """Pure: shapes the aggregate rows into the dashboard response."""
     weeks: dict[str, dict[str, int]] = {}
@@ -158,5 +153,4 @@ def build_report(
             "edited": totals.get("item_edited", 0),
             "deleted": totals.get("item_deleted", 0),
         },
-        "waitlist": waitlist,
     }

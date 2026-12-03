@@ -45,7 +45,6 @@ const pct = (n: number, d: number) => (d ? `${Math.round((100 * n) / d)}%` : 'â€
 
 function Dashboard({ m }: { m: Metrics }) {
   const t = m.totals
-  const waitlistTotal = Object.values(m.waitlist).reduce((a, b) => a + b, 0)
   const up = m.feedback.up ?? 0
   const down = m.feedback.down ?? 0
   return (
@@ -62,7 +61,6 @@ function Dashboard({ m }: { m: Metrics }) {
           value={m.processing.success_rate == null ? 'â€“' : `${Math.round(m.processing.success_rate * 100)}%`}
           detail={`${m.processing.completed} completed, ${m.processing.failed} failed`}
         />
-        <Tile label="Waitlist" value={String(waitlistTotal)} detail="People who would pay (H4: 10 or more)" />
       </div>
 
       <section className="overflow-x-auto rounded-lg border border-border bg-surface p-4">
@@ -116,7 +114,6 @@ function Dashboard({ m }: { m: Metrics }) {
         />
         <Counts title="Edits by field" rows={m.item_edits_by_field} />
         <Counts title={`Feedback (${pct(up, up + down)} helpful)`} rows={m.feedback} />
-        <Counts title="Waitlist by plan" rows={m.waitlist} />
       </div>
     </>
   )

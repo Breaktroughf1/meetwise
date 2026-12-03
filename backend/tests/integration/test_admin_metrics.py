@@ -24,7 +24,6 @@ async def test_metrics_for_admins_only(api, two_users, auth_header, admin_ids) -
     await create(api, auth_header(b))  # meeting_created for b
     await track("export", b, format="pdf")
     await track("processing_failed", None, stage="analyzing", error_code="E-AI-02")
-    await api.put("/api/waitlist", json={"plan": "student"}, headers=auth_header(b))
 
     assert (await api.get("/api/admin/metrics", headers=auth_header(b))).status_code == 404
     assert (await api.get("/api/me", headers=auth_header(b))).json()["is_admin"] is False
@@ -39,7 +38,6 @@ async def test_metrics_for_admins_only(api, two_users, auth_header, admin_ids) -
     assert m["exports_by_format"].get("pdf", 0) >= 1
     assert m["processing"]["failures_by_code"].get("E-AI-02", 0) >= 1
     assert m["activation"]["signed_up"] >= 1 and m["activation"]["created_a_meeting"] >= 1
-    assert m["waitlist"].get("student monthly", 0) >= 1
     assert m["weekly"] and {"week", "active_users", "meeting_created"} <= m["weekly"][-1].keys()
     # Aggregates only: no user ids or hashes anywhere in the response.
     assert str(a) not in res.text and str(b) not in res.text
