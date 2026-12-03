@@ -161,7 +161,7 @@ Format: *As a user, I want…* is implied for every row. Priority: M = Must, S =
 | ENG-02 | In-app feedback | Thumbs up/down on notes plus a free-text box; stored with the meeting ID | M | R2 |
 | ENG-03 | Product analytics | Privacy-friendly events (section 6); no transcript content in events | M | R2 |
 | ENG-04 | Onboarding | First-run guide plus a sample meeting to explore | S | R3 |
-| ENG-05 | Pricing page | Plans from MRD section 5; "Join waitlist / pre-order" with no checkout | S | R3 |
+| ENG-05 | ~~Pricing page~~ **Removed** (v1.4.3, 2026-12-03) | MeetWise offers no paid plans; the pricing page and waitlist built in M8 were removed | – | – |
 
 ## 4. Non-functional requirements
 
