@@ -19,7 +19,7 @@ from the AMI zip and the tagged code (`scripts/paper.sh`), the judgements cannot
   otherwise.
 - `note`: free text.
 
-**How they were made:** with `./meetwise eval judging sheet` (MeetWise v1.4.0). The sheets are
+**How they were made:** with `./meetwise eval judging sheet` (MeetWise v1.4.1). The sheets are
 blind: they hide the system's flag, its match to the reference and its score. Annotators judged
 against the meeting's reference transcript (`eval/gold-ami/<meeting>/transcript.txt`, imported
 with `python -m evaluation.ami`).
