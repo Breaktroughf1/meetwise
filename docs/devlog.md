@@ -144,3 +144,4 @@ One line per working session: `- YYYY-MM-DD — Done: … | Next: … | Blocked:
 - 2026-12-02 Release v1.4.1: security fixes (minimatch, cross-spawn), dependency updates (GoTrue 2.199, Storage 1.101.1, httpx 0.29), judging tool, final results draft and human judgements; CITATION 1.4.1.
 - 2026-12-02 Fix: API sessions commit before the response (Depends(get_user_session, scope="function") on all 53 uses); FastAPI's default request scope committed after sending, so a fast re-read saw old data (flaky e2e 'Confirm all' on main/develop). Test walks every route. Backend 428 passed.
 - 2026-12-02 Release v1.4.2: API commits before the response (fixes stale reads after saving; CI green on develop incl. containers + ZAP); Dependabot alerts #1/#2 fixed; CITATION 1.4.2.
+- 2026-12-03 EVAL: annotators named in RESULTS.md and eval/judge/README.md (first N.R.T., second A.B.).
