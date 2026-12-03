@@ -4,6 +4,10 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Changed
+- Copyright holder written with its registered name, BreaktroughF1 LLP (the GitHub organisation
+  stays `Breaktroughf1`). Zenodo DOI 10.5281/zenodo.24766534 for v1.4.2 in the citation.
+
 ## [v1.4.2] — 2026-12-02
 Bug fix release. Cite this version in the paper.
 

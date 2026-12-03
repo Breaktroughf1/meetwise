@@ -1,11 +1,11 @@
 # Contributors
 
-MeetWise is developed by [Breaktroughf1](https://github.com/Breaktroughf1), founded by
+MeetWise is developed by [BreaktroughF1 LLP](https://github.com/Breaktroughf1), founded by
 Noeal Rajeev Thaleeparambil ([@NoealRajeev](https://github.com/NoealRajeev)).
 
 ## Core team
 
-- Noeal Rajeev Thaleeparambil ([@NoealRajeev](https://github.com/NoealRajeev)): founder of Breaktroughf1
+- Noeal Rajeev Thaleeparambil ([@NoealRajeev](https://github.com/NoealRajeev)): founder of BreaktroughF1 LLP
 - Abiya Biju ([@abiya005](https://github.com/abiya005))
 - Gayathri M P ([@Gayathri-mp](https://github.com/Gayathri-mp))
 

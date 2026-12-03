@@ -146,3 +146,4 @@ One line per working session: `- YYYY-MM-DD — Done: … | Next: … | Blocked:
 - 2026-12-02 Release v1.4.2: API commits before the response (fixes stale reads after saving; CI green on develop incl. containers + ZAP); Dependabot alerts #1/#2 fixed; CITATION 1.4.2.
 - 2026-12-03 EVAL: annotators named in RESULTS.md and eval/judge/README.md (first N.R.T., second A.B.).
 - 2026-12-03 Citation: Zenodo DOI 10.5281/zenodo.24766534 (v1.4.2) in CITATION.cff, README, RESULTS.md and PAPER.md; judge README tool version corrected to v1.4.1.
+- 2026-12-03 Legal name: copyright holder BreaktroughF1 LLP in CITATION.cff, README and CONTRIBUTORS (GitHub handle unchanged); CITATION date-released 2026-12-03 to match the GitHub release and Zenodo.

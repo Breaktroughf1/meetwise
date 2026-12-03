@@ -13,7 +13,7 @@ authors:
   - given-names: Gayathri
     family-names: M P
     affiliation: "Department of Computer Science and Engineering, Christ (Deemed to be University), Bengaluru, India"
-  - name: Breaktroughf1
+  - name: "BreaktroughF1 LLP"
     website: "https://github.com/Breaktroughf1"
 abstract: >-
   MeetWise turns meeting recordings and transcripts into notes (overview, decisions, action items
@@ -40,4 +40,4 @@ identifiers:
   - type: doi
     value: "10.5281/zenodo.24766534"
     description: "Zenodo archive of MeetWise v1.4.2"
-date-released: "2026-12-02"
+date-released: "2026-12-03"
