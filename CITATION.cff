@@ -35,4 +35,9 @@ license: AGPL-3.0-only
 repository-code: "https://github.com/Breaktroughf1/meetwise"
 url: "https://github.com/Breaktroughf1/meetwise"
 version: 1.4.2
+doi: "10.5281/zenodo.24766534"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.24766534"
+    description: "Zenodo archive of MeetWise v1.4.2"
 date-released: "2026-12-02"

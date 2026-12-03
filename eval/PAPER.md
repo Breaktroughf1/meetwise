@@ -17,7 +17,7 @@ Report that tag and the prompt version (`analysis-v1.2`).
 | 7 | Systems numbers on 10, 30 and 60-minute meetings | `./meetwise bench` | **Done** (v1.4.0, RTX 3070 Laptop) | — |
 | 8 | No outbound connections in air-gapped mode | `./meetwise airgap-capture` | **Done**: 0 of 61,774 packets outbound (v1.4.0) | — |
 | 9 | Air-gapped mode enforced in code | AUD-01 (v1.3.2) | **Done** | — |
-| 10 | Citable software | `CITATION.cff`; Zenodo DOI | CFF done; DOI not set up | Owner: link Zenodo |
+| 10 | Citable software | `CITATION.cff`; Zenodo DOI | **Done**: [10.5281/zenodo.24766534](https://doi.org/10.5281/zenodo.24766534) (v1.4.2) | — |
 
 ## 2. Run order
 

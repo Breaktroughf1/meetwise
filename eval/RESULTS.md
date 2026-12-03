@@ -4,8 +4,8 @@ Draft text for the paper's Results and Error analysis sections. Every number com
 `eval/paper/paper_tables.md`, written by `scripts/paper.sh` on an RTX 3070 Laptop GPU (8 GB) with
 `AIRGAPPED=true`. The models are faster-whisper `large-v3-turbo` (int8_float16), pyannote
 `speaker-diarization-community-1`, and Ollama `qwen2.5:7b-instruct-q4_K_M` with a 16,384-token
-context. The prompt is `analysis-v1.2`. Code and data: MeetWise v1.4.2 (`eval/judge/` holds the
-human judgements).
+context. The prompt is `analysis-v1.2`. Code and data: MeetWise v1.4.2, archived at https://doi.org/10.5281/zenodo.24766534
+(`eval/judge/` holds the human judgements).
 
 **Status:** every number is final. The own meeting is reported as a pilot only (owner decision,
 2026-12-02), and the independence of the second annotation is confirmed.
