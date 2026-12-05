@@ -174,8 +174,10 @@ If you use MeetWise in research, please cite it. GitHub's **Cite this repository
 > evidence-backed meeting notes* (Version 1.4.2) [Computer software]. Zenodo.
 > https://doi.org/10.5281/zenodo.24766534
 
-The Zenodo record archives the exact v1.4.2 source, including the evaluation data used in the
-paper.
+The Zenodo record archives the exact v1.4.2 source, including the evaluation data.
+
+A research paper on MeetWise by its developers is in drafting and has not been submitted yet. Its
+evaluation (scripts, results draft and human judgements) is in [`eval/`](eval/).
 
 ## Licence
 
