@@ -2,7 +2,7 @@
 # MeetWise API image. Build context: repository root (docker/docker-compose.yml).
 # Optional build secret `ca_bundle`: extra CA certificates for networks with a TLS-inspecting
 # proxy. It is only mounted while downloading and never stored in the image.
-FROM python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b AS build
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS build
 # STT_GPU=1 (./meetwise up --gpu) adds the CUDA 12 cuBLAS and cuDNN 9 libraries (~1.3 GB) that
 # faster-whisper needs on an NVIDIA GPU. Without them it transcribes on the CPU.
 ARG STT_GPU=0
@@ -23,7 +23,7 @@ RUN --mount=type=secret,id=ca_bundle,required=false \
     pip install --no-cache-dir uv==0.11.32 \
  && uv sync --frozen --no-dev --no-install-project $(case "$STT_GPU$STT_DIARIZE" in 11) echo --extra diarization-gpu ;; 10) echo --extra gpu ;; 01) echo --extra diarization ;; esac)
 
-FROM python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 RUN useradd --system --uid 10001 --home /app --shell /usr/sbin/nologin app \
  && mkdir -p /models && chown app:app /models
 WORKDIR /app
